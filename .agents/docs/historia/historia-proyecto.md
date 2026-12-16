@@ -25,3 +25,7 @@
 - Se sincronizó `modelo-5fn.md` incorporando `tipo = 'especial'` (`SYS-CUSTOM`), `catalogo.combo_grupos` / `combo_grupo_opciones`, `pos.orden_item_componentes`, bandera `reingresa_stock` en cancelaciones e idempotencia por `tipo_operacion` en `inventario.movimiento_origen_pos`.
 - Se configuró `search_path` multi-esquema en `config/database.php`, `pos_birria_test` en PostgreSQL 16, Spatie Permission en esquema `seguridad.*` con `register_octane_reset_listener => true` y Sanctum con modelo custom en `seguridad.personal_access_tokens`.
 - Se implementaron los modelos Eloquent (`Usuario`, `Terminal`, `PersonalAccessToken`, `AuditLog`), enum `EstadoAuditLog`, factories, `SeguridadBaseSeeder` idempotente y pruebas PHPUnit corriendo directamente sobre PostgreSQL 16.
+
+### 2026-12-16 — Estándares TDD/SOLID/KISS y Capa de Datos `catalogo` en 5FN (`TKT-003`)
+- Se adoptaron estándares de ingeniería: TDD pragmático (*Red → Green → Refactor*), `Model::shouldBeStrict()`, `DB::prohibitDestructiveCommands()`, Laravel Pint y Larastan nivel 6 en CI y skills.
+- Se implementó el esquema `catalogo` completo (13 tablas) con `CatalogoBaseSeeder` (`Alimentos`, `Bebidas`, `Promociones`, `Extras` + `SYS-CUSTOM`), `BirriaCatalogoSeeder` opcional (`Queso extra` como modificador, `Consomé 1/2 Litro`, `Orden de Quesabirrias` como `simple` y combos fijos/elegibles) y `RegistrarComponentesComboAction` garantizando explosión plana a 1 nivel.
