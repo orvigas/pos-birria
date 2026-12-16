@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $precio_base_mxn
  * @property string $tasa_iva
  * @property bool $activo
+ * @property-read MenuProducto|ComboItem|ComboGrupoOpcion|null $pivot
  */
 #[UseFactory(ProductoFactory::class)]
 class Producto extends Model

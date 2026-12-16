@@ -45,3 +45,7 @@
 
 ### 2026-12-16 — Estándares RESTful Nivel 2.5, RFC 9457, Paginación Dual y Caché 3 Capas (`TKT-005B`)
 - Se estandarizaron los contratos HTTP antes de `TKT-006`/`TKT-007`: errores RFC 9457 (`application/problem+json` + `DomainProblemException`), URIs por recurso con `Location` y `links` contextuales, paginación offset y cursor respaldada por índices B-tree en PostgreSQL 16, caché HTTP Weak `ETag`/`304` + Redis versionado en arrays planos (compatible con `serializable_classes => false` de Laravel 13), `route:cache` verificado y cliente PWA actualizado (`If-None-Match`/`304`, RFC 9457 y `etag` en Dexie).
+
+### 2026-12-16 — Sprint 2 Corte Vertical B: Catálogo Vigente + Sync Offline + UI Táctil (`TKT-006`)
+- Se implementó `GET /api/v1/catalogo/sync` con snapshot completo cacheado en Redis como array plano, Weak `ETag`/`304 Not Modified`, y sincronización incremental `?since=<iso8601>` incluyendo registros `eliminados` (soft-deleted), más los endpoints paginados `GET /api/v1/catalogo/productos` (filtros `categoria`, `tipo`, `q`, RFC 8288 `Link`) y `GET /api/v1/catalogo/productos/{producto}`.
+- En la PWA se agregó el store `catalogo` persistido en Dexie.js (`catalog` + `etag`), la función pura `resolverMenuVigente` para evaluar horarios/menús localmente sin red y la vista táctil `CatalogoView` con pestañas de categorías y buscador, sembrando `BirriaCatalogoSeeder` en el entorno local.
