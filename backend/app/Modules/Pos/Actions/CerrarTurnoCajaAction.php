@@ -10,9 +10,8 @@ use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 final readonly class CerrarTurnoCajaAction
 {
@@ -28,7 +27,7 @@ final readonly class CerrarTurnoCajaAction
         ?string $notas = null,
     ): TurnoCaja {
         if (! $usuario->can('pos.turno.cerrar')) {
-            throw new AccessDeniedHttpException('No tienes permiso para cerrar turno de caja.');
+            throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para cerrar turno de caja.');
         }
 
         return DB::transaction(function () use ($usuario, $turno, $efectivoContadoCierreMxn, $notas): TurnoCaja {
@@ -39,7 +38,7 @@ final readonly class CerrarTurnoCajaAction
                 ->findOrFail($turno->id);
 
             if ($lockedTurno->estado === EstadoTurnoCaja::Cerrado) {
-                throw new ConflictHttpException('El turno de caja ya se encuentra cerrado.');
+                throw new DomainProblemException(409, 'TURNO_YA_CERRADO', 'El turno de caja ya se encuentra cerrado.');
             }
 
             $lockedTurno->update([

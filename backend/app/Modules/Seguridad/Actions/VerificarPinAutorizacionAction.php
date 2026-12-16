@@ -8,9 +8,8 @@ use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\RateLimiter;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 final readonly class VerificarPinAutorizacionAction
 {
@@ -33,7 +32,12 @@ final readonly class VerificarPinAutorizacionAction
                 'retry_after' => $retryAfter,
             ]);
 
-            throw new TooManyRequestsHttpException($retryAfter, 'Demasiados intentos de PIN. Intenta de nuevo en un minuto.');
+            throw new DomainProblemException(
+                status: 429,
+                errorCode: 'PIN_RATE_LIMIT',
+                detail: 'Demasiados intentos de PIN. Intenta de nuevo en un minuto.',
+                headers: ['Retry-After' => (string) $retryAfter],
+            );
         }
 
         // Solo usuarios activos con rol administrador o gerente y pin_hash configurado
@@ -60,7 +64,7 @@ final readonly class VerificarPinAutorizacionAction
 
         $this->auditar($ctx, $solicitante->id, EstadoAuditLog::Denegado, 'pin_invalido', $motivo, []);
 
-        throw new AccessDeniedHttpException('PIN de autorización inválido.');
+        throw new DomainProblemException(403, 'PIN_INVALIDO', 'PIN de autorización inválido.');
     }
 
     /**

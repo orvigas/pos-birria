@@ -15,7 +15,14 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => ['X-Correlation-ID'],
+    'exposed_headers' => [
+        'X-Correlation-ID',
+        'ETag',
+        'Location',
+        'Link',
+        'Retry-After',
+        'X-Idempotent-Replayed',
+    ],
 
     'max_age' => 3600,
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Seguridad\Http\Controllers;
 
 use App\Modules\Pos\Actions\CalcularResumenTurnoAction;
-use App\Modules\Pos\Enums\EstadoTurnoCaja;
+use App\Modules\Pos\Actions\ObtenerTurnoActivoAction;
 use App\Modules\Pos\Http\Resources\TurnoCajaResource;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Actions\LoginUsuarioAction;
@@ -39,8 +39,11 @@ final readonly class AuthController
         ]);
     }
 
-    public function me(Request $request, CalcularResumenTurnoAction $calcularResumen): JsonResponse
-    {
+    public function me(
+        Request $request,
+        ObtenerTurnoActivoAction $obtenerTurnoActivo,
+        CalcularResumenTurnoAction $calcularResumen,
+    ): JsonResponse {
         /** @var Usuario $usuario */
         $usuario = $request->user();
         $usuario->load(['roles.permissions', 'permissions']);
@@ -48,12 +51,7 @@ final readonly class AuthController
         $turnoActivo = null;
         $terminalHeader = $request->header('X-Terminal-ID');
         if (is_string($terminalHeader) && ctype_digit($terminalHeader)) {
-            $turno = TurnoCaja::query()
-                ->with(['terminal', 'horario', 'usuarioApertura', 'usuarioCierre', 'movimientos'])
-                ->where('terminal_id', (int) $terminalHeader)
-                ->whereIn('estado', [EstadoTurnoCaja::Abierto->value, EstadoTurnoCaja::Bloqueado->value])
-                ->first();
-
+            $turno = $obtenerTurnoActivo->execute((int) $terminalHeader);
             if ($turno instanceof TurnoCaja) {
                 $turnoActivo = new TurnoCajaResource($turno, $calcularResumen->execute($turno));
             }

@@ -3,6 +3,7 @@ import Dexie, { type EntityTable } from 'dexie'
 export interface CatalogCacheRecord {
   key: string
   payload: unknown
+  etag?: string
   updatedAt: string
 }
 

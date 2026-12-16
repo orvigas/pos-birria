@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Pos\Http\Resources;
 
+use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\TurnoCaja;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -31,6 +32,15 @@ class TurnoCajaResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $links = [
+            'self' => route('api.v1.caja.turnos.show', ['turno' => $this->id]),
+            'movimientos' => route('api.v1.caja.turnos.movimientos.index', ['turno' => $this->id]),
+        ];
+
+        if ($this->estado !== EstadoTurnoCaja::Cerrado) {
+            $links['cierre'] = route('api.v1.caja.turnos.cierre', ['turno' => $this->id]);
+        }
+
         return [
             'id' => $this->id,
             'terminal_id' => $this->terminal_id,
@@ -51,9 +61,7 @@ class TurnoCajaResource extends JsonResource
                 'nombre' => $this->horario->nombre,
             ] : null,
             'resumen' => $this->resumen,
-            'movimientos' => $this->relationLoaded('movimientos')
-                ? CajaMovimientoResource::collection($this->movimientos)->resolve($request)
-                : [],
+            'links' => $links,
         ];
     }
 }

@@ -36,7 +36,7 @@ final class TurnosCajaApiTest extends TestCase
 
         // 1. Abrir turno
         $abrir = $this->withHeader('X-Terminal-ID', (string) $this->terminal->id)
-            ->postJson('/api/v1/caja/turnos/abrir', [
+            ->postJson('/api/v1/caja/turnos', [
                 'terminal_id' => $this->terminal->id,
                 'horario_id' => $this->horario->id,
                 'fondo_inicial_mxn' => '500.10',
@@ -51,7 +51,7 @@ final class TurnosCajaApiTest extends TestCase
         $turnoId = (int) $abrir->json('data.id');
 
         // 2. Segundo turno abierto en la misma terminal retorna 409 Conflict
-        $this->postJson('/api/v1/caja/turnos/abrir', [
+        $this->postJson('/api/v1/caja/turnos', [
             'terminal_id' => $this->terminal->id,
             'horario_id' => $this->horario->id,
             'fondo_inicial_mxn' => '100.00',
@@ -72,14 +72,14 @@ final class TurnosCajaApiTest extends TestCase
 
         // 4. Consultar turno activo: 500.10 + 200.20 - 50.05 = 650.25 (exacto bcmath)
         $this->withHeader('X-Terminal-ID', (string) $this->terminal->id)
-            ->getJson('/api/v1/caja/turno-activo')
+            ->getJson('/api/v1/caja/turnos/activo')
             ->assertOk()
             ->assertJsonPath('data.resumen.total_entradas_mxn', '200.20')
             ->assertJsonPath('data.resumen.total_retiros_mxn', '50.05')
             ->assertJsonPath('data.resumen.efectivo_esperado_mxn', '650.25');
 
         // 5. Cerrar turno con arqueo: contado 640.00 -> diferencia -10.25
-        $this->postJson("/api/v1/caja/turnos/{$turnoId}/cerrar", [
+        $this->postJson("/api/v1/caja/turnos/{$turnoId}/cierre", [
             'efectivo_contado_cierre_mxn' => '640.00',
             'notas' => 'Faltante menor',
         ])->assertOk()
@@ -105,7 +105,7 @@ final class TurnosCajaApiTest extends TestCase
 
         $this->actingAs($cajero, 'sanctum');
 
-        $turnoId = (int) $this->postJson('/api/v1/caja/turnos/abrir', [
+        $turnoId = (int) $this->postJson('/api/v1/caja/turnos', [
             'terminal_id' => $this->terminal->id,
             'horario_id' => $this->horario->id,
             'fondo_inicial_mxn' => '300.00',
