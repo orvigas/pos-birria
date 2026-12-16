@@ -17,8 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validar sintaxis de deploy/deploy.sh
-        run: bash -n deploy/deploy.sh
+      - name: Validar sintaxis de deploy/deploy.sh y deploy/backup.sh
+        run: |
+          bash -n deploy/deploy.sh
+          bash -n deploy/backup.sh
 
       - name: Validar compose.yaml (local)
         run: |

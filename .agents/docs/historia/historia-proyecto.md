@@ -57,3 +57,6 @@
 ### 2026-12-16 — Panel de Administración CRUD de Catálogo y Usuarios/PIN (`TKT-008`)
 - Se añadieron endpoints administrativos con RBAC estricto y Soft Delete: CRUD de productos, modificadores y horarios (`catalogo.gestionar`, invalidando automáticamente `CatalogoCacheVersion` y protegiendo `SYS-CUSTOM`) y CRUD de usuarios/roles/PIN (`seguridad.usuarios.gestionar`, solo `administrador`, bloqueando auto-eliminación y sin exponer hashes).
 - Se incorporó la pestaña condicional `Admin` (`AdminView.vue` y `stores/admin.ts`) en la PWA.
+
+### 2026-12-16 — Hardening de Infraestructura VPS para Reemplazo de `restaurante` (`TKT-009`)
+- Tras auditar `/opt/restaurante` y `pos-birria/deploy/`, se corrigieron 10 brechas críticas/altas de producción: `pos:bootstrap-admin` + seeders automáticos, dominio único con `navigateFallbackDenylist` en Workbox, herencia de cabeceras de seguridad/HSTS en Nginx, `route:cache` + `read_only: true` en `pos-api`, tuning de PG16/Redis7 con `mem_limit` para 1 vCPU/4 GB RAM, `pos-worker` en perfil `worker`, `deploy.sh` con verificación `/api/v1/health` + pie `pg_dump` + logs/rollback verificado, `deploy/backup.sh` (R2 + `age`) y `deploy-vps.yml` condicionado a CI en verde.
