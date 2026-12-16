@@ -10,7 +10,11 @@ class MenuProducto extends Pivot
 {
     protected $table = 'catalogo.menu_productos';
 
-    public $timestamps = false;
+    public $timestamps = true;
+
+    public const CREATED_AT = 'creado_en';
+
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @return array<string, string> */
     protected function casts(): array

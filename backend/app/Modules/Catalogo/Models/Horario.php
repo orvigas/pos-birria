@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use Database\Factories\Catalogo\HorarioFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,11 +19,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Horario extends Model
 {
     /** @use HasFactory<HorarioFactory> */
-    use HasFactory;
+    use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 
     protected $table = 'catalogo.horarios';
 
-    public $timestamps = false;
+    public const CREATED_AT = 'creado_en';
+
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @var list<string> */
     protected $fillable = [
@@ -35,6 +40,9 @@ class Horario extends Model
     {
         return [
             'activo' => 'boolean',
+            'creado_en' => 'datetime',
+            'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 

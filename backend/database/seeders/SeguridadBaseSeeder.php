@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Modules\Seguridad\Models\Terminal;
+use App\Modules\Seguridad\Models\Usuario;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -66,9 +67,15 @@ class SeguridadBaseSeeder extends Seeder
             'pos.ordenes.cobrar',
         ]);
 
-        Terminal::query()->firstOrCreate(
-            ['codigo' => 'CAJA-01'],
-            ['nombre' => 'Caja Principal', 'activa' => true],
-        );
+        Usuario::withoutAuditing(static function (): void {
+            $terminal = Terminal::withTrashed()->firstOrCreate(
+                ['codigo' => 'CAJA-01'],
+                ['nombre' => 'Caja Principal', 'activa' => true],
+            );
+
+            if ($terminal->trashed()) {
+                $terminal->restore();
+            }
+        });
     }
 }

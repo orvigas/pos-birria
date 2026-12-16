@@ -23,26 +23,35 @@ class CatalogoBaseSeeder extends Seeder
 
     public function run(): void
     {
-        $categorias = [];
-        foreach (self::CATEGORIAS_BASE as $cat) {
-            $categorias[$cat['nombre']] = Categoria::query()->updateOrCreate(
-                ['nombre' => $cat['nombre']],
-                ['orden_display' => $cat['orden_display'], 'activo' => true],
+        Producto::withoutAuditing(static function (): void {
+            $categorias = [];
+            foreach (self::CATEGORIAS_BASE as $cat) {
+                $categoria = Categoria::withTrashed()->updateOrCreate(
+                    ['nombre' => $cat['nombre']],
+                    ['orden_display' => $cat['orden_display'], 'activo' => true],
+                );
+                if ($categoria->trashed()) {
+                    $categoria->restore();
+                }
+                $categorias[$cat['nombre']] = $categoria;
+            }
+
+            $pedidoEspecial = Producto::withTrashed()->updateOrCreate(
+                ['sku' => self::SKU_PEDIDO_ESPECIAL],
+                [
+                    'nombre' => 'Pedido Especial',
+                    'descripcion' => 'Producto de sistema para cobro de pedidos fuera de menú o stock.',
+                    'tipo' => TipoProducto::Especial,
+                    'precio_base_mxn' => '0.00',
+                    'tasa_iva' => '0.0000',
+                    'activo' => true,
+                ],
             );
-        }
+            if ($pedidoEspecial->trashed()) {
+                $pedidoEspecial->restore();
+            }
 
-        $pedidoEspecial = Producto::query()->updateOrCreate(
-            ['sku' => self::SKU_PEDIDO_ESPECIAL],
-            [
-                'nombre' => 'Pedido Especial',
-                'descripcion' => 'Producto de sistema para cobro de pedidos fuera de menú o stock.',
-                'tipo' => TipoProducto::Especial,
-                'precio_base_mxn' => '0.00',
-                'tasa_iva' => '0.0000',
-                'activo' => true,
-            ],
-        );
-
-        $pedidoEspecial->categorias()->syncWithoutDetaching([$categorias['Extras']->id]);
+            $pedidoEspecial->categorias()->syncWithoutDetaching([$categorias['Extras']->id]);
+        });
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use Database\Factories\Catalogo\ModificadorFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,11 +18,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Modificador extends Model
 {
     /** @use HasFactory<ModificadorFactory> */
-    use HasFactory;
+    use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 
     protected $table = 'catalogo.modificadores';
 
-    public $timestamps = false;
+    public const CREATED_AT = 'creado_en';
+
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @var list<string> */
     protected $fillable = [
@@ -34,6 +39,9 @@ class Modificador extends Model
         return [
             'precio_extra_mxn' => 'decimal:2',
             'activo' => 'boolean',
+            'creado_en' => 'datetime',
+            'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 

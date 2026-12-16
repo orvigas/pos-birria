@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Seguridad\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use Database\Factories\Seguridad\TerminalFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,13 +17,13 @@ use Illuminate\Database\Eloquent\Model;
 class Terminal extends Model
 {
     /** @use HasFactory<TerminalFactory> */
-    use HasFactory;
+    use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 
     protected $table = 'seguridad.terminales';
 
     public const CREATED_AT = 'creado_en';
 
-    public const UPDATED_AT = null;
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @var list<string> */
     protected $fillable = [
@@ -35,6 +38,8 @@ class Terminal extends Model
         return [
             'activa' => 'boolean',
             'creado_en' => 'datetime',
+            'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 

@@ -29,3 +29,8 @@
 ### 2026-12-16 — Estándares TDD/SOLID/KISS y Capa de Datos `catalogo` en 5FN (`TKT-003`)
 - Se adoptaron estándares de ingeniería: TDD pragmático (*Red → Green → Refactor*), `Model::shouldBeStrict()`, `DB::prohibitDestructiveCommands()`, Laravel Pint y Larastan nivel 6 en CI y skills.
 - Se implementó el esquema `catalogo` completo (13 tablas) con `CatalogoBaseSeeder` (`Alimentos`, `Bebidas`, `Promociones`, `Extras` + `SYS-CUSTOM`), `BirriaCatalogoSeeder` opcional (`Queso extra` como modificador, `Consomé 1/2 Litro`, `Orden de Quesabirrias` como `simple` y combos fijos/elegibles) y `RegistrarComponentesComboAction` garantizando explosión plana a 1 nivel.
+
+### 2026-12-16 — Pistas de Auditoría, Timestamps y Soft Delete Transversal (`TKT-003B`)
+- Se clasificaron las 60 tablas del modelo 5FN en 5 categorías (A maestras con Soft Delete + Blameable, B transaccionales/ciclo de vida sin Soft Delete, C ledgers inmutables append-only, D pivotes M:N y E tablas Spatie).
+- Se implementó la migración aditiva `2026_01_01_000004` con 9 índices únicos parciales `WHERE eliminado_en IS NULL`, enriquecimiento de `auditoria.audit_logs` (diffs JSONB, `entidad`/`entidad_id`, `terminal_id`, `user_agent`, `motivo`) y trigger PostgreSQL de inmutabilidad (`trg_audit_logs_immutable`).
+- Se implementaron los traits Octane/strict-safe `HasSpanishSoftDeletes`, `Blameable` y `Auditable` junto con `AuditContextResolver` y `Context` en `CorrelationIdMiddleware`.

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Seguridad\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use App\Modules\Auditoria\Models\AuditLog;
 use Database\Factories\Seguridad\UsuarioFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -20,7 +23,7 @@ use Spatie\Permission\Traits\HasRoles;
 class Usuario extends Authenticatable
 {
     /** @use HasFactory<UsuarioFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use Auditable, Blameable, HasApiTokens, HasFactory, HasRoles, HasSpanishSoftDeletes, Notifiable;
 
     protected $table = 'seguridad.usuarios';
 
@@ -55,6 +58,7 @@ class Usuario extends Authenticatable
             'activo' => 'boolean',
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 

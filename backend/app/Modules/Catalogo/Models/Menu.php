@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use Carbon\CarbonInterface;
 use Database\Factories\Catalogo\MenuFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -16,11 +19,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Menu extends Model
 {
     /** @use HasFactory<MenuFactory> */
-    use HasFactory;
+    use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 
     protected $table = 'catalogo.menus';
 
-    public $timestamps = false;
+    public const CREATED_AT = 'creado_en';
+
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @var list<string> */
     protected $fillable = [
@@ -34,6 +39,9 @@ class Menu extends Model
     {
         return [
             'activo' => 'boolean',
+            'creado_en' => 'datetime',
+            'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 
@@ -71,6 +79,7 @@ class Menu extends Model
     {
         return $this->belongsToMany(Producto::class, 'catalogo.menu_productos', 'menu_id', 'producto_id')
             ->using(MenuProducto::class)
-            ->withPivot(['precio_menu_mxn', 'orden_display', 'activo']);
+            ->withPivot(['precio_menu_mxn', 'orden_display', 'activo'])
+            ->withTimestamps('creado_en', 'actualizado_en');
     }
 }
