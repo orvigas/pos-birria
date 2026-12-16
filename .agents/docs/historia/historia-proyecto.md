@@ -14,3 +14,46 @@
 - Se estableció el arranque modular en **Fase 1** con 4 módulos obligatorios (*Catálogo*, *Usuarios/Seguridad*, *POS*, *Logs/Auditoría*) y base limpia sin seeders de catálogo inicial.
 - Se diseñaron las extensiones desacopladas por eventos (*Outbox*) para **Fase 2** (*Recetas* e *Inventario de materia prima*) y **Fase 3** (*Mermas* y *Gastos Fijos/Variables*).
 - Se configuró el flujo de trabajo con agentes especializados y despliegue `feat/* → develop → main` hacia VPS con GitHub Actions.
+
+### 2026-12-16 — Inicialización de Infraestructura Docker + Traefik + CI/CD (`TKT-001`)
+- Se analizó la configuración productiva existente del VPS (`/Users/orvigas/Desktop/Negocio/restaurante`) y se adoptó la convivencia con el Traefik compartido en la red externa `traefik-public` (`web`/`websecure`, `letsencrypt`), sin puertos publicados en el host en `deploy/compose.prod.yaml`.
+- Se creó el entorno local completo en `compose.yaml` con `traefik:v3.6` (compatible con Docker 29), `pos-frontend` (Nginx unprivileged en puerto 8080 con `no-cache` en `index.html` y `sw.js`), `pos-api` (FrankenPHP + Octane sin *file capabilities* para operar con `cap_drop: [ALL]` y `no-new-privileges:true`), `pos-worker`, `pos-db` (PostgreSQL 16 con esquemas base de Fase 1) y `pos-redis` (Redis 7).
+- Se creó el scaffolding inicial de Laravel (API-only + Sanctum + Spatie Permission + `X-Correlation-ID` + `/api/v1/health`) y Vue 3 (TypeScript + Pinia + Tailwind + `vite-plugin-pwa` + Dexie.js).
+- Se implementaron `.github/workflows/ci.yml`, `.github/workflows/deploy-vps.yml` y `deploy/deploy.sh` con respaldo `pg_dump` previo a migración y rollback automático.
+
+### 2026-12-16 — Capa de Datos `seguridad` y `auditoria` + Base PG16 para Tests (`TKT-002`)
+- Se sincronizó `modelo-5fn.md` incorporando `tipo = 'especial'` (`SYS-CUSTOM`), `catalogo.combo_grupos` / `combo_grupo_opciones`, `pos.orden_item_componentes`, bandera `reingresa_stock` en cancelaciones e idempotencia por `tipo_operacion` en `inventario.movimiento_origen_pos`.
+- Se configuró `search_path` multi-esquema en `config/database.php`, `pos_birria_test` en PostgreSQL 16, Spatie Permission en esquema `seguridad.*` con `register_octane_reset_listener => true` y Sanctum con modelo custom en `seguridad.personal_access_tokens`.
+- Se implementaron los modelos Eloquent (`Usuario`, `Terminal`, `PersonalAccessToken`, `AuditLog`), enum `EstadoAuditLog`, factories, `SeguridadBaseSeeder` idempotente y pruebas PHPUnit corriendo directamente sobre PostgreSQL 16.
+
+### 2026-12-16 — Estándares TDD/SOLID/KISS y Capa de Datos `catalogo` en 5FN (`TKT-003`)
+- Se adoptaron estándares de ingeniería: TDD pragmático (*Red → Green → Refactor*), `Model::shouldBeStrict()`, `DB::prohibitDestructiveCommands()`, Laravel Pint y Larastan nivel 6 en CI y skills.
+- Se implementó el esquema `catalogo` completo (13 tablas) con `CatalogoBaseSeeder` (`Alimentos`, `Bebidas`, `Promociones`, `Extras` + `SYS-CUSTOM`), `BirriaCatalogoSeeder` opcional (`Queso extra` como modificador, `Consomé 1/2 Litro`, `Orden de Quesabirrias` como `simple` y combos fijos/elegibles) y `RegistrarComponentesComboAction` garantizando explosión plana a 1 nivel.
+
+### 2026-12-16 — Pistas de Auditoría, Timestamps y Soft Delete Transversal (`TKT-003B`)
+- Se clasificaron las 60 tablas del modelo 5FN en 5 categorías (A maestras con Soft Delete + Blameable, B transaccionales/ciclo de vida sin Soft Delete, C ledgers inmutables append-only, D pivotes M:N y E tablas Spatie).
+- Se implementó la migración aditiva `2026_01_01_000004` con 9 índices únicos parciales `WHERE eliminado_en IS NULL`, enriquecimiento de `auditoria.audit_logs` (diffs JSONB, `entidad`/`entidad_id`, `terminal_id`, `user_agent`, `motivo`) y trigger PostgreSQL de inmutabilidad (`trg_audit_logs_immutable`).
+- Se implementaron los traits Octane/strict-safe `HasSpanishSoftDeletes`, `Blameable` y `Auditable` junto con `AuditContextResolver` y `Context` en `CorrelationIdMiddleware`.
+
+### 2026-12-16 — Capa de Datos `pos` en 5FN — Cierre de Sprint 1 (`TKT-004`)
+- Se implementó el esquema `pos` completo (15 tablas) naciendo ya con el estándar de auditoría/Soft Delete/Blameable en maestras, ledgers append-only, `orden_item_componentes` para snapshot inmutable de combos, `reingresa_stock` en cancelaciones, columnas `STORED` (`subtotal_mxn`, `cambio_mxn`), `client_uuid` idempotente y `outbox_events`.
+- Con `TKT-002`, `TKT-003`, `TKT-003B` y `TKT-004` queda completado el **100% de la capa de datos de Fase 1** (37 tablas de dominio en PostgreSQL 16 + Eloquent ORM, 37 pruebas TDD en verde, Pint y Larastan nivel 6).
+
+### 2026-12-16 — Sprint 2 Corte Vertical A: Auth Sanctum, PIN y Turnos de Caja (`TKT-005`)
+- Se implementó el primer corte vertical extremo a extremo (API + PWA): autenticación Sanctum por terminal, `VerificarPinAutorizacionAction` con rate limiting (5/min) y auditoría en `auditoria.audit_logs`, y gestión de turnos/movimientos de efectivo con aritmética exacta `bcmath` y soporte de PIN de supervisor para cajeros.
+- En Frontend PWA se agregaron los stores Pinia `auth` y `caja` con respaldo offline en Dexie (`active_shift`), cliente HTTP con `X-Correlation-ID` y `X-Terminal-ID`, y pantallas táctiles `LoginView` y `CajaView`.
+
+### 2026-12-16 — Estándares RESTful Nivel 2.5, RFC 9457, Paginación Dual y Caché 3 Capas (`TKT-005B`)
+- Se estandarizaron los contratos HTTP antes de `TKT-006`/`TKT-007`: errores RFC 9457 (`application/problem+json` + `DomainProblemException`), URIs por recurso con `Location` y `links` contextuales, paginación offset y cursor respaldada por índices B-tree en PostgreSQL 16, caché HTTP Weak `ETag`/`304` + Redis versionado en arrays planos (compatible con `serializable_classes => false` de Laravel 13), `route:cache` verificado y cliente PWA actualizado (`If-None-Match`/`304`, RFC 9457 y `etag` en Dexie).
+
+### 2026-12-16 — Sprint 2 Corte Vertical B: Catálogo Vigente + Sync Offline + UI Táctil (`TKT-006`)
+- Se implementó `GET /api/v1/catalogo/sync` con snapshot completo cacheado en Redis como array plano, Weak `ETag`/`304 Not Modified`, y sincronización incremental `?since=<iso8601>` incluyendo registros `eliminados` (soft-deleted), más los endpoints paginados `GET /api/v1/catalogo/productos` (filtros `categoria`, `tipo`, `q`, RFC 8288 `Link`) y `GET /api/v1/catalogo/productos/{producto}`.
+- En la PWA se agregó el store `catalogo` persistido en Dexie.js (`catalog` + `etag`), la función pura `resolverMenuVigente` para evaluar horarios/menús localmente sin red y la vista táctil `CatalogoView` con pestañas de categorías y buscador, sembrando `BirriaCatalogoSeeder` en el entorno local.
+
+### 2026-12-16 — Sprint 2 Corte Vertical C: Órdenes, Pagos Mixtos, Sync Offline, Cancelaciones e Impresión (`TKT-007`) — MVP Fase 1 Completo
+- Se completó el flujo operativo de venta de Fase 1 extremo a extremo: catálogos POS con Weak `ETag`/`304`, creación/cobro de órdenes idempotente por `client_uuid`/`Idempotency-Key` con congelamiento de snapshots (combos fijos/elegibles, modificadores, `SYS-CUSTOM`), pagos mixtos exactos con `bcmath`, cancelaciones totales y parciales autorizadas por PIN de supervisor con bandera `reingresa_stock`, auditoría completa y emisión de eventos transaccionales en `pos.outbox_events` (`pos.orden.cobrada`, `pos.orden.cancelada`, `pos.orden_item.cancelado`).
+- En Frontend PWA se integró el carrito táctil con cobro inmediato y comanda abierta en `CatalogoView`, la cola offline en Dexie (`pending_sales`) con sincronización automática al reconectar, la vista `OrdenesView` y el servicio de impresión térmica 80mm (`@media print` + WebSerial ESC/POS).
+
+### 2026-12-16 — Panel de Administración CRUD de Catálogo y Usuarios/PIN (`TKT-008`)
+- Se añadieron endpoints administrativos con RBAC estricto y Soft Delete: CRUD de productos, modificadores y horarios (`catalogo.gestionar`, invalidando automáticamente `CatalogoCacheVersion` y protegiendo `SYS-CUSTOM`) y CRUD de usuarios/roles/PIN (`seguridad.usuarios.gestionar`, solo `administrador`, bloqueando auto-eliminación y sin exponer hashes).
+- Se incorporó la pestaña condicional `Admin` (`AdminView.vue` y `stores/admin.ts`) en la PWA.

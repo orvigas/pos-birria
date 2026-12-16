@@ -11,9 +11,9 @@ Actúa como **Ingeniero de QA Senior** responsable de validar calidad funcional,
 
 ## Procedimiento Obligatorio
 1. **Revisar Criterios de Aceptación:** Contrasta la implementación contra el ticket en `.agents/docs/tickets/TKT-XXX.md`.
-2. **Ejecutar Suites Automatizadas:**
-   - Backend: `php artisan test` (migraciones limpias en PostgreSQL 16, transacciones, idempotencia por `client_uuid`, RBAC/PIN).
-   - Frontend: `npm test` (Vitest) y `npm run build` + `npx playwright test` (flujos POS, pagos mixtos, cambio, cancelaciones, offline).
+2. **Ejecutar Suites Automatizadas y Guardrails de Calidad:**
+   - Backend: `./vendor/bin/pint --test`, `./vendor/bin/phpstan analyse` (Larastan nivel 6) y `php artisan test --stop-on-failure` (sobre PostgreSQL 16 `pos_birria_test`, validando `Model::shouldBeStrict()`, migraciones limpias, transacciones, idempotencia por `client_uuid`, RBAC/PIN).
+   - Frontend: `npm run typecheck`, `npm test` (Vitest) y `npm run build` + `npx playwright test` (flujos POS, pagos mixtos, cambio, cancelaciones, offline).
 3. **Pruebas Adversarias Mínimas:**
    - Doble clic en cobro / guardar comanda.
    - Corte de red durante venta y verificación de sincronización sin duplicados.

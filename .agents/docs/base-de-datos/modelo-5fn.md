@@ -133,7 +133,7 @@ CREATE TABLE catalogo.productos (
   codigo_barras TEXT UNIQUE,
   nombre TEXT NOT NULL UNIQUE,
   descripcion TEXT,
-  tipo TEXT NOT NULL DEFAULT 'simple' CHECK (tipo IN ('simple', 'combo')),
+  tipo TEXT NOT NULL DEFAULT 'simple' CHECK (tipo IN ('simple', 'combo', 'especial')),
   precio_base_mxn NUMERIC(12,2) NOT NULL CHECK (precio_base_mxn >= 0),
   tasa_iva NUMERIC(5,4) NOT NULL DEFAULT 0.0000 CHECK (tasa_iva >= 0),
   activo BOOLEAN NOT NULL DEFAULT TRUE,
@@ -168,6 +168,23 @@ CREATE TABLE catalogo.combo_items (
   cantidad INTEGER NOT NULL CHECK (cantidad > 0),
   PRIMARY KEY (combo_producto_id, componente_producto_id),
   CHECK (combo_producto_id <> componente_producto_id)
+);
+
+CREATE TABLE catalogo.combo_grupos (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  combo_producto_id BIGINT NOT NULL REFERENCES catalogo.productos(id) ON DELETE CASCADE,
+  nombre TEXT NOT NULL,
+  cantidad_requerida INTEGER NOT NULL CHECK (cantidad_requerida > 0),
+  orden_display INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (combo_producto_id, nombre)
+);
+
+CREATE TABLE catalogo.combo_grupo_opciones (
+  combo_grupo_id BIGINT NOT NULL REFERENCES catalogo.combo_grupos(id) ON DELETE CASCADE,
+  producto_id BIGINT NOT NULL REFERENCES catalogo.productos(id) ON DELETE RESTRICT,
+  precio_extra_mxn NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (precio_extra_mxn >= 0),
+  activo BOOLEAN NOT NULL DEFAULT TRUE,
+  PRIMARY KEY (combo_grupo_id, producto_id)
 );
 
 CREATE TABLE catalogo.modificadores (
@@ -217,7 +234,7 @@ CREATE TABLE pos.turnos_caja (
 );
 
 CREATE UNIQUE INDEX idx_pos_turno_terminal_abierto
-  ON pos.turnos_caja (terminal_id) WHERE estado = 'abierto';
+  ON pos.turnos_caja (terminal_id) WHERE estado IN ('abierto', 'bloqueado');
 
 CREATE TABLE pos.caja_movimientos (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -277,6 +294,16 @@ CREATE TABLE pos.orden_items (
   notas TEXT
 );
 
+CREATE TABLE pos.orden_item_componentes (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  orden_item_id BIGINT NOT NULL REFERENCES pos.orden_items(id) ON DELETE CASCADE,
+  componente_producto_id BIGINT NOT NULL REFERENCES catalogo.productos(id) ON DELETE RESTRICT,
+  nombre_snapshot TEXT NOT NULL,
+  cantidad INTEGER NOT NULL CHECK (cantidad > 0),
+  precio_extra_total_mxn NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (precio_extra_total_mxn >= 0),
+  UNIQUE (orden_item_id, componente_producto_id)
+);
+
 CREATE TABLE pos.orden_item_modificadores (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   orden_item_id BIGINT NOT NULL REFERENCES pos.orden_items(id) ON DELETE CASCADE,
@@ -301,6 +328,7 @@ CREATE TABLE pos.orden_pagos (
 CREATE TABLE pos.motivos_cancelacion (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   nombre TEXT NOT NULL UNIQUE,
+  reingresa_stock_default BOOLEAN NOT NULL DEFAULT FALSE,
   activo BOOLEAN NOT NULL DEFAULT TRUE
 );
 
@@ -310,6 +338,7 @@ CREATE TABLE pos.orden_cancelaciones (
   motivo_id BIGINT NOT NULL REFERENCES pos.motivos_cancelacion(id),
   solicitado_por_id BIGINT NOT NULL REFERENCES seguridad.usuarios(id),
   autorizado_por_id BIGINT NOT NULL REFERENCES seguridad.usuarios(id),
+  reingresa_stock BOOLEAN NOT NULL DEFAULT FALSE,
   detalle TEXT,
   cancelado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -320,6 +349,7 @@ CREATE TABLE pos.orden_item_cancelaciones (
   motivo_id BIGINT NOT NULL REFERENCES pos.motivos_cancelacion(id),
   solicitado_por_id BIGINT NOT NULL REFERENCES seguridad.usuarios(id),
   autorizado_por_id BIGINT NOT NULL REFERENCES seguridad.usuarios(id),
+  reingresa_stock BOOLEAN NOT NULL DEFAULT FALSE,
   detalle TEXT,
   cancelado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -427,8 +457,8 @@ CREATE TABLE inventario.saldos (
 CREATE TABLE inventario.movimientos (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   insumo_id BIGINT NOT NULL REFERENCES inventario.insumos(id) ON DELETE RESTRICT,
-  tipo TEXT NOT NULL CHECK (tipo IN ('entrada_compra', 'salida_venta_pos', 'salida_merma', 'ajuste')),
-  cantidad NUMERIC(14,4) NOT NULL,
+  tipo TEXT NOT NULL CHECK (tipo IN ('entrada_compra', 'salida_venta_pos', 'reverso_cancelacion_pos', 'salida_merma', 'ajuste')),
+  cantidad NUMERIC(14,4) NOT NULL CHECK (cantidad <> 0),
   costo_unitario_mxn NUMERIC(12,4) NOT NULL DEFAULT 0,
   correlation_id TEXT NOT NULL,
   usuario_id BIGINT REFERENCES seguridad.usuarios(id),
@@ -439,7 +469,8 @@ CREATE TABLE inventario.movimiento_origen_pos (
   movimiento_id BIGINT PRIMARY KEY REFERENCES inventario.movimientos(id) ON DELETE CASCADE,
   orden_item_id BIGINT NOT NULL REFERENCES pos.orden_items(id) ON DELETE RESTRICT,
   insumo_id BIGINT NOT NULL REFERENCES inventario.insumos(id),
-  UNIQUE (orden_item_id, insumo_id)
+  tipo_operacion TEXT NOT NULL DEFAULT 'venta' CHECK (tipo_operacion IN ('venta', 'reverso_cancelacion')),
+  UNIQUE (orden_item_id, insumo_id, tipo_operacion)
 );
 
 CREATE SCHEMA IF NOT EXISTS recetas;
