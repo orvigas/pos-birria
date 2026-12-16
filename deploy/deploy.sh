@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Despliegue atómico en VPS para pos-birria (inspirado en restaurante/deploy/deploy.sh)
+# Despliegue atómico en VPS para pos-birria
 #
 # Uso (directo o vía authorized_keys command="/opt/pos-birria/deploy/deploy.sh"):
 #   deploy <sha40> <api_digest> <frontend_digest> <deploy_sum>
 #
 # Secuencia:
 #   precondiciones -> pull por digest -> pos-db & pos-redis healthy ->
-#   respaldo pg_dump (retención 7) -> pos-migrate -> pos-api & pos-worker ->
-#   probe Traefik API -> pos-frontend -> probe Traefik Frontend -> registro.
-#   Si falla la salud de API o Frontend, hace rollback a las imágenes previas.
+#   respaldo pg_dump validado (retención 7) -> pos-migrate (migrate+seed+admin) ->
+#   pos-api (+ pos-worker si habilitado) -> probe Traefik /api/v1/health ->
+#   pos-frontend -> probe Traefik /healthz -> registro.
+#   Si falla la salud de API o Frontend, imprime logs y hace rollback verificado.
 # ==============================================================================
 set -euo pipefail
 umask 077
@@ -76,10 +77,10 @@ REGISTRY=$(env_value POS_REGISTRY)
 REGISTRY=${REGISTRY:-ghcr.io/orvigas}
 APP_DOMAIN=$(env_value POS_APP_DOMAIN)
 [[ "$APP_DOMAIN" =~ ^[a-z0-9.-]+$ ]] || fail 3 'POS_APP_DOMAIN inválido o ausente'
-API_DOMAIN=$(env_value POS_API_DOMAIN)
-[[ "$API_DOMAIN" =~ ^[a-z0-9.-]+$ ]] || fail 3 'POS_API_DOMAIN inválido o ausente'
 PROBE_ADDRESS=$(env_value POS_PROBE_ADDRESS)
 PROBE_ADDRESS=${PROBE_ADDRESS:-127.0.0.1}
+ENABLE_WORKER=$(env_value POS_ENABLE_WORKER)
+ENABLE_WORKER=${ENABLE_WORKER:-false}
 
 API_IMAGE="$REGISTRY/pos-birria-api@$API_DIGEST"
 FRONTEND_IMAGE="$REGISTRY/pos-birria-frontend@$FRONTEND_DIGEST"
@@ -112,6 +113,12 @@ compose_new() { compose "$API_IMAGE" "$FRONTEND_IMAGE" "$@"; }
 record() {
   printf '%s %s api=%s frontend=%s result=%s\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SHA" "$API_DIGEST" "$FRONTEND_DIGEST" "$1" >>"$STATE_DIR/releases.log"
+}
+
+dump_logs() {
+  local service=$1 api_img=$2 fe_img=$3
+  log "últimas 50 líneas de log de $service:"
+  compose "$api_img" "$fe_img" logs --tail 50 --no-color "$service" >&2 || true
 }
 
 wait_healthy() {
@@ -155,30 +162,41 @@ if ! compose_new exec -T pos-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES
   record dump_failed
   fail 12 'falló pg_dump previo; no se aplicaron cambios'
 fi
-gzip -t -- "$DUMP.partial" || { rm -f -- "$DUMP.partial"; record dump_failed; fail 12 'respaldo corrupto'; }
+if ! gzip -t -- "$DUMP.partial" || ! zgrep -q -- '-- PostgreSQL database dump complete' "$DUMP.partial"; then
+  rm -f -- "$DUMP.partial"
+  record dump_failed
+  fail 12 'respaldo corrupto o incompleto'
+fi
 mv -- "$DUMP.partial" "$DUMP"
 find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.sql.gz' -printf '%T@ %p\n' | sort -rn | tail -n +$((KEEP_BACKUPS + 1)) | cut -d' ' -f2- |
   while IFS= read -r old; do rm -f -- "$old"; done
-log "respaldo creado: $(basename -- "$DUMP")"
+log "respaldo creado y verificado: $(basename -- "$DUMP")"
 
-# --- 4. Migraciones -----------------------------------------------------------
+# --- 4. Migraciones + Seeders base + Bootstrap admin --------------------------
 if ! compose_new run --rm --no-deps pos-migrate; then
   record migrate_failed
   fail 13 "falló pos-migrate; revisa respaldo $(basename -- "$DUMP")"
 fi
-log 'migraciones aplicadas'
+log 'migraciones, catálogos base y bootstrap verificados'
 
-# --- 5. API y Worker ----------------------------------------------------------
-compose_new up -d --no-deps pos-api pos-worker
-if ! wait_healthy pos-api "$API_IMAGE" "$FRONTEND_IMAGE" || ! probe_https "$API_DOMAIN" /up; then
-  log 'pos-api no pasó healthcheck o probe Traefik'
+# --- 5. API (y Worker opcional en Fase 2+) ------------------------------------
+if [[ "$ENABLE_WORKER" == true ]]; then
+  compose_new --profile worker up -d --no-deps pos-api pos-worker
+else
+  compose_new up -d --no-deps pos-api
+fi
+
+if ! wait_healthy pos-api "$API_IMAGE" "$FRONTEND_IMAGE" || ! probe_https "$APP_DOMAIN" /api/v1/health; then
+  dump_logs pos-api "$API_IMAGE" "$FRONTEND_IMAGE"
+  log 'pos-api no pasó healthcheck o probe Traefik /api/v1/health'
   if [[ -n "$PREVIOUS_API_IMAGE" ]]; then
-    compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" up -d --no-deps pos-api pos-worker || true
+    compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" up -d --no-deps pos-api || true
+    wait_healthy pos-api "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" || log 'ADVERTENCIA: rollback de pos-api no quedó healthy'
   fi
   record api_failed
   fail 15 'falló pos-api; rollback aplicado si había versión previa'
 fi
-log 'pos-api healthy'
+log 'pos-api healthy (/api/v1/health ok)'
 
 # --- 6. Frontend PWA ----------------------------------------------------------
 compose_new up -d --no-deps pos-frontend
@@ -194,9 +212,11 @@ if wait_healthy pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE" && probe_https "$APP
 fi
 
 # --- Rollback -----------------------------------------------------------------
-log 'pos-frontend no pasó healthcheck o probe Traefik'
+dump_logs pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE"
+log 'pos-frontend no pasó healthcheck o probe Traefik /healthz'
 if [[ -n "$PREVIOUS_FRONTEND_IMAGE" && -n "$PREVIOUS_API_IMAGE" ]]; then
-  compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" up -d --no-deps pos-api pos-worker pos-frontend || true
+  compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" up -d --no-deps pos-api pos-frontend || true
+  wait_healthy pos-frontend "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" || log 'ADVERTENCIA: rollback de pos-frontend no quedó healthy'
   record frontend_failed_rolled_back
   fail 21 'pos-frontend falló; versión anterior restaurada'
 fi
