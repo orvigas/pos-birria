@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\HealthController;
+use App\Modules\Catalogo\Http\Controllers\CatalogoSyncController;
 use App\Modules\Catalogo\Http\Controllers\HorarioController;
+use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
 use App\Modules\Seguridad\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
@@ -24,8 +26,12 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
-        Route::get('/catalogo/horarios', [HorarioController::class, 'index'])
-            ->name('api.v1.catalogo.horarios.index');
+        Route::prefix('catalogo')->name('api.v1.catalogo.')->group(function (): void {
+            Route::get('/horarios', [HorarioController::class, 'index'])->name('horarios.index');
+            Route::get('/sync', CatalogoSyncController::class)->name('sync');
+            Route::get('/productos', [ProductoController::class, 'index'])->name('productos.index');
+            Route::get('/productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');
+        });
 
         Route::prefix('caja/turnos')->name('api.v1.caja.turnos.')->group(function (): void {
             Route::get('/', [TurnoCajaController::class, 'index'])->name('index');
