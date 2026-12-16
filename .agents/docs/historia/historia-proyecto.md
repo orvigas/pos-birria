@@ -42,3 +42,6 @@
 ### 2026-12-16 — Sprint 2 Corte Vertical A: Auth Sanctum, PIN y Turnos de Caja (`TKT-005`)
 - Se implementó el primer corte vertical extremo a extremo (API + PWA): autenticación Sanctum por terminal, `VerificarPinAutorizacionAction` con rate limiting (5/min) y auditoría en `auditoria.audit_logs`, y gestión de turnos/movimientos de efectivo con aritmética exacta `bcmath` y soporte de PIN de supervisor para cajeros.
 - En Frontend PWA se agregaron los stores Pinia `auth` y `caja` con respaldo offline en Dexie (`active_shift`), cliente HTTP con `X-Correlation-ID` y `X-Terminal-ID`, y pantallas táctiles `LoginView` y `CajaView`.
+
+### 2026-12-16 — Estándares RESTful Nivel 2.5, RFC 9457, Paginación Dual y Caché 3 Capas (`TKT-005B`)
+- Se estandarizaron los contratos HTTP antes de `TKT-006`/`TKT-007`: errores RFC 9457 (`application/problem+json` + `DomainProblemException`), URIs por recurso con `Location` y `links` contextuales, paginación offset y cursor respaldada por índices B-tree en PostgreSQL 16, caché HTTP Weak `ETag`/`304` + Redis versionado en arrays planos (compatible con `serializable_classes => false` de Laravel 13), `route:cache` verificado y cliente PWA actualizado (`If-None-Match`/`304`, RFC 9457 y `etag` en Dexie).

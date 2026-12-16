@@ -10,9 +10,8 @@ use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 final readonly class AbrirTurnoCajaAction
 {
@@ -28,7 +27,7 @@ final readonly class AbrirTurnoCajaAction
         ?string $notas = null,
     ): TurnoCaja {
         if (! $usuario->can('pos.turno.abrir')) {
-            throw new AccessDeniedHttpException('No tienes permiso para abrir turno de caja.');
+            throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para abrir turno de caja.');
         }
 
         return DB::transaction(function () use ($usuario, $terminalId, $horarioId, $fondoInicialMxn, $notas): TurnoCaja {
@@ -39,7 +38,7 @@ final readonly class AbrirTurnoCajaAction
                 ->exists();
 
             if ($existeActivo) {
-                throw new ConflictHttpException('La terminal ya cuenta con un turno de caja abierto o bloqueado.');
+                throw new DomainProblemException(409, 'TURNO_YA_ABIERTO', 'La terminal ya cuenta con un turno de caja abierto o bloqueado.');
             }
 
             $turno = TurnoCaja::query()->create([

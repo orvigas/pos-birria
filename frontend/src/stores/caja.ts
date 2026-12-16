@@ -93,7 +93,7 @@ export const useCajaStore = defineStore('caja', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await apiFetch<{ data: TurnoCajaItem | null }>('/caja/turno-activo', {
+      const response = await apiFetch<{ data: TurnoCajaItem | null }>('/caja/turnos/activo', {
         token: auth.token,
         terminalId: auth.terminal.id,
       })
@@ -112,7 +112,7 @@ export const useCajaStore = defineStore('caja', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await apiFetch<{ data: TurnoCajaItem }>('/caja/turnos/abrir', {
+      const response = await apiFetch<{ data: TurnoCajaItem }>('/caja/turnos', {
         method: 'POST',
         token: auth.token,
         terminalId: auth.terminal.id,
@@ -173,7 +173,7 @@ export const useCajaStore = defineStore('caja', () => {
     loading.value = true
     error.value = null
     try {
-      const response = await apiFetch<{ data: TurnoCajaItem }>(`/caja/turnos/${turnoActivo.value.id}/cerrar`, {
+      const response = await apiFetch<{ data: TurnoCajaItem }>(`/caja/turnos/${turnoActivo.value.id}/cierre`, {
         method: 'POST',
         token: auth.token,
         terminalId: auth.terminal.id,

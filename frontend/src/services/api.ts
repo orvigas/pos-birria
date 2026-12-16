@@ -6,19 +6,75 @@ export interface ApiRequestOptions {
   body?: unknown
   token?: string | null
   terminalId?: number | null
+  ifNoneMatch?: string | null
+  idempotencyKey?: string | null
 }
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-    public readonly details?: unknown,
-  ) {
-    super(message)
+export interface ProblemDetails {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  instance?: string
+  error_code?: string
+  correlation_id?: string | null
+  errors?: Record<string, string[]>
+  message?: string
+}
+
+export interface PaginatedResponse<T> {
+  data: T[]
+  links: {
+    first: string | null
+    last: string | null
+    prev: string | null
+    next: string | null
+  }
+  meta: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
   }
 }
 
-export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+export interface CursorPaginatedResponse<T> {
+  data: T[]
+  links: {
+    prev: string | null
+    next: string | null
+  }
+  meta: {
+    per_page: number
+    next_cursor: string | null
+    prev_cursor: string | null
+  }
+}
+
+export interface ConditionalApiResponse<T> {
+  notModified: boolean
+  etag: string | null
+  data: T | null
+}
+
+export class ApiError extends Error {
+  public readonly errorCode: string | null
+  public readonly correlationId: string | null
+  public readonly errors: Record<string, string[]> | null
+
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly problem?: ProblemDetails | null,
+  ) {
+    super(message)
+    this.errorCode = problem?.error_code ?? null
+    this.correlationId = problem?.correlation_id ?? null
+    this.errors = problem?.errors ?? null
+  }
+}
+
+export function buildHeaders(options: ApiRequestOptions): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Correlation-ID':
@@ -30,34 +86,54 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
-
   if (options.token) {
     headers.Authorization = `Bearer ${options.token}`
   }
-
   if (options.terminalId) {
     headers['X-Terminal-ID'] = String(options.terminalId)
   }
+  if (options.ifNoneMatch) {
+    headers['If-None-Match'] = options.ifNoneMatch
+  }
+  if (options.idempotencyKey) {
+    headers['Idempotency-Key'] = options.idempotencyKey
+  }
 
+  return headers
+}
+
+export async function apiFetchConditional<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<ConditionalApiResponse<T>> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: options.method ?? 'GET',
-    headers,
+    headers: buildHeaders(options),
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   })
 
-  if (response.status === 204) {
-    return undefined as T
+  const etag = response.headers.get('ETag')
+
+  if (response.status === 304) {
+    return { notModified: true, etag, data: null }
   }
 
-  const data = (await response.json().catch(() => null)) as { message?: string } | null
+  if (response.status === 204) {
+    return { notModified: false, etag, data: null }
+  }
+
+  const parsed = (await response.json().catch(() => null)) as ProblemDetails | T | null
 
   if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      data?.message ?? `Error HTTP ${response.status}`,
-      data,
-    )
+    const problem = parsed as ProblemDetails | null
+    const message = problem?.detail ?? problem?.message ?? problem?.title ?? `Error HTTP ${response.status}`
+    throw new ApiError(response.status, message, problem)
   }
 
-  return data as T
+  return { notModified: false, etag, data: parsed as T }
+}
+
+export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const result = await apiFetchConditional<T>(path, options)
+  return result.data as T
 }

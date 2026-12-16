@@ -9,9 +9,8 @@ use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\Hash;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
 final readonly class LoginUsuarioAction
 {
@@ -35,7 +34,7 @@ final readonly class LoginUsuarioAction
                 'terminal_codigo' => $terminalCodigo,
             ]);
 
-            throw new UnauthorizedHttpException('Bearer', 'Credenciales inválidas.');
+            throw new DomainProblemException(401, 'CREDENCIALES_INVALIDAS', 'Credenciales inválidas.');
         }
 
         if (! $usuario->activo) {
@@ -43,7 +42,7 @@ final readonly class LoginUsuarioAction
                 'terminal_codigo' => $terminalCodigo,
             ]);
 
-            throw new AccessDeniedHttpException('El usuario se encuentra inactivo.');
+            throw new DomainProblemException(403, 'USUARIO_INACTIVO', 'El usuario se encuentra inactivo.');
         }
 
         $terminal = Terminal::query()->where('codigo', trim($terminalCodigo))->first();
@@ -52,7 +51,7 @@ final readonly class LoginUsuarioAction
                 'terminal_codigo' => $terminalCodigo,
             ]);
 
-            throw new AccessDeniedHttpException('La terminal no existe o está inactiva.');
+            throw new DomainProblemException(403, 'TERMINAL_INACTIVA', 'La terminal no existe o está inactiva.');
         }
 
         $token = $usuario->createToken($terminal->codigo, ['pos:operar'])->plainTextToken;

@@ -13,9 +13,8 @@ use App\Modules\Pos\Models\CajaMovimiento;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 final readonly class RegistrarMovimientoCajaAction
 {
@@ -36,7 +35,7 @@ final readonly class RegistrarMovimientoCajaAction
 
         if (! $usuario->can('pos.caja.movimientos')) {
             if ($pinAutorizacion === null || $pinAutorizacion === '') {
-                throw new AccessDeniedHttpException('Se requiere permiso de supervisor o PIN de autorización para registrar movimientos de caja.');
+                throw new DomainProblemException(403, 'PIN_AUTORIZACION_REQUERIDO', 'Se requiere permiso de supervisor o PIN de autorización para registrar movimientos de caja.');
             }
 
             $autorizador = $this->verificarPin->execute($usuario, $pinAutorizacion, "Movimiento de caja: {$concepto}");
@@ -48,7 +47,7 @@ final readonly class RegistrarMovimientoCajaAction
             $lockedTurno = TurnoCaja::query()->lockForUpdate()->findOrFail($turno->id);
 
             if ($lockedTurno->estado !== EstadoTurnoCaja::Abierto) {
-                throw new ConflictHttpException('Solo se pueden registrar movimientos en un turno de caja abierto.');
+                throw new DomainProblemException(409, 'TURNO_NO_ABIERTO', 'Solo se pueden registrar movimientos en un turno de caja abierto.');
             }
 
             $movimiento = CajaMovimiento::query()->create([
