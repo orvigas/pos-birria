@@ -98,6 +98,12 @@ jobs:
           PGPASSWORD=secret psql -h 127.0.0.1 -U pos_birria -d pos_birria_test -f ../docker/postgres/initdb/01-schemas.sql
           php artisan migrate --force
 
+      - name: Verificar estilo con Laravel Pint y análisis estático con Larastan
+        working-directory: backend
+        run: |
+          ./vendor/bin/pint --test
+          ./vendor/bin/phpstan analyse --memory-limit=512M
+
       - name: Ejecutar pruebas Laravel
         working-directory: backend
         env:
