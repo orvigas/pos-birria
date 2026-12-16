@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Http\Controllers;
 
+use App\Modules\Catalogo\Enums\TipoProducto;
 use App\Modules\Catalogo\Http\Resources\ProductoResource;
+use App\Modules\Catalogo\Models\Categoria;
+use App\Modules\Catalogo\Models\Menu;
+use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
 use App\Support\Http\PaginationHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final readonly class ProductoController
 {
@@ -81,12 +89,180 @@ final readonly class ProductoController
         ]);
     }
 
+    public function store(Request $request): JsonResponse
+    {
+        $this->ensureCanManage($request);
+
+        /** @var array{
+         *     sku?: ?string,
+         *     codigo_barras?: ?string,
+         *     nombre: string,
+         *     descripcion?: ?string,
+         *     tipo?: string,
+         *     precio_base_mxn: string|int|float,
+         *     tasa_iva?: string|int|float,
+         *     activo?: bool,
+         *     categoria_ids?: list<int>,
+         *     menu_ids?: list<int>,
+         *     modificador_ids?: list<int>
+         * } $validated
+         */
+        $validated = $request->validate([
+            'sku' => ['nullable', 'string', 'max:64'],
+            'codigo_barras' => ['nullable', 'string', 'max:64'],
+            'nombre' => ['required', 'string', 'max:150'],
+            'descripcion' => ['nullable', 'string', 'max:500'],
+            'tipo' => ['nullable', Rule::in([TipoProducto::Simple->value, TipoProducto::Combo->value])],
+            'precio_base_mxn' => ['required', 'numeric', 'min:0'],
+            'tasa_iva' => ['nullable', 'numeric', 'min:0', 'max:1'],
+            'activo' => ['nullable', 'boolean'],
+            'categoria_ids' => ['nullable', 'array'],
+            'categoria_ids.*' => ['integer', Rule::exists(Categoria::class, 'id')->whereNull('eliminado_en')],
+            'menu_ids' => ['nullable', 'array'],
+            'menu_ids.*' => ['integer', Rule::exists(Menu::class, 'id')->whereNull('eliminado_en')],
+            'modificador_ids' => ['nullable', 'array'],
+            'modificador_ids.*' => ['integer', Rule::exists(Modificador::class, 'id')->whereNull('eliminado_en')],
+        ]);
+
+        $producto = DB::transaction(static function () use ($validated): Producto {
+            $producto = Producto::query()->create([
+                'sku' => $validated['sku'] ?? null,
+                'codigo_barras' => $validated['codigo_barras'] ?? null,
+                'nombre' => $validated['nombre'],
+                'descripcion' => $validated['descripcion'] ?? null,
+                'tipo' => $validated['tipo'] ?? TipoProducto::Simple->value,
+                'precio_base_mxn' => bcadd((string) $validated['precio_base_mxn'], '0', 2),
+                'tasa_iva' => isset($validated['tasa_iva']) ? bcadd((string) $validated['tasa_iva'], '0', 4) : '0.0000',
+                'activo' => $validated['activo'] ?? true,
+            ]);
+
+            if (isset($validated['categoria_ids'])) {
+                $producto->categorias()->sync($validated['categoria_ids']);
+            }
+            if (isset($validated['modificador_ids'])) {
+                $producto->modificadores()->sync($validated['modificador_ids']);
+            }
+            if (isset($validated['menu_ids'])) {
+                $syncMenus = [];
+                foreach ($validated['menu_ids'] as $mid) {
+                    $syncMenus[$mid] = ['activo' => true, 'orden_display' => 100];
+                }
+                $producto->menus()->sync($syncMenus);
+            }
+
+            return $producto->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn']);
+        });
+
+        CatalogoCacheVersion::bump();
+
+        return response()
+            ->json(['data' => new ProductoResource($producto)], 201)
+            ->header('Location', route('api.v1.catalogo.productos.show', ['producto' => $producto->id]));
+    }
+
+    public function update(Request $request, Producto $producto): JsonResponse
+    {
+        $this->ensureCanManage($request);
+
+        /** @var array{
+         *     sku?: ?string,
+         *     codigo_barras?: ?string,
+         *     nombre?: string,
+         *     descripcion?: ?string,
+         *     precio_base_mxn?: string|int|float,
+         *     tasa_iva?: string|int|float,
+         *     activo?: bool,
+         *     categoria_ids?: list<int>,
+         *     menu_ids?: list<int>,
+         *     modificador_ids?: list<int>
+         * } $validated
+         */
+        $validated = $request->validate([
+            'sku' => ['nullable', 'string', 'max:64'],
+            'codigo_barras' => ['nullable', 'string', 'max:64'],
+            'nombre' => ['sometimes', 'required', 'string', 'max:150'],
+            'descripcion' => ['nullable', 'string', 'max:500'],
+            'precio_base_mxn' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'tasa_iva' => ['nullable', 'numeric', 'min:0', 'max:1'],
+            'activo' => ['nullable', 'boolean'],
+            'categoria_ids' => ['nullable', 'array'],
+            'categoria_ids.*' => ['integer', Rule::exists(Categoria::class, 'id')->whereNull('eliminado_en')],
+            'menu_ids' => ['nullable', 'array'],
+            'menu_ids.*' => ['integer', Rule::exists(Menu::class, 'id')->whereNull('eliminado_en')],
+            'modificador_ids' => ['nullable', 'array'],
+            'modificador_ids.*' => ['integer', Rule::exists(Modificador::class, 'id')->whereNull('eliminado_en')],
+        ]);
+
+        DB::transaction(static function () use ($producto, $validated): void {
+            $updates = [];
+            foreach (['sku', 'codigo_barras', 'nombre', 'descripcion', 'activo'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $updates[$field] = $validated[$field];
+                }
+            }
+            if (array_key_exists('precio_base_mxn', $validated)) {
+                $updates['precio_base_mxn'] = bcadd((string) $validated['precio_base_mxn'], '0', 2);
+            }
+            if (isset($validated['tasa_iva'])) {
+                $updates['tasa_iva'] = bcadd((string) $validated['tasa_iva'], '0', 4);
+            }
+            if ($updates !== []) {
+                $producto->update($updates);
+            }
+            if (array_key_exists('categoria_ids', $validated)) {
+                $producto->categorias()->sync($validated['categoria_ids']);
+            }
+            if (array_key_exists('modificador_ids', $validated)) {
+                $producto->modificadores()->sync($validated['modificador_ids']);
+            }
+            if (array_key_exists('menu_ids', $validated)) {
+                $syncMenus = [];
+                foreach ($validated['menu_ids'] as $mid) {
+                    $syncMenus[$mid] = ['activo' => true, 'orden_display' => 100];
+                }
+                $producto->menus()->sync($syncMenus);
+            }
+        });
+
+        CatalogoCacheVersion::bump();
+        $producto->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn']);
+
+        return response()->json(['data' => new ProductoResource($producto)]);
+    }
+
+    public function destroy(Request $request, Producto $producto): Response
+    {
+        $this->ensureCanManage($request);
+
+        if ($producto->sku === 'SYS-CUSTOM' || $producto->tipo === TipoProducto::Especial) {
+            throw new DomainProblemException(
+                409,
+                'PRODUCTO_SISTEMA_PROTEGIDO',
+                'El producto especial de sistema SYS-CUSTOM no puede eliminarse.',
+            );
+        }
+
+        $producto->delete();
+        CatalogoCacheVersion::bump();
+
+        return response()->noContent();
+    }
+
     private function ensureCanView(Request $request): void
     {
         /** @var Usuario $usuario */
         $usuario = $request->user();
         if (! $usuario->can('catalogo.ver')) {
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para consultar el catálogo.');
+        }
+    }
+
+    private function ensureCanManage(Request $request): void
+    {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+        if (! $usuario->can('catalogo.gestionar')) {
+            throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para gestionar el catálogo.');
         }
     }
 }

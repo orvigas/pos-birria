@@ -53,3 +53,7 @@
 ### 2026-12-16 — Sprint 2 Corte Vertical C: Órdenes, Pagos Mixtos, Sync Offline, Cancelaciones e Impresión (`TKT-007`) — MVP Fase 1 Completo
 - Se completó el flujo operativo de venta de Fase 1 extremo a extremo: catálogos POS con Weak `ETag`/`304`, creación/cobro de órdenes idempotente por `client_uuid`/`Idempotency-Key` con congelamiento de snapshots (combos fijos/elegibles, modificadores, `SYS-CUSTOM`), pagos mixtos exactos con `bcmath`, cancelaciones totales y parciales autorizadas por PIN de supervisor con bandera `reingresa_stock`, auditoría completa y emisión de eventos transaccionales en `pos.outbox_events` (`pos.orden.cobrada`, `pos.orden.cancelada`, `pos.orden_item.cancelado`).
 - En Frontend PWA se integró el carrito táctil con cobro inmediato y comanda abierta en `CatalogoView`, la cola offline en Dexie (`pending_sales`) con sincronización automática al reconectar, la vista `OrdenesView` y el servicio de impresión térmica 80mm (`@media print` + WebSerial ESC/POS).
+
+### 2026-12-16 — Panel de Administración CRUD de Catálogo y Usuarios/PIN (`TKT-008`)
+- Se añadieron endpoints administrativos con RBAC estricto y Soft Delete: CRUD de productos, modificadores y horarios (`catalogo.gestionar`, invalidando automáticamente `CatalogoCacheVersion` y protegiendo `SYS-CUSTOM`) y CRUD de usuarios/roles/PIN (`seguridad.usuarios.gestionar`, solo `administrador`, bloqueando auto-eliminación y sin exponer hashes).
+- Se incorporó la pestaña condicional `Admin` (`AdminView.vue` y `stores/admin.ts`) en la PWA.
