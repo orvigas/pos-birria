@@ -3,22 +3,32 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import CajaView from './components/CajaView.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
+import OrdenesView from './components/OrdenesView.vue'
 import { useAuthStore } from './stores/auth'
+import { useOrdenesStore } from './stores/ordenes'
 import { useSystemStore } from './stores/system'
 
 const system = useSystemStore()
 const auth = useAuthStore()
-const activeTab = ref<'caja' | 'catalogo'>('caja')
+const ordenes = useOrdenesStore()
+const activeTab = ref<'caja' | 'catalogo' | 'ordenes'>('caja')
+
+function onOnline(): void {
+  system.syncOnlineState()
+  if (auth.isAuthenticated) {
+    void ordenes.sincronizarPendientes()
+  }
+}
 
 onMounted(() => {
   auth.hydrateFromStorage()
-  window.addEventListener('online', system.syncOnlineState)
+  window.addEventListener('online', onOnline)
   window.addEventListener('offline', system.syncOnlineState)
   void system.checkHealth()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('online', system.syncOnlineState)
+  window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', system.syncOnlineState)
 })
 </script>
@@ -52,6 +62,14 @@ onUnmounted(() => {
             >
               Catálogo
             </button>
+            <button
+              type="button"
+              class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              :class="activeTab === 'ordenes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
+              @click="activeTab = 'ordenes'"
+            >
+              Órdenes{{ ordenes.pendientesCount > 0 ? ` (${ordenes.pendientesCount})` : '' }}
+            </button>
           </nav>
 
           <span
@@ -82,7 +100,8 @@ onUnmounted(() => {
     <main class="mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
       <LoginView v-if="!auth.isAuthenticated" />
       <CajaView v-else-if="activeTab === 'caja'" />
-      <CatalogoView v-else />
+      <CatalogoView v-else-if="activeTab === 'catalogo'" />
+      <OrdenesView v-else />
     </main>
   </div>
 </template>

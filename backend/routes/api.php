@@ -6,6 +6,8 @@ use App\Http\Controllers\HealthController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoSyncController;
 use App\Modules\Catalogo\Http\Controllers\HorarioController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
+use App\Modules\Pos\Http\Controllers\OrdenController;
+use App\Modules\Pos\Http\Controllers\PosCatalogosController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
 use App\Modules\Seguridad\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +43,19 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/{turno}/movimientos', [TurnoCajaController::class, 'movimientos'])->name('movimientos.index');
             Route::post('/{turno}/movimientos', [TurnoCajaController::class, 'registrarMovimiento'])->name('movimientos.store');
             Route::post('/{turno}/cierre', [TurnoCajaController::class, 'cerrar'])->name('cierre');
+        });
+
+        Route::prefix('pos')->name('api.v1.pos.')->group(function (): void {
+            Route::get('/catalogos', PosCatalogosController::class)->name('catalogos');
+
+            Route::prefix('ordenes')->name('ordenes.')->group(function (): void {
+                Route::get('/', [OrdenController::class, 'index'])->name('index');
+                Route::post('/', [OrdenController::class, 'store'])->name('store');
+                Route::get('/{orden}', [OrdenController::class, 'show'])->name('show');
+                Route::post('/{orden}/pagos', [OrdenController::class, 'registrarPagos'])->name('pagos.store');
+                Route::post('/{orden}/cancelacion', [OrdenController::class, 'cancelarOrden'])->name('cancelacion');
+                Route::post('/{orden}/items/{item}/cancelacion', [OrdenController::class, 'cancelarItem'])->name('items.cancelacion');
+            });
         });
     });
 });
