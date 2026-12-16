@@ -34,3 +34,7 @@
 - Se clasificaron las 60 tablas del modelo 5FN en 5 categorías (A maestras con Soft Delete + Blameable, B transaccionales/ciclo de vida sin Soft Delete, C ledgers inmutables append-only, D pivotes M:N y E tablas Spatie).
 - Se implementó la migración aditiva `2026_01_01_000004` con 9 índices únicos parciales `WHERE eliminado_en IS NULL`, enriquecimiento de `auditoria.audit_logs` (diffs JSONB, `entidad`/`entidad_id`, `terminal_id`, `user_agent`, `motivo`) y trigger PostgreSQL de inmutabilidad (`trg_audit_logs_immutable`).
 - Se implementaron los traits Octane/strict-safe `HasSpanishSoftDeletes`, `Blameable` y `Auditable` junto con `AuditContextResolver` y `Context` en `CorrelationIdMiddleware`.
+
+### 2026-12-16 — Capa de Datos `pos` en 5FN — Cierre de Sprint 1 (`TKT-004`)
+- Se implementó el esquema `pos` completo (15 tablas) naciendo ya con el estándar de auditoría/Soft Delete/Blameable en maestras, ledgers append-only, `orden_item_componentes` para snapshot inmutable de combos, `reingresa_stock` en cancelaciones, columnas `STORED` (`subtotal_mxn`, `cambio_mxn`), `client_uuid` idempotente y `outbox_events`.
+- Con `TKT-002`, `TKT-003`, `TKT-003B` y `TKT-004` queda completado el **100% de la capa de datos de Fase 1** (37 tablas de dominio en PostgreSQL 16 + Eloquent ORM, 37 pruebas TDD en verde, Pint y Larastan nivel 6).
