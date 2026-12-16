@@ -1,0 +1,139 @@
+name: CI — pos-birria
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-validate:
+    name: Validar Docker Compose y deploy.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validar sintaxis de deploy/deploy.sh
+        run: bash -n deploy/deploy.sh
+
+      - name: Validar compose.yaml (local)
+        run: |
+          cp .env.example .env
+          docker compose -f compose.yaml --env-file .env config >/dev/null
+
+      - name: Validar deploy/compose.prod.yaml (producción)
+        env:
+          POS_API_IMAGE: ghcr.io/orvigas/pos-birria-api:ci
+          POS_FRONTEND_IMAGE: ghcr.io/orvigas/pos-birria-frontend:ci
+          POS_APP_DOMAIN: pos.example.com
+          POS_API_DOMAIN: api-pos.example.com
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_DATABASE: pos_birria
+          DB_USERNAME: pos_birria
+          DB_PASSWORD: ci_password
+          REDIS_PASSWORD: ci_redis_password
+        run: docker compose -f deploy/compose.prod.yaml config >/dev/null
+
+  backend:
+    name: Backend (Laravel + PostgreSQL 16 + Redis 7)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pos_birria_test
+          POSTGRES_USER: pos_birria
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pos_birria -d pos_birria_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, redis, pcntl, mbstring, bcmath, intl
+          coverage: none
+
+      - name: Instalar dependencias Composer
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Preparar entorno y esquemas de prueba
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: pos_birria_test
+          DB_USERNAME: pos_birria
+          DB_PASSWORD: secret
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: ""
+          CACHE_STORE: redis
+          QUEUE_CONNECTION: redis
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          PGPASSWORD=secret psql -h 127.0.0.1 -U pos_birria -d pos_birria_test -f ../docker/postgres/initdb/01-schemas.sql
+          php artisan migrate --force
+
+      - name: Ejecutar pruebas Laravel
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: pos_birria_test
+          DB_USERNAME: pos_birria
+          DB_PASSWORD: secret
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: ""
+        run: php artisan test --stop-on-failure
+
+  frontend:
+    name: Frontend (Vue 3 + TypeScript + PWA Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias npm
+        working-directory: frontend
+        run: npm ci
+
+      - name: Typecheck y build PWA
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://api-pos.example.com/api/v1
+        run: |
+          npm run typecheck
+          npm run build
+          npm test

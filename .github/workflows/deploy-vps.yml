@@ -1,0 +1,92 @@
+name: CD — Deploy VPS (pos-birria)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    name: Construir y publicar imágenes en GHCR
+    runs-on: ubuntu-latest
+    outputs:
+      api_digest: ${{ steps.build-api.outputs.digest }}
+      frontend_digest: ${{ steps.build-frontend.outputs.digest }}
+      deploy_sum: ${{ steps.deploy-sum.outputs.sum }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Calcular checksum de deploy/
+        id: deploy-sum
+        run: |
+          SUM=$(cd deploy && sha256sum -- compose.prod.yaml deploy.sh | sha256sum | cut -c1-64)
+          echo "sum=$SUM" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push pos-birria-api
+        id: build-api
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          target: production
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/pos-birria-api:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/pos-birria-api:latest
+          cache-from: type=gha,scope=pos-birria-api
+          cache-to: type=gha,mode=max,scope=pos-birria-api
+
+      - name: Build & Push pos-birria-frontend
+        id: build-frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=https://${{ vars.POS_API_DOMAIN }}/api/v1
+            VITE_APP_NAME=Birriería El Muñeco POS
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/pos-birria-frontend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/pos-birria-frontend:latest
+          cache-from: type=gha,scope=pos-birria-frontend
+          cache-to: type=gha,mode=max,scope=pos-birria-frontend
+
+  deploy:
+    name: Desplegar en VPS
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Ejecutar deploy/deploy.sh en VPS vía SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_DEPLOY_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "${VPS_USER}@${VPS_HOST}" \
+            "deploy ${{ github.sha }} ${{ needs.build-and-push.outputs.api_digest }} ${{ needs.build-and-push.outputs.frontend_digest }} ${{ needs.build-and-push.outputs.deploy_sum }}"

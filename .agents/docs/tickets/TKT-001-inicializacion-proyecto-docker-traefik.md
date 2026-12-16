@@ -1,6 +1,6 @@
 # TKT-001: Inicialización del Proyecto e Infraestructura Docker + Traefik + CI/CD
 
-- **Estado:** En Arquitectura
+- **Estado:** Documentado
 - **Fase:** Fase 1
 - **Módulos afectados:** Plataforma transversal (`seguridad`, `catalogo`, `pos`, `auditoria` — estructura modular base)
 - **Solicitado / Validado:** 2026-12-16
@@ -20,16 +20,16 @@ Al analizar la configuración actual del VPS (`restaurante`), se detectaron conv
 
 ## Criterios de Aceptación
 
-- [ ] Repositorio Git inicializado con ramas `main`, `develop` y rama de trabajo `feat/TKT-001-inicializacion-docker-traefik`.
-- [ ] Dominios, red Traefik, entrypoints y certresolver 100% parametrizados mediante variables de entorno (`.env.example` y `deploy/env.production.example`).
-- [ ] `compose.yaml` (desarrollo local) levanta los 6 servicios (`traefik`, `pos-frontend`, `pos-api`, `pos-worker`, `pos-db`, `pos-redis`) en estado `healthy`/`running`.
-- [ ] `deploy/compose.prod.yaml` se integra con la red externa `traefik-public` sin exponer puertos de host, sin Traefik duplicado y con redes internas para `pos-db` y `pos-redis`.
-- [ ] Traefik enruta hacia `pos-frontend` (SPA Vue 3 PWA) y `pos-api` (`/up` y `/api/v1/health` responden `200 OK` verificando conectividad con PostgreSQL 16 y Redis 7).
-- [ ] `pos-frontend` sirve `index.html` y `sw.js` con `Cache-Control: no-cache`, compila manifest + Service Worker (`vite-plugin-pwa`) e incluye base de Pinia, Tailwind (paleta Birriería El Muñeco) y Dexie.js.
-- [ ] `pos-api` corre sobre FrankenPHP + Laravel Octane, Sanctum, Spatie Permission, `TrustProxies`, `CORS` y estructura modular `app/Modules/{Seguridad,Catalogo,Pos,Auditoria}`.
-- [ ] `pos-worker` procesa trabajos en segundo plano mediante Redis 7.
-- [ ] Workflows de GitHub Actions (`.github/workflows/ci.yml` y `.github/workflows/deploy-vps.yml`) y `deploy/deploy.sh` implementados y validados sintácticamente.
-- [ ] Pruebas backend (`php artisan test`), build/pruebas frontend (`npm run build`) y verificación de contenedores en verde.
+- [x] Repositorio Git inicializado con ramas `main`, `develop` y rama de trabajo `feat/TKT-001-inicializacion-docker-traefik`.
+- [x] Dominios, red Traefik, entrypoints y certresolver 100% parametrizados mediante variables de entorno (`.env.example` y `deploy/env.production.example`).
+- [x] `compose.yaml` (desarrollo local) levanta los 6 servicios (`traefik`, `pos-frontend`, `pos-api`, `pos-worker`, `pos-db`, `pos-redis`) en estado `healthy`/`running`.
+- [x] `deploy/compose.prod.yaml` se integra con la red externa `traefik-public` sin exponer puertos de host, sin Traefik duplicado y con redes internas para `pos-db` y `pos-redis`.
+- [x] Traefik enruta hacia `pos-frontend` (SPA Vue 3 PWA) y `pos-api` (`/up` y `/api/v1/health` responden `200 OK` verificando conectividad con PostgreSQL 16 y Redis 7).
+- [x] `pos-frontend` sirve `index.html` y `sw.js` con `Cache-Control: no-cache`, compila manifest + Service Worker (`vite-plugin-pwa`) e incluye base de Pinia, Tailwind (paleta Birriería El Muñeco) y Dexie.js.
+- [x] `pos-api` corre sobre FrankenPHP + Laravel Octane, Sanctum, Spatie Permission, `TrustProxies`, `CORS` y estructura modular `app/Modules/{Seguridad,Catalogo,Pos,Auditoria}`.
+- [x] `pos-worker` procesa trabajos en segundo plano mediante Redis 7.
+- [x] Workflows de GitHub Actions (`.github/workflows/ci.yml` y `.github/workflows/deploy-vps.yml`) y `deploy/deploy.sh` implementados y validados sintácticamente.
+- [x] Pruebas backend (`php artisan test`), build/pruebas frontend (`npm run build`) y verificación de contenedores en verde.
 
 ## Impacto en Base de Datos (5FN) y POS
 

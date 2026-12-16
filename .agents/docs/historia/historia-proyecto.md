@@ -14,3 +14,9 @@
 - Se estableció el arranque modular en **Fase 1** con 4 módulos obligatorios (*Catálogo*, *Usuarios/Seguridad*, *POS*, *Logs/Auditoría*) y base limpia sin seeders de catálogo inicial.
 - Se diseñaron las extensiones desacopladas por eventos (*Outbox*) para **Fase 2** (*Recetas* e *Inventario de materia prima*) y **Fase 3** (*Mermas* y *Gastos Fijos/Variables*).
 - Se configuró el flujo de trabajo con agentes especializados y despliegue `feat/* → develop → main` hacia VPS con GitHub Actions.
+
+### 2026-12-16 — Inicialización de Infraestructura Docker + Traefik + CI/CD (`TKT-001`)
+- Se analizó la configuración productiva existente del VPS (`/Users/orvigas/Desktop/Negocio/restaurante`) y se adoptó la convivencia con el Traefik compartido en la red externa `traefik-public` (`web`/`websecure`, `letsencrypt`), sin puertos publicados en el host en `deploy/compose.prod.yaml`.
+- Se creó el entorno local completo en `compose.yaml` con `traefik:v3.6` (compatible con Docker 29), `pos-frontend` (Nginx unprivileged en puerto 8080 con `no-cache` en `index.html` y `sw.js`), `pos-api` (FrankenPHP + Octane sin *file capabilities* para operar con `cap_drop: [ALL]` y `no-new-privileges:true`), `pos-worker`, `pos-db` (PostgreSQL 16 con esquemas base de Fase 1) y `pos-redis` (Redis 7).
+- Se creó el scaffolding inicial de Laravel (API-only + Sanctum + Spatie Permission + `X-Correlation-ID` + `/api/v1/health`) y Vue 3 (TypeScript + Pinia + Tailwind + `vite-plugin-pwa` + Dexie.js).
+- Se implementaron `.github/workflows/ci.yml`, `.github/workflows/deploy-vps.yml` y `deploy/deploy.sh` con respaldo `pg_dump` previo a migración y rollback automático.
