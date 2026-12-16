@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SeguridadBaseSeeder::class,
             CatalogoBaseSeeder::class,
+            PosBaseSeeder::class,
         ]);
     }
 }
