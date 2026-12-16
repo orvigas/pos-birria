@@ -1,0 +1,35 @@
+# Gobernanza de Desarrollo y Ciclo de Vida — `pos-birria`
+
+Este repositorio implementa un **POS PWA Offline-First** modular sobre **Laravel 11/12 + FrankenPHP (Octane) + PostgreSQL 16 (5FN) + Redis 7 + Vue 3 (Pinia + Tailwind + Workbox + Dexie.js)**, desplegado en VPS con **Docker + Traefik** mediante **GitHub Actions**.
+
+Toda la documentación de referencia vive en [.agents/docs/README.md](./.agents/docs/README.md).
+
+## Base de Conocimiento del Proyecto
+
+Cualquier agente o skill puede consultar libremente como base de conocimiento cuando lo considere necesario:
+- `/Users/orvigas/Desktop/pwa-birria/pos-birria` (código fuente, migraciones, Docker, GitHub Actions y configuración del proyecto).
+- `/Users/orvigas/Desktop/pwa-birria/pos-birria/.agents` (reglas, skills especializados y configuración de agentes).
+- `/Users/orvigas/Desktop/pwa-birria/pos-birria/.agents/docs` (visión, stack, modularidad, modelo 5FN, DevOps/CI-CD, tickets, historia, changelogs y manuales).
+
+---
+
+## Flujo Obligatorio para Todo Requerimiento Nuevo
+
+Ningún cambio funcional debe saltarse etapas ni publicarse sin completar el pipeline:
+
+1. **Análisis de Negocio (`business-analyst`):**
+   - Analiza el requerimiento, detecta ambigüedades, evalúa impacto en `catalogo.productos`, `pos` y fases (1–3).
+   - **Detente y pide validación explícita al usuario** antes de crear el ticket en `.agents/docs/tickets/TKT-XXX.md`.
+2. **Arquitectura (`solution-architect`):**
+   - A partir del ticket aprobado, diseña las tareas técnicas, valida cumplimiento estricto de **5FN**, independencia modular (Fase 1 nunca depende de Fase 2/3) y contratos REST / Outbox.
+3. **Ingeniería (`backend-laravel-engineer` y `frontend-vue-pwa-engineer`):**
+   - Trabajan sobre rama `feat/<TKT-XXX-slug>` creada desde `develop`.
+   - Siguen las convenciones del stack oficial (Octane stateless, transacciones ACID, `client_uuid` idempotente, `correlation_id` en `auditoria.audit_logs`, Vue 3 + Pinia + Dexie).
+4. **Aseguramiento de Calidad (`qa-engineer`):**
+   - Ejecuta pruebas unitarias, integración API, E2E y escenarios offline/concurrencia.
+   - **No pasa a documentación si falla cualquier criterio.**
+5. **Documentación (`technical-documentarian`):**
+   - Actualiza `.agents/docs/historia/historia-proyecto.md`, manuales en `.agents/docs/manuales/`, `.agents/docs/historia/CHANGELOG.md` y el estado del ticket.
+6. **Autorización de Release (Obligatoria):**
+   - Presenta al usuario el resumen exacto de lo que publicará el release (tickets, pruebas QA, cambios en `CHANGELOG.md` y migraciones/env).
+   - **Solo con autorización explícita del usuario** se integra `develop → main` y se dispara el despliegue en **GitHub Actions** hacia el VPS.

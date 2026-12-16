@@ -1,0 +1,33 @@
+# Documentación Maestra — `pos-birria` (POS PWA)
+
+Bienvenido al centro de documentación técnica, funcional y operativa de **Birriería El Muñeco POS PWA (`pos-birria`)**.
+
+---
+
+## Mapa de Documentación
+
+| Área | Documento | Contenido Principal |
+|---|---|---|
+| **Visión** | [intencion-y-alcance.md](./vision/intencion-y-alcance.md) | Intención principal del proyecto, diseño producto/POS-céntrico y alcance por fases (1, 2 y 3). |
+| **Arquitectura** | [stack-e-infraestructura.md](./arquitectura/stack-e-infraestructura.md) | Stack oficial (Laravel 11/12 + FrankenPHP, PostgreSQL 16, Redis 7, Vue 3 + Pinia, Docker + Traefik v3.2). |
+| **Modularidad** | [modulos-e-independencia.md](./arquitectura/modulos-e-independencia.md) | Grafo acíclico de módulos, patrón *Transactional Outbox* y arquitectura *Offline-First*. |
+| **Base de Datos** | [modelo-5fn.md](./base-de-datos/modelo-5fn.md) | Diseño relacional completo hasta **Quinta Forma Normal (5FN)** con DDL de Fases 1, 2 y 3. |
+| **DevOps y CI/CD** | [github-y-cicd.md](./devops/github-y-cicd.md) | Flujo GitHub (`feat/* → develop → main`), GitHub Actions hacia VPS y protocolo de Release. |
+| **Historia** | [historia-proyecto.md](./historia/historia-proyecto.md) | Evolución del sistema, decisiones de arquitectura e hitos. |
+| **Releases** | [CHANGELOG.md](./historia/CHANGELOG.md) | Registro oficial de cambios por versión (SemVer). |
+| **Tickets** | [tickets/README.md](./tickets/README.md) | Plantilla e índice de tickets aprobados tras refinamiento del *Business Analyst*. |
+| **Manuales** | [manuales/README.md](./manuales/README.md) | Índice de manuales de operación y capacitación por módulo. |
+| **Base original** | [arquitectura-pos-pwa.md](./arquitectura-pos-pwa.md) | Especificación técnica inicial de referencia. |
+
+---
+
+## Flujo de Desarrollo con Agentes Especializados
+
+Todo cambio o requerimiento nuevo sigue el pipeline definido en [AGENTS.md](../../AGENTS.md):
+
+1. **Business Analyst** → Analiza, refina y pide validación al usuario antes de crear un ticket.
+2. **Solution Architect** → Diseña fases, tareas técnicas y valida 5FN sobre el ticket aprobado.
+3. **Backend & Frontend Engineers** → Implementan en ramas `feat/*` siguiendo el stack oficial.
+4. **QA Team** → Ejecuta pruebas automatizadas y valida criterios de aceptación.
+5. **Technical Documentarian** → Actualiza historia, manuales, `CHANGELOG.md` y prepara el resumen de release.
+6. **Autorización de Release** → El usuario aprueba la publicación a `main` y **GitHub Actions** despliega en el VPS.
