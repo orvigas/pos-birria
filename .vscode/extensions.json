@@ -1,0 +1,18 @@
+{
+  "recommendations": [
+    "phpactor.vscode-phpactor",
+    "open-southeners.laravel-pint",
+    "xdebug.php-debug",
+    "amiralizadeh9480.laravel-extra-intellisense",
+    "vue.volar",
+    "bradlc.vscode-tailwindcss",
+    "dbaeumer.vscode-eslint"
+  ],
+  "unwantedRecommendations": [
+    "devsense.phptools-vscode",
+    "devsense.composer-php-vscode",
+    "devsense.intelli-php-vscode",
+    "devsense.profiler-php-vscode",
+    "bmewburn.vscode-intelephense-client"
+  ]
+}
