@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * @property int $id
  * @property string $subtotal_mxn
+ * @property EstadoOrdenItem $estado
  */
 #[UseFactory(OrdenItemFactory::class)]
 class OrdenItem extends Model

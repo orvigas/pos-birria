@@ -1,0 +1,412 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { posDb, type PendingSaleRecord } from '../db/dexie'
+import { apiFetch, apiFetchConditional } from '../services/api'
+import type { TicketOrden } from '../services/printer'
+import { useAuthStore } from './auth'
+
+export interface CanalVenta {
+  id: number
+  codigo: string
+  nombre: string
+  requiere_mesa: boolean
+}
+
+export interface MesaPos {
+  id: number
+  codigo: string
+  nombre: string
+  capacidad: number | null
+}
+
+export interface MetodoPagoPos {
+  id: number
+  codigo: string
+  nombre: string
+  requiere_referencia: boolean
+  es_efectivo: boolean
+}
+
+export interface MotivoCancelacionPos {
+  id: number
+  nombre: string
+  reingresa_stock_default: boolean
+}
+
+export interface PosCatalogosPayload {
+  canales_venta: CanalVenta[]
+  mesas: MesaPos[]
+  metodos_pago: MetodoPagoPos[]
+  motivos_cancelacion: MotivoCancelacionPos[]
+  estados_orden: Array<{ id: number; codigo: string; nombre: string }>
+}
+
+export interface CartItem {
+  uid: string
+  producto_id: number
+  nombre: string
+  menu_id: number | null
+  cantidad: number
+  precio_unitario_mxn: string
+  nombre_custom?: string
+  precio_unitario_custom_mxn?: string
+  modificador_ids: number[]
+  modificadores_nombres: string[]
+  opciones_combo: Array<{ grupo_id: number; producto_id: number; nombre: string; precio_extra_mxn: string }>
+  notas?: string
+}
+
+export interface PagoInput {
+  metodo_pago_id: number
+  monto_mxn: string
+  monto_recibido_mxn?: string
+  propina_mxn?: string
+  referencia?: string
+}
+
+export interface OrdenDetalle extends TicketOrden {
+  id: number
+  client_uuid: string
+  turno_caja_id: number
+  notas: string | null
+  usuario: { id: number; nombre: string } | null
+  cancelacion: {
+    motivo_id: number
+    motivo: string | null
+    reingresa_stock: boolean
+    detalle: string | null
+    cancelado_en: string
+  } | null
+  items: Array<{
+    id: number
+    producto_id: number
+    nombre_snapshot: string
+    cantidad: number
+    precio_unitario_mxn: string
+    subtotal_mxn: string
+    estado: string
+    componentes: Array<{ componente_producto_id: number; nombre_snapshot: string; cantidad: number }>
+    modificadores: Array<{ modificador_id: number; nombre_snapshot: string; precio_extra_mxn: string }>
+  }>
+}
+
+export function pesosACentavos(valor: string | number): number {
+  const num = typeof valor === 'number' ? valor : Number.parseFloat(valor || '0')
+  if (!Number.isFinite(num)) return 0
+  return Math.round(num * 100)
+}
+
+export function centavosAPesos(centavos: number): string {
+  return (centavos / 100).toFixed(2)
+}
+
+export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '0.00'): {
+  subtotalCentavos: number
+  descuentoCentavos: number
+  totalCentavos: number
+} {
+  const subtotalCentavos = items.reduce((acc, item) => {
+    const unitCents = pesosACentavos(item.precio_unitario_mxn)
+    return acc + unitCents * item.cantidad
+  }, 0)
+  const descRaw = Math.max(0, pesosACentavos(descuentoMxn))
+  const descuentoCentavos = Math.min(descRaw, subtotalCentavos)
+  return {
+    subtotalCentavos,
+    descuentoCentavos,
+    totalCentavos: subtotalCentavos - descuentoCentavos,
+  }
+}
+
+const POS_CATALOGOS_KEY = 'pos-catalogos'
+
+export const useOrdenesStore = defineStore('ordenes', () => {
+  const catalogos = ref<PosCatalogosPayload>({
+    canales_venta: [],
+    mesas: [],
+    metodos_pago: [],
+    motivos_cancelacion: [],
+    estados_orden: [],
+  })
+  const catalogosEtag = ref<string | undefined>(undefined)
+
+  const carrito = ref<CartItem[]>([])
+  const canalVentaId = ref<number | null>(null)
+  const mesaId = ref<number | null>(null)
+  const referenciaCliente = ref('')
+  const descuentoMxn = ref('0.00')
+  const notas = ref('')
+
+  const ordenes = ref<OrdenDetalle[]>([])
+  const pendientes = ref<PendingSaleRecord[]>([])
+  const loading = ref(false)
+  const syncing = ref(false)
+  const error = ref<string | null>(null)
+  const ultimaOrden = ref<OrdenDetalle | null>(null)
+
+  const totalesCarrito = computed(() => calcularTotalCarritoCentavos(carrito.value, descuentoMxn.value))
+  const pendientesCount = computed(() => pendientes.value.length)
+  const canalActual = computed(() => catalogos.value.canales_venta.find((c) => c.id === canalVentaId.value) ?? null)
+
+  async function hidratarCatalogosPos(): Promise<void> {
+    const cached = await posDb.catalog.get(POS_CATALOGOS_KEY)
+    if (cached?.payload) {
+      catalogos.value = cached.payload as PosCatalogosPayload
+      catalogosEtag.value = cached.etag
+      if (canalVentaId.value === null && catalogos.value.canales_venta.length > 0) {
+        canalVentaId.value = catalogos.value.canales_venta[0]?.id ?? null
+      }
+    }
+    pendientes.value = await posDb.pending_sales.toArray()
+  }
+
+  const auth = useAuthStore()
+
+  async function sincronizarCatalogosPos(): Promise<void> {
+    if (!auth.token) return
+    try {
+      const res = await apiFetchConditional<{ data: PosCatalogosPayload }>('/pos/catalogos', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        ifNoneMatch: catalogosEtag.value ?? null,
+      })
+      if (!res.notModified && res.data) {
+        catalogos.value = res.data.data
+        catalogosEtag.value = res.etag ?? undefined
+        await posDb.catalog.put({
+          key: POS_CATALOGOS_KEY,
+          payload: res.data.data,
+          etag: res.etag ?? undefined,
+          updatedAt: new Date().toISOString(),
+        })
+      }
+      if (canalVentaId.value === null && catalogos.value.canales_venta.length > 0) {
+        canalVentaId.value = catalogos.value.canales_venta[0]?.id ?? null
+      }
+    } catch {
+      // Mantiene caché offline de Dexie
+    }
+  }
+
+  function agregarAlCarrito(item: Omit<CartItem, 'uid'>): void {
+    const uid = `${item.producto_id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    carrito.value.push({ ...item, uid })
+  }
+
+  function actualizarCantidad(uid: string, delta: number): void {
+    const idx = carrito.value.findIndex((i) => i.uid === uid)
+    if (idx === -1) return
+    const target = carrito.value[idx]
+    if (!target) return
+    const nueva = target.cantidad + delta
+    if (nueva <= 0) {
+      carrito.value.splice(idx, 1)
+    } else {
+      target.cantidad = nueva
+    }
+  }
+
+  function limpiarCarrito(): void {
+    carrito.value = []
+    mesaId.value = null
+    referenciaCliente.value = ''
+    descuentoMxn.value = '0.00'
+    notas.value = ''
+  }
+
+  async function enviarOrden(pagos?: PagoInput[]): Promise<{ encoladaOffline: boolean; orden: OrdenDetalle | null }> {
+    if (carrito.value.length === 0 || canalVentaId.value === null) {
+      throw new Error('Agrega al menos un producto y selecciona un canal de venta.')
+    }
+
+    loading.value = true
+    error.value = null
+    const clientUuid = crypto.randomUUID()
+
+    const payload = {
+      client_uuid: clientUuid,
+      canal_venta_id: canalVentaId.value,
+      mesa_id: canalActual.value?.requiere_mesa ? mesaId.value : null,
+      referencia_cliente: referenciaCliente.value.trim() || null,
+      descuento_mxn: centavosAPesos(totalesCarrito.value.descuentoCentavos),
+      notas: notas.value.trim() || null,
+      items: carrito.value.map((i) => ({
+        producto_id: i.producto_id,
+        menu_id: i.menu_id,
+        cantidad: i.cantidad,
+        nombre_custom: i.nombre_custom,
+        precio_unitario_custom_mxn: i.precio_unitario_custom_mxn,
+        modificador_ids: i.modificador_ids,
+        opciones_combo: i.opciones_combo.map((o) => ({ grupo_id: o.grupo_id, producto_id: o.producto_id })),
+        notas: i.notas,
+      })),
+      ...(pagos && pagos.length > 0 ? { pagos } : {}),
+    }
+
+    try {
+      if (!navigator.onLine) {
+        throw new TypeError('Offline')
+      }
+      const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        idempotencyKey: clientUuid,
+        body: payload,
+      })
+      ultimaOrden.value = res.data
+      ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
+      limpiarCarrito()
+      return { encoladaOffline: false, orden: res.data }
+    } catch (err) {
+      // Si es fallo de red / offline, encolar en Dexie pending_sales
+      if (err instanceof TypeError || !navigator.onLine) {
+        const record: PendingSaleRecord = {
+          clientUuid,
+          payload,
+          createdAt: new Date().toISOString(),
+          attempts: 0,
+        }
+        await posDb.pending_sales.put(record)
+        pendientes.value = await posDb.pending_sales.toArray()
+        limpiarCarrito()
+        return { encoladaOffline: true, orden: null }
+      }
+      error.value = err instanceof Error ? err.message : 'No se pudo registrar la orden.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function sincronizarPendientes(): Promise<number> {
+    if (syncing.value || !navigator.onLine) return 0
+    syncing.value = true
+    let sincronizadas = 0
+
+    try {
+      const cola = await posDb.pending_sales.toArray()
+      for (const item of cola) {
+        try {
+          const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
+            method: 'POST',
+            token: auth.token,
+            terminalId: auth.terminal?.id ?? null,
+            idempotencyKey: item.clientUuid,
+            body: item.payload,
+          })
+          await posDb.pending_sales.delete(item.clientUuid)
+          ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
+          sincronizadas++
+        } catch (err) {
+          await posDb.pending_sales.update(item.clientUuid, {
+            attempts: item.attempts + 1,
+            lastError: err instanceof Error ? err.message : 'Error de sincronización',
+          })
+        }
+      }
+      pendientes.value = await posDb.pending_sales.toArray()
+      return sincronizadas
+    } finally {
+      syncing.value = false
+    }
+  }
+
+  async function cargarOrdenes(turnoCajaId?: number): Promise<void> {
+    loading.value = true
+    error.value = null
+    try {
+      const qs = turnoCajaId ? `?turno_caja_id=${turnoCajaId}&per_page=50` : '?per_page=50'
+      const res = await apiFetch<{ data: OrdenDetalle[] }>(`/pos/ordenes${qs}`, {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      ordenes.value = res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cargando órdenes.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function registrarPagos(ordenId: number, pagos: PagoInput[]): Promise<OrdenDetalle> {
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: OrdenDetalle }>(`/pos/ordenes/${ordenId}/pagos`, {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: { pagos },
+      })
+      ultimaOrden.value = res.data
+      ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error al cobrar la orden.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function cancelarOrden(
+    ordenId: number,
+    motivoId: number,
+    pinAutorizacion: string,
+    reingresaStock: boolean,
+    detalle?: string,
+  ): Promise<OrdenDetalle> {
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: OrdenDetalle }>(`/pos/ordenes/${ordenId}/cancelacion`, {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: {
+          motivo_id: motivoId,
+          pin_autorizacion: pinAutorizacion,
+          reingresa_stock: reingresaStock,
+          detalle: detalle || null,
+        },
+      })
+      ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error al cancelar la orden.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  return {
+    catalogos,
+    carrito,
+    canalVentaId,
+    mesaId,
+    referenciaCliente,
+    descuentoMxn,
+    notas,
+    ordenes,
+    pendientes,
+    pendientesCount,
+    totalesCarrito,
+    canalActual,
+    loading,
+    syncing,
+    error,
+    ultimaOrden,
+    hidratarCatalogosPos,
+    sincronizarCatalogosPos,
+    agregarAlCarrito,
+    actualizarCantidad,
+    limpiarCarrito,
+    enviarOrden,
+    sincronizarPendientes,
+    cargarOrdenes,
+    registrarPagos,
+    cancelarOrden,
+  }
+})
