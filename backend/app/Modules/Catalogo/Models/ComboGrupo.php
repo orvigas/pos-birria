@@ -19,7 +19,9 @@ class ComboGrupo extends Model
 
     protected $table = 'catalogo.combo_grupos';
 
-    public $timestamps = false;
+    public const CREATED_AT = 'creado_en';
+
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @var list<string> */
     protected $fillable = [
@@ -35,6 +37,8 @@ class ComboGrupo extends Model
         return [
             'cantidad_requerida' => 'integer',
             'orden_display' => 'integer',
+            'creado_en' => 'datetime',
+            'actualizado_en' => 'datetime',
         ];
     }
 
@@ -49,6 +53,7 @@ class ComboGrupo extends Model
     {
         return $this->belongsToMany(Producto::class, 'catalogo.combo_grupo_opciones', 'combo_grupo_id', 'producto_id')
             ->using(ComboGrupoOpcion::class)
-            ->withPivot(['precio_extra_mxn', 'activo']);
+            ->withPivot(['precio_extra_mxn', 'activo'])
+            ->withTimestamps('creado_en', 'actualizado_en');
     }
 }

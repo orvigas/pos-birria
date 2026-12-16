@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use Database\Factories\Catalogo\CategoriaFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,11 +18,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Categoria extends Model
 {
     /** @use HasFactory<CategoriaFactory> */
-    use HasFactory;
+    use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 
     protected $table = 'catalogo.categorias';
 
-    public $timestamps = false;
+    public const CREATED_AT = 'creado_en';
+
+    public const UPDATED_AT = 'actualizado_en';
 
     /** @var list<string> */
     protected $fillable = [
@@ -34,6 +39,9 @@ class Categoria extends Model
         return [
             'orden_display' => 'integer',
             'activo' => 'boolean',
+            'creado_en' => 'datetime',
+            'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 

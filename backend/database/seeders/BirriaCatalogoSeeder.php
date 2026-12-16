@@ -25,6 +25,13 @@ class BirriaCatalogoSeeder extends Seeder
 {
     public function run(): void
     {
+        Producto::withoutAuditing(function (): void {
+            $this->seedCatalogo();
+        });
+    }
+
+    private function seedCatalogo(): void
+    {
         $this->call(CatalogoBaseSeeder::class);
 
         $categorias = Categoria::query()->get()->keyBy('nombre');

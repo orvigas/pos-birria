@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Models;
 
+use App\Modules\Auditoria\Concerns\Auditable;
+use App\Modules\Auditoria\Concerns\Blameable;
+use App\Modules\Auditoria\Concerns\HasSpanishSoftDeletes;
 use App\Modules\Catalogo\Enums\TipoProducto;
 use Database\Factories\Catalogo\ProductoFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -28,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Producto extends Model
 {
     /** @use HasFactory<ProductoFactory> */
-    use HasFactory;
+    use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 
     protected $table = 'catalogo.productos';
 
@@ -58,6 +61,7 @@ class Producto extends Model
             'activo' => 'boolean',
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',
+            'eliminado_en' => 'datetime',
         ];
     }
 
@@ -86,7 +90,8 @@ class Producto extends Model
     {
         return $this->belongsToMany(Menu::class, 'catalogo.menu_productos', 'producto_id', 'menu_id')
             ->using(MenuProducto::class)
-            ->withPivot(['precio_menu_mxn', 'orden_display', 'activo']);
+            ->withPivot(['precio_menu_mxn', 'orden_display', 'activo'])
+            ->withTimestamps('creado_en', 'actualizado_en');
     }
 
     /** @return BelongsToMany<Modificador, $this> */
@@ -100,7 +105,8 @@ class Producto extends Model
     {
         return $this->belongsToMany(Producto::class, 'catalogo.combo_items', 'combo_producto_id', 'componente_producto_id')
             ->using(ComboItem::class)
-            ->withPivot(['cantidad']);
+            ->withPivot(['cantidad'])
+            ->withTimestamps('creado_en', 'actualizado_en');
     }
 
     /** @return HasMany<ComboGrupo, $this> */
