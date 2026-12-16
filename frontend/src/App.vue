@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import AdminView from './components/AdminView.vue'
 import CajaView from './components/CajaView.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
@@ -11,7 +12,7 @@ import { useSystemStore } from './stores/system'
 const system = useSystemStore()
 const auth = useAuthStore()
 const ordenes = useOrdenesStore()
-const activeTab = ref<'caja' | 'catalogo' | 'ordenes'>('caja')
+const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'admin'>('caja')
 
 function onOnline(): void {
   system.syncOnlineState()
@@ -70,6 +71,15 @@ onUnmounted(() => {
             >
               Órdenes{{ ordenes.pendientesCount > 0 ? ` (${ordenes.pendientesCount})` : '' }}
             </button>
+            <button
+              v-if="auth.hasPermission('catalogo.gestionar') || auth.hasPermission('seguridad.usuarios.gestionar')"
+              type="button"
+              class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              :class="activeTab === 'admin' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
+              @click="activeTab = 'admin'"
+            >
+              Admin
+            </button>
           </nav>
 
           <span
@@ -101,7 +111,8 @@ onUnmounted(() => {
       <LoginView v-if="!auth.isAuthenticated" />
       <CajaView v-else-if="activeTab === 'caja'" />
       <CatalogoView v-else-if="activeTab === 'catalogo'" />
-      <OrdenesView v-else />
+      <OrdenesView v-else-if="activeTab === 'ordenes'" />
+      <AdminView v-else />
     </main>
   </div>
 </template>

@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Seguridad\Http\Controllers;
+
+use App\Modules\Seguridad\Http\Resources\UsuarioResource;
+use App\Modules\Seguridad\Models\Usuario;
+use App\Support\Exceptions\DomainProblemException;
+use App\Support\Http\PaginationHelper;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+
+final readonly class UsuarioController
+{
+    public function index(Request $request): JsonResponse
+    {
+        $this->ensureCanManage($request);
+
+        $perPage = PaginationHelper::resolvePerPage($request);
+        $paginator = Usuario::query()
+            ->with('roles')
+            ->orderBy('nombre')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $links = [
+            'first' => $paginator->url(1),
+            'last' => $paginator->url($paginator->lastPage()),
+            'prev' => $paginator->previousPageUrl(),
+            'next' => $paginator->nextPageUrl(),
+        ];
+
+        $response = UsuarioResource::collection($paginator)->response();
+
+        return PaginationHelper::appendLinkHeader($response, $links);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $this->ensureCanManage($request);
+
+        /** @var array{nombre: string, email: string, password: string, pin?: ?string, rol: string, activo?: bool} $validated */
+        $validated = $request->validate([
+            'nombre' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', Rule::unique(Usuario::class, 'email')->whereNull('eliminado_en')],
+            'password' => ['required', 'string', 'min:8', 'max:100'],
+            'pin' => ['nullable', 'string', 'min:4', 'max:16'],
+            'rol' => ['required', Rule::in(['administrador', 'gerente', 'cajero'])],
+            'activo' => ['nullable', 'boolean'],
+        ]);
+
+        $usuario = Usuario::query()->create([
+            'nombre' => $validated['nombre'],
+            'email' => strtolower(trim($validated['email'])),
+            'password_hash' => Hash::make($validated['password']),
+            'pin_hash' => isset($validated['pin']) && $validated['pin'] !== '' ? Hash::make($validated['pin']) : null,
+            'activo' => $validated['activo'] ?? true,
+        ]);
+
+        $usuario->syncRoles([$validated['rol']]);
+        $usuario->load('roles');
+
+        return (new UsuarioResource($usuario))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function update(Request $request, Usuario $usuario): JsonResponse
+    {
+        $this->ensureCanManage($request);
+
+        /** @var array{nombre?: string, email?: string, password?: ?string, pin?: ?string, rol?: string, activo?: bool} $validated */
+        $validated = $request->validate([
+            'nombre' => ['sometimes', 'required', 'string', 'max:150'],
+            'email' => ['sometimes', 'required', 'email', 'max:150', Rule::unique(Usuario::class, 'email')->ignore($usuario->id)->whereNull('eliminado_en')],
+            'password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'pin' => ['nullable', 'string', 'min:4', 'max:16'],
+            'rol' => ['sometimes', 'required', Rule::in(['administrador', 'gerente', 'cajero'])],
+            'activo' => ['nullable', 'boolean'],
+        ]);
+
+        $updates = [];
+        if (isset($validated['nombre'])) {
+            $updates['nombre'] = $validated['nombre'];
+        }
+        if (isset($validated['email'])) {
+            $updates['email'] = strtolower(trim($validated['email']));
+        }
+        if (array_key_exists('activo', $validated)) {
+            $updates['activo'] = $validated['activo'];
+        }
+        if (isset($validated['password']) && $validated['password'] !== '') {
+            $updates['password_hash'] = Hash::make($validated['password']);
+        }
+        if (isset($validated['pin']) && $validated['pin'] !== '') {
+            $updates['pin_hash'] = Hash::make($validated['pin']);
+        }
+        if ($updates !== []) {
+            $usuario->update($updates);
+        }
+        if (isset($validated['rol'])) {
+            $usuario->syncRoles([$validated['rol']]);
+        }
+
+        $usuario->load('roles');
+
+        return (new UsuarioResource($usuario))->response();
+    }
+
+    public function destroy(Request $request, Usuario $usuario): Response
+    {
+        $actor = $this->ensureCanManage($request);
+
+        if ($actor->id === $usuario->id) {
+            throw new DomainProblemException(
+                409,
+                'AUTO_ELIMINACION_PROHIBIDA',
+                'No puedes eliminar tu propio usuario mientras tienes sesión activa.',
+            );
+        }
+
+        $usuario->delete();
+
+        return response()->noContent();
+    }
+
+    private function ensureCanManage(Request $request): Usuario
+    {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+        if (! $usuario->can('seguridad.usuarios.gestionar')) {
+            throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para gestionar usuarios.');
+        }
+
+        return $usuario;
+    }
+}

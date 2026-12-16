@@ -19,8 +19,10 @@ class UsuarioResource extends JsonResource
             'nombre' => $this->nombre,
             'email' => $this->email,
             'activo' => $this->activo,
-            'roles' => $this->roles->pluck('name')->values()->all(),
-            'permisos' => $this->getAllPermissions()->pluck('name')->values()->all(),
+            'tiene_pin' => $this->pin_hash !== null && $this->pin_hash !== '',
+            'roles' => $this->relationLoaded('roles')
+                ? $this->roles->pluck('name')->values()->all()
+                : [],
         ];
     }
 }
