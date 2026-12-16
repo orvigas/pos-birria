@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+  --color-birria-guinda: #650e0e;
+  --color-birria-guinda-dark: #490808;
+  --color-birria-ambar: #f59e0b;
+  --color-birria-dorado: #fbbf24;
+}

@@ -1,0 +1,39 @@
+import Dexie, { type EntityTable } from 'dexie'
+
+export interface CatalogCacheRecord {
+  key: string
+  payload: unknown
+  updatedAt: string
+}
+
+export interface PendingSaleRecord {
+  clientUuid: string
+  payload: unknown
+  createdAt: string
+  attempts: number
+  lastError?: string
+}
+
+export interface ActiveShiftRecord {
+  id: number
+  terminalId: string
+  openedAt: string
+  openingAmountCents: number
+}
+
+export class PosBirriaDatabase extends Dexie {
+  catalog!: EntityTable<CatalogCacheRecord, 'key'>
+  pending_sales!: EntityTable<PendingSaleRecord, 'clientUuid'>
+  active_shift!: EntityTable<ActiveShiftRecord, 'id'>
+
+  constructor(name = 'pos-birria-db') {
+    super(name)
+    this.version(1).stores({
+      catalog: 'key, updatedAt',
+      pending_sales: 'clientUuid, createdAt, attempts',
+      active_shift: 'id, terminalId, openedAt',
+    })
+  }
+}
+
+export const posDb = new PosBirriaDatabase()
