@@ -14,7 +14,21 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $terminal_id
+ * @property int $usuario_apertura_id
+ * @property ?int $usuario_cierre_id
+ * @property int $horario_id
+ * @property string $fondo_inicial_mxn
+ * @property ?string $efectivo_contado_cierre_mxn
+ * @property EstadoTurnoCaja $estado
+ * @property ?Carbon $abierto_en
+ * @property ?Carbon $cerrado_en
+ * @property ?string $notas
+ */
 #[UseFactory(TurnoCajaFactory::class)]
 class TurnoCaja extends Model
 {

@@ -8,7 +8,17 @@ use App\Modules\Pos\Enums\TipoCajaMovimiento;
 use App\Modules\Seguridad\Models\Usuario;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $turno_caja_id
+ * @property int $usuario_id
+ * @property TipoCajaMovimiento $tipo
+ * @property string $concepto
+ * @property string $monto_mxn
+ * @property ?Carbon $creado_en
+ */
 class CajaMovimiento extends Model
 {
     protected $table = 'pos.caja_movimientos';

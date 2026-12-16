@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Pos\Http\Resources;
+
+use App\Modules\Pos\Models\TurnoCaja;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin TurnoCaja */
+class TurnoCajaResource extends JsonResource
+{
+    /**
+     * @param  array{
+     *     fondo_inicial_mxn: string,
+     *     total_entradas_mxn: string,
+     *     total_retiros_mxn: string,
+     *     efectivo_esperado_mxn: string,
+     *     efectivo_contado_cierre_mxn: ?string,
+     *     diferencia_mxn: ?string
+     * }  $resumen
+     */
+    public function __construct(
+        TurnoCaja $resource,
+        private readonly array $resumen,
+    ) {
+        parent::__construct($resource);
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'terminal_id' => $this->terminal_id,
+            'horario_id' => $this->horario_id,
+            'estado' => $this->estado->value,
+            'fondo_inicial_mxn' => $this->fondo_inicial_mxn,
+            'efectivo_contado_cierre_mxn' => $this->efectivo_contado_cierre_mxn,
+            'abierto_en' => $this->abierto_en?->toIso8601String(),
+            'cerrado_en' => $this->cerrado_en?->toIso8601String(),
+            'notas' => $this->notas,
+            'terminal' => $this->relationLoaded('terminal') && $this->terminal !== null ? [
+                'id' => $this->terminal->id,
+                'codigo' => $this->terminal->codigo,
+                'nombre' => $this->terminal->nombre,
+            ] : null,
+            'horario' => $this->relationLoaded('horario') && $this->horario !== null ? [
+                'id' => $this->horario->id,
+                'nombre' => $this->horario->nombre,
+            ] : null,
+            'resumen' => $this->resumen,
+            'movimientos' => $this->relationLoaded('movimientos')
+                ? CajaMovimientoResource::collection($this->movimientos)->resolve($request)
+                : [],
+        ];
+    }
+}

@@ -38,3 +38,7 @@
 ### 2026-12-16 — Capa de Datos `pos` en 5FN — Cierre de Sprint 1 (`TKT-004`)
 - Se implementó el esquema `pos` completo (15 tablas) naciendo ya con el estándar de auditoría/Soft Delete/Blameable en maestras, ledgers append-only, `orden_item_componentes` para snapshot inmutable de combos, `reingresa_stock` en cancelaciones, columnas `STORED` (`subtotal_mxn`, `cambio_mxn`), `client_uuid` idempotente y `outbox_events`.
 - Con `TKT-002`, `TKT-003`, `TKT-003B` y `TKT-004` queda completado el **100% de la capa de datos de Fase 1** (37 tablas de dominio en PostgreSQL 16 + Eloquent ORM, 37 pruebas TDD en verde, Pint y Larastan nivel 6).
+
+### 2026-12-16 — Sprint 2 Corte Vertical A: Auth Sanctum, PIN y Turnos de Caja (`TKT-005`)
+- Se implementó el primer corte vertical extremo a extremo (API + PWA): autenticación Sanctum por terminal, `VerificarPinAutorizacionAction` con rate limiting (5/min) y auditoría en `auditoria.audit_logs`, y gestión de turnos/movimientos de efectivo con aritmética exacta `bcmath` y soporte de PIN de supervisor para cajeros.
+- En Frontend PWA se agregaron los stores Pinia `auth` y `caja` con respaldo offline en Dexie (`active_shift`), cliente HTTP con `X-Correlation-ID` y `X-Terminal-ID`, y pantallas táctiles `LoginView` y `CajaView`.
