@@ -20,3 +20,8 @@
 - Se creó el entorno local completo en `compose.yaml` con `traefik:v3.6` (compatible con Docker 29), `pos-frontend` (Nginx unprivileged en puerto 8080 con `no-cache` en `index.html` y `sw.js`), `pos-api` (FrankenPHP + Octane sin *file capabilities* para operar con `cap_drop: [ALL]` y `no-new-privileges:true`), `pos-worker`, `pos-db` (PostgreSQL 16 con esquemas base de Fase 1) y `pos-redis` (Redis 7).
 - Se creó el scaffolding inicial de Laravel (API-only + Sanctum + Spatie Permission + `X-Correlation-ID` + `/api/v1/health`) y Vue 3 (TypeScript + Pinia + Tailwind + `vite-plugin-pwa` + Dexie.js).
 - Se implementaron `.github/workflows/ci.yml`, `.github/workflows/deploy-vps.yml` y `deploy/deploy.sh` con respaldo `pg_dump` previo a migración y rollback automático.
+
+### 2026-12-16 — Capa de Datos `seguridad` y `auditoria` + Base PG16 para Tests (`TKT-002`)
+- Se sincronizó `modelo-5fn.md` incorporando `tipo = 'especial'` (`SYS-CUSTOM`), `catalogo.combo_grupos` / `combo_grupo_opciones`, `pos.orden_item_componentes`, bandera `reingresa_stock` en cancelaciones e idempotencia por `tipo_operacion` en `inventario.movimiento_origen_pos`.
+- Se configuró `search_path` multi-esquema en `config/database.php`, `pos_birria_test` en PostgreSQL 16, Spatie Permission en esquema `seguridad.*` con `register_octane_reset_listener => true` y Sanctum con modelo custom en `seguridad.personal_access_tokens`.
+- Se implementaron los modelos Eloquent (`Usuario`, `Terminal`, `PersonalAccessToken`, `AuditLog`), enum `EstadoAuditLog`, factories, `SeguridadBaseSeeder` idempotente y pruebas PHPUnit corriendo directamente sobre PostgreSQL 16.
