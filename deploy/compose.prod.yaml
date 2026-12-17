@@ -51,6 +51,16 @@ x-api-env: &api-env
   POS_BOOTSTRAP_ADMIN_PASSWORD: ${POS_BOOTSTRAP_ADMIN_PASSWORD:-}
   POS_BOOTSTRAP_ADMIN_PIN: ${POS_BOOTSTRAP_ADMIN_PIN:-}
   POS_BOOTSTRAP_ADMIN_NAME: ${POS_BOOTSTRAP_ADMIN_NAME:-Administrador POS}
+  WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+  WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+  WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v21.0}
+  WHATSAPP_TERMINAL_CODIGO: ${WHATSAPP_TERMINAL_CODIGO:-CAJA-01}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:ordenes@birriaelmuneco.mx}
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
 
 services:
   pos-db:
@@ -93,9 +103,9 @@ services:
       - --appendonly
       - "yes"
       - --maxmemory
-      - 96mb
+      - 128mb
       - --maxmemory-policy
-      - allkeys-lru
+      - volatile-lru
       - --requirepass
       - ${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}
     environment:
@@ -104,7 +114,7 @@ services:
       - pos-redis-data:/data
     networks:
       - internal
-    mem_limit: 128m
+    mem_limit: 160m
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
@@ -212,11 +222,12 @@ services:
     image: ${POS_API_IMAGE:?Falta POS_API_IMAGE (la pone deploy.sh)}
     profiles:
       - worker
-    command: ["php", "artisan", "queue:work", "redis", "--queue=outbox,default", "--sleep=3", "--tries=3", "--max-time=3600"]
+    command: ["php", "artisan", "queue:work", "redis", "--queue=whatsapp,push,outbox,default", "--sleep=1", "--tries=1", "--max-time=3600"]
     environment:
       <<: *api-env
     networks:
       - internal
+      - egress
     depends_on:
       pos-db:
         condition: service_healthy
@@ -339,6 +350,8 @@ services:
 networks:
   internal:
     internal: true
+  egress:
+    driver: bridge
   traefik:
     external: true
     name: ${TRAEFIK_NETWORK:-traefik-public}

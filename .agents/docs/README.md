@@ -9,7 +9,7 @@ Bienvenido al centro de documentación técnica, funcional y operativa de **Birr
 | Área | Documento | Contenido Principal |
 |---|---|---|
 | **Visión** | [intencion-y-alcance.md](./vision/intencion-y-alcance.md) | Intención principal del proyecto, diseño producto/POS-céntrico y alcance por fases (1, 2 y 3). |
-| **Arquitectura** | [stack-e-infraestructura.md](./arquitectura/stack-e-infraestructura.md) | Stack oficial (Laravel 11/12 + FrankenPHP, PostgreSQL 16, Redis 7, Vue 3 + Pinia, Docker + Traefik v3.2). |
+| **Arquitectura** | [stack-e-infraestructura.md](./arquitectura/stack-e-infraestructura.md) | Stack oficial (Laravel 13 + PHP 8.4 + FrankenPHP, PostgreSQL 16, Redis 7, Vue 3 Dual Frontend, Docker + Traefik). |
 | **Modularidad** | [modulos-e-independencia.md](./arquitectura/modulos-e-independencia.md) | Grafo acíclico de módulos, patrón *Transactional Outbox* y arquitectura *Offline-First*. |
 | **Base de Datos** | [modelo-5fn.md](./base-de-datos/modelo-5fn.md) | Diseño relacional completo hasta **Quinta Forma Normal (5FN)** con DDL de Fases 1, 2 y 3. |
 | **DevOps y CI/CD** | [github-y-cicd.md](./devops/github-y-cicd.md) | Flujo GitHub (`feat/* → develop → main`), GitHub Actions hacia VPS y protocolo de Release. |

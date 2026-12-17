@@ -187,7 +187,11 @@ if ! wait_healthy pos-api "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE" || ! p
   dump_logs pos-api "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE"
   log 'pos-api no pasó healthcheck o probe Traefik /api/v1/health'
   if [[ -n "$PREVIOUS_API_IMAGE" ]]; then
-    compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" "${PREVIOUS_LANDING_IMAGE:-$LANDING_IMAGE}" up -d --no-deps pos-api || true
+    if [[ "$ENABLE_WORKER" == true ]]; then
+      compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" "${PREVIOUS_LANDING_IMAGE:-$LANDING_IMAGE}" --profile worker up -d --no-deps pos-api pos-worker || true
+    else
+      compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" "${PREVIOUS_LANDING_IMAGE:-$LANDING_IMAGE}" up -d --no-deps pos-api || true
+    fi
     wait_healthy pos-api "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" "${PREVIOUS_LANDING_IMAGE:-$LANDING_IMAGE}" || log 'ADVERTENCIA: rollback de pos-api no quedó healthy'
   fi
   record api_failed
@@ -216,7 +220,11 @@ dump_logs pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE"
 dump_logs pos-landing "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE"
 log 'pos-frontend o pos-landing no pasó healthcheck o probe Traefik'
 if [[ -n "$PREVIOUS_FRONTEND_IMAGE" && -n "$PREVIOUS_API_IMAGE" && -n "$PREVIOUS_LANDING_IMAGE" ]]; then
-  compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" "$PREVIOUS_LANDING_IMAGE" up -d --no-deps pos-api pos-frontend pos-landing || true
+  if [[ "$ENABLE_WORKER" == true ]]; then
+    compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" "$PREVIOUS_LANDING_IMAGE" --profile worker up -d --no-deps pos-api pos-worker pos-frontend pos-landing || true
+  else
+    compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" "$PREVIOUS_LANDING_IMAGE" up -d --no-deps pos-api pos-frontend pos-landing || true
+  fi
   record frontends_failed_rolled_back
   fail 21 'frontends fallaron; versión anterior restaurada'
 fi

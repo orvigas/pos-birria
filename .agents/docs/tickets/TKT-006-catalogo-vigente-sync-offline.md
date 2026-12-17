@@ -1,6 +1,6 @@
 # TKT-006: Catálogo Vigente + Sync Offline (Weak ETag/304 + Dexie.js) + UI Táctil (Corte B)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Sprint 2 — Corte Vertical B)
 - **Módulos afectados:** `catalogo`, Frontend PWA (`stores/catalogo`, Dexie `catalog`, `CatalogoView`)
 - **Solicitado / Validado:** 2026-12-16

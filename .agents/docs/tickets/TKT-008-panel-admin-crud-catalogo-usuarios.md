@@ -1,6 +1,6 @@
 # TKT-008: Panel de Administración CRUD (Catálogo, Horarios y Usuarios/PIN)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Sprint 2 — Administración MVP)
 - **Módulos afectados:** `catalogo`, `seguridad`, `auditoria`, Frontend PWA (`stores/admin`, `AdminView`, pestaña `Admin` en `App.vue`)
 - **Solicitado / Validado:** 2026-12-16

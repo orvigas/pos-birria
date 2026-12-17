@@ -12,6 +12,7 @@ use App\Modules\Pos\Models\MetodoPago;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenPago;
 use App\Modules\Pos\Models\OutboxEvent;
+use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +186,10 @@ final readonly class RegistrarPagosOrdenAction
             'ip_address' => $ctx['ip_address'],
             'user_agent' => $ctx['user_agent'],
         ]);
+
+        if ($lockedOrden->canalVenta?->codigo === 'WHATSAPP') {
+            PosAlertVersion::bump($lockedOrden->turno_caja_id);
+        }
 
         return $lockedOrden;
     }

@@ -1,6 +1,6 @@
 # TKT-010: Separación de Dominios y Topología Dual Frontend (`birriaelmuneco.com` + `pos.birriaelmuneco.com`)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Infraestructura Dual Frontend)
 - **Módulos afectados:** `landing/` (nuevo), `frontend/nginx.conf`, `frontend/vite.config.ts`, `compose.yaml`, `deploy/{compose.prod.yaml,deploy.sh,backup.sh,env.production.example}`, `.github/workflows/{ci.yml,deploy-vps.yml}`
 - **Solicitado / Validado:** 2026-12-16

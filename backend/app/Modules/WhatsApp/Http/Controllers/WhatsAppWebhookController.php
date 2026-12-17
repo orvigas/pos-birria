@@ -1,0 +1,196 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\WhatsApp\Http\Controllers;
+
+use App\Modules\WhatsApp\Jobs\ProcesarMensajeWhatsAppJob;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+final readonly class WhatsAppWebhookController
+{
+    private const MAX_PAYLOAD_BYTES = 3_145_728; // 3 MiB
+
+    private const MAX_MESSAGE_AGE_SECONDS = 7200; // 2 horas
+
+    public function verify(Request $request): Response
+    {
+        $mode = (string) ($request->query('hub_mode') ?? $request->query('hub.mode', ''));
+        $token = (string) ($request->query('hub_verify_token') ?? $request->query('hub.verify_token', ''));
+        $challenge = (string) ($request->query('hub_challenge') ?? $request->query('hub.challenge', ''));
+
+        $expectedToken = (string) config('whatsapp.verify_token', '');
+
+        if (
+            $mode !== 'subscribe'
+            || $expectedToken === ''
+            || ! hash_equals($expectedToken, $token)
+            || preg_match('/^[A-Za-z0-9_-]{1,128}$/', $challenge) !== 1
+        ) {
+            return response('Forbidden', 403)->header('Content-Type', 'text/plain');
+        }
+
+        return response($challenge, 200)->header('Content-Type', 'text/plain');
+    }
+
+    public function receive(Request $request): Response
+    {
+        if (! (bool) config('whatsapp.enabled', false)) {
+            return response('', 200);
+        }
+
+        $rawBody = $request->getContent();
+        if (strlen($rawBody) > self::MAX_PAYLOAD_BYTES) {
+            return response('Payload Too Large', 413);
+        }
+
+        $signatureHeader = $request->header('X-Hub-Signature-256');
+        if (! is_string($signatureHeader) || $signatureHeader === '') {
+            return response('Unauthorized', 401);
+        }
+
+        $appSecret = (string) config('whatsapp.app_secret', '');
+        if ($appSecret === '') {
+            return response('Forbidden', 403);
+        }
+
+        $expectedSignature = 'sha256='.hash_hmac('sha256', $rawBody, $appSecret);
+        if (! hash_equals($expectedSignature, $signatureHeader)) {
+            return response('Forbidden', 403);
+        }
+
+        $payload = json_decode($rawBody, true);
+        if (! is_array($payload)) {
+            return response('', 200);
+        }
+
+        $expectedPhoneId = (string) config('whatsapp.phone_number_id', '');
+        $seenTtl = (int) config('whatsapp.seen_ttl_seconds', 10800);
+        $now = time();
+
+        $entries = $payload['entry'] ?? [];
+        if (! is_array($entries)) {
+            return response('', 200);
+        }
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry) || ! isset($entry['changes']) || ! is_array($entry['changes'])) {
+                continue;
+            }
+
+            foreach ($entry['changes'] as $change) {
+                if (! is_array($change) || ($change['field'] ?? null) !== 'messages') {
+                    continue;
+                }
+
+                $value = $change['value'] ?? null;
+                if (! is_array($value)) {
+                    continue;
+                }
+
+                $metadataPhoneId = (string) ($value['metadata']['phone_number_id'] ?? '');
+                if ($expectedPhoneId !== '' && $metadataPhoneId !== $expectedPhoneId) {
+                    continue;
+                }
+
+                /** @var array<string, string> $contactsMap */
+                $contactsMap = [];
+                if (isset($value['contacts']) && is_array($value['contacts'])) {
+                    foreach ($value['contacts'] as $c) {
+                        if (is_array($c) && isset($c['wa_id']) && is_string($c['wa_id'])) {
+                            $name = is_array($c['profile'] ?? null) && is_string($c['profile']['name'] ?? null)
+                                ? $c['profile']['name']
+                                : '';
+                            $contactsMap[$c['wa_id']] = $name;
+                        }
+                    }
+                }
+
+                $messages = $value['messages'] ?? [];
+                if (! is_array($messages)) {
+                    continue;
+                }
+
+                foreach ($messages as $msg) {
+                    if (! is_array($msg)) {
+                        continue;
+                    }
+
+                    $wamid = is_string($msg['id'] ?? null) ? $msg['id'] : '';
+                    $from = is_string($msg['from'] ?? null) ? $msg['from'] : '';
+                    $timestamp = isset($msg['timestamp']) && is_numeric($msg['timestamp']) ? (int) $msg['timestamp'] : $now;
+
+                    if ($wamid === '' || $from === '') {
+                        continue;
+                    }
+
+                    if (abs($now - $timestamp) > self::MAX_MESSAGE_AGE_SECONDS) {
+                        continue;
+                    }
+
+                    if (! Cache::add("wa:seen:{$wamid}", 1, $seenTtl)) {
+                        continue;
+                    }
+
+                    [$text, $interactiveId] = $this->extractContent($msg);
+                    if ($text === '' && $interactiveId === null) {
+                        continue;
+                    }
+
+                    $contactName = $contactsMap[$from] ?? '';
+                    $correlationId = (string) Str::uuid();
+
+                    ProcesarMensajeWhatsAppJob::dispatch(
+                        $from,
+                        $wamid,
+                        $text,
+                        $interactiveId,
+                        $contactName,
+                        $correlationId,
+                    );
+                }
+            }
+        }
+
+        return response('', 200);
+    }
+
+    /**
+     * @param  array<string, mixed>  $msg
+     * @return array{0: string, 1: ?string}
+     */
+    private function extractContent(array $msg): array
+    {
+        $type = is_string($msg['type'] ?? null) ? $msg['type'] : '';
+
+        if ($type === 'text' && is_array($msg['text'] ?? null)) {
+            $body = is_string($msg['text']['body'] ?? null) ? trim($msg['text']['body']) : '';
+
+            return [$body, null];
+        }
+
+        if ($type === 'interactive' && is_array($msg['interactive'] ?? null)) {
+            $interactive = $msg['interactive'];
+            $intType = is_string($interactive['type'] ?? null) ? $interactive['type'] : '';
+
+            if ($intType === 'button_reply' && is_array($interactive['button_reply'] ?? null)) {
+                $id = is_string($interactive['button_reply']['id'] ?? null) ? $interactive['button_reply']['id'] : null;
+                $title = is_string($interactive['button_reply']['title'] ?? null) ? $interactive['button_reply']['title'] : '';
+
+                return [$title, $id];
+            }
+
+            if ($intType === 'list_reply' && is_array($interactive['list_reply'] ?? null)) {
+                $id = is_string($interactive['list_reply']['id'] ?? null) ? $interactive['list_reply']['id'] : null;
+                $title = is_string($interactive['list_reply']['title'] ?? null) ? $interactive['list_reply']['title'] : '';
+
+                return [$title, $id];
+            }
+        }
+
+        return ['', null];
+    }
+}

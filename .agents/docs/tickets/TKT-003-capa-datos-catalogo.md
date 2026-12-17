@@ -1,6 +1,6 @@
 # TKT-003: Capa de Datos `catalogo` en 5FN (Horarios, Menús, Categorías, Productos y Combos)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1
 - **Módulos afectados:** `catalogo`
 - **Solicitado / Validado:** 2026-12-16

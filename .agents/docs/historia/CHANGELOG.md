@@ -4,6 +4,14 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- (`TKT-013`) Sincronización integral de documentación (`.agents/docs/` y `AGENTS.md`) al estado real `v0.2.0` + `TKT-F2-01`.
+- (`TKT-014`) Bot WhatsApp Meta Cloud API en `App\Modules\WhatsApp` (`MetaCloudApiClient`, `WhatsAppConversationService` FSM interactivo de 6 estados con Reply Buttons/List Messages, sesión JSON en Redis TTL 2h, `Cache::lock` FIFO, `RateLimiter`, validación HMAC-SHA256 `X-Hub-Signature-256`, deduplicación `wa:seen:{wamid}`, soporte de combos/opciones, validación de turno abierto en `CAJA-01` respondiendo horarios dinámicos si está cerrado, creación idempotente de orden `ABIERTA` vía `CrearOrdenAction` con `canal = WHATSAPP` y UUID v5 sin enviar plantillas pagadas de Meta). Hardening de `pos-worker` en `deploy/compose.prod.yaml` (red `egress`, Redis `volatile-lru` 128 MB, `block_for => 5`, rollback en `deploy/deploy.sh`).
+- (`TKT-015`) Notificaciones de pedidos WhatsApp para cajero 100% Open Source en dos capas: Capa 1 con `GET /api/v1/pos/ordenes/alertas` (`ETag` débil / `304` respaldado por `PosAlertVersion` en Redis), sonido Web Audio API, banner clicable y badge pulsante en `App.vue`; Capa 2 con Web Push nativo VAPID/RFC 8291 (`minishlink/web-push`), tabla `seguridad.push_subscriptions`, comando `php artisan pos:vapid-keys`, endpoints `/api/v1/seguridad/push/*`, Job `EnviarPushOrdenNuevaJob` con auto-limpieza `404`/`410 Gone` y Service Worker `injectManifest` (`frontend/src/sw.ts`).
+- (`TKT-F2-01`) Fase 2 — Capa de datos 5FN de `inventario` (10 tablas enchufables en PostgreSQL 16 sin modificar Fase 1): `insumo_categorias`, `unidades_medida`, `conversiones_globales` SI, `insumos`, `insumo_presentaciones`, `proveedores`, `insumo_proveedores`, `saldos`, ledger inmutable `movimientos` (con `reverso_cancelacion_pos`) y puente idempotente `movimiento_origen_pos` (`UNIQUE(orden_item_id, insumo_id, tipo_operacion)`); 10 modelos Eloquent, 3 enums, `RegistrarMovimientoInventarioAction` (`bcmath` + `lockForUpdate`), `InventarioBaseSeeder` (5 categorías + 5 unidades SI + 4 conversiones) y suite TDD PHPUnit sobre PG16.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

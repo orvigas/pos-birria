@@ -1,6 +1,32 @@
 # Tickets del Proyecto — `pos-birria`
 
-Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **validado explícitamente por el usuario** antes de crear su archivo en este directorio (`TKT-001-nombre-corto.md`).
+Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **validado explícitamente por el usuario** antes de crear su archivo en este directorio (`TKT-XXX-nombre-corto.md`).
+
+---
+
+## Índice de Tickets
+
+| Ticket | Título | Fase | Estado |
+|---|---|---|---|
+| [TKT-001](./TKT-001-inicializacion-proyecto-docker-traefik.md) | Inicialización Docker, Traefik, CI/CD y Scaffolding | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-002](./TKT-002-capa-datos-seguridad-auditoria.md) | Capa de Datos `seguridad` y `auditoria` en 5FN | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-003](./TKT-003-capa-datos-catalogo.md) | Capa de Datos `catalogo` en 5FN (13 tablas + combos) | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-003B](./TKT-003B-pistas-auditoria-soft-delete.md) | Pistas de Auditoría Inmutables y Soft Delete | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-004](./TKT-004-capa-datos-pos.md) | Capa de Datos `pos` en 5FN (15 tablas) | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-005](./TKT-005-auth-sanctum-turnos-caja.md) | Corte A: Auth Sanctum, PIN y Turnos de Caja | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-005B](./TKT-005B-estandares-restful-hateoas-cache.md) | Estándares REST Nivel 2.5, RFC 9457, HATEOAS y Caché | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-006](./TKT-006-catalogo-vigente-sync-offline.md) | Corte B: Catálogo Vigente + Sync Offline + UI Táctil | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-007](./TKT-007-ordenes-pagos-mixtos-offline-impresion.md) | Corte C: Órdenes, Pagos Mixtos, Offline e Impresión | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-008](./TKT-008-panel-admin-crud-catalogo-usuarios.md) | Panel de Administración CRUD (Catálogo y Usuarios/PIN) | Fase 1 | Publicado (`v0.1.0`) |
+| [TKT-009](./TKT-009-hardening-infraestructura-vps-reemplazo.md) | Hardening VPS, Reemplazo `restaurante` y `pos:bootstrap-admin` | Fase 1 | Publicado (`v0.1.1`) |
+| [TKT-010](./TKT-010-dual-frontend-landing-pos.md) | Topología Dual Frontend (`birriaelmuneco.com` + `pos.`) | Fase 1 | Publicado (`v0.2.0`) |
+| [TKT-011](./TKT-011-modelo-5fn-imagenes-y-admin-galeria.md) | Modelo 5FN de Imágenes y Galería en Admin | Fase 1 | Publicado (`v0.2.0`) |
+| [TKT-012](./TKT-012-landing-page-dinamica-menus-promociones.md) | Endpoint Público de Catálogo y Landing Dinámica | Fase 1 | Publicado (`v0.2.0`) |
+| [TKT-014](./TKT-014-whatsapp-bot-meta-cloud-api.md) | Bot WhatsApp Meta Cloud API (FSM Interactivo 6 Estados) | Fase 1.5 | Publicado (`v0.3.0`) |
+| [TKT-015](./TKT-015-notificaciones-tiempo-real-y-web-push-cajero.md) | Alertas en Tiempo Real + Web Push VAPID para Cajero | Fase 1.5 | Publicado (`v0.3.0`) |
+| [TKT-F2-01](./TKT-F2-01-capa-datos-inventario.md) | Capa de Datos `inventario` en 5FN (10 tablas) | Fase 2 | Publicado (`v0.3.0`) |
+| [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Aprobado (Planificado) |
+| [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Capa de Datos `finanzas` (Mermas y Gastos) | Fase 3 | Aprobado (Planificado) |
 
 ---
 
@@ -11,7 +37,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 
 - **Estado:** Aprobado | En Arquitectura | En Desarrollo | En QA | Documentado | Publicado
 - **Fase:** Fase 1 | Fase 2 | Fase 3
-- **Módulos afectados:** catalogo | seguridad | pos | auditoria | recetas | inventario | finanzas
+- **Módulos afectados:** catalogo | seguridad | pos | auditoria | whatsapp | recetas | inventario | finanzas
 - **Solicitado / Validado:** YYYY-MM-DD
 
 ## Objetivo de Negocio
