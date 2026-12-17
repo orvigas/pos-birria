@@ -83,7 +83,7 @@ export function buildHeaders(options: ApiRequestOptions): Record<string, string>
         : `pos-${Date.now()}`,
   }
 
-  if (options.body !== undefined) {
+  if (options.body !== undefined && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json'
   }
   if (options.token) {
@@ -109,7 +109,12 @@ export async function apiFetchConditional<T>(
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: options.method ?? 'GET',
     headers: buildHeaders(options),
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body:
+      options.body === undefined
+        ? undefined
+        : options.body instanceof FormData
+          ? options.body
+          : JSON.stringify(options.body),
   })
 
   const etag = response.headers.get('ETag')

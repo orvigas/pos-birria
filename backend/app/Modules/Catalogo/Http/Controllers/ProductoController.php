@@ -30,7 +30,7 @@ final readonly class ProductoController
 
         $query = Producto::query()
             ->activos()
-            ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn'])
+            ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes'])
             ->orderBy('nombre');
 
         $categoria = $request->query('categoria');

@@ -115,4 +115,15 @@ class Producto extends Model
     {
         return $this->hasMany(ComboGrupo::class, 'combo_producto_id');
     }
+
+    /** @return BelongsToMany<Imagen, $this, ProductoImagen> */
+    public function imagenes(): BelongsToMany
+    {
+        return $this->belongsToMany(Imagen::class, 'catalogo.producto_imagenes', 'producto_id', 'imagen_id')
+            ->using(ProductoImagen::class)
+            ->withPivot(['es_principal', 'orden_display'])
+            ->withTimestamps('creado_en', 'actualizado_en')
+            ->orderByDesc('catalogo.producto_imagenes.es_principal')
+            ->orderBy('catalogo.producto_imagenes.orden_display');
+    }
 }

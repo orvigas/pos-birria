@@ -14,9 +14,12 @@ const aviso = ref<string | null>(null)
 // Form Producto
 const prodId = ref<number | undefined>(undefined)
 const prodNombre = ref('')
+const prodDescripcion = ref('')
 const prodSku = ref('')
 const prodPrecio = ref('')
 const prodCatId = ref<number | null>(null)
+const prodMenuIds = ref<number[]>([])
+const productoGaleria = ref<AdminProducto | null>(null)
 
 // Form Usuario
 const usrId = ref<number | undefined>(undefined)
@@ -39,17 +42,21 @@ onMounted(async () => {
 function editarProducto(p: AdminProducto): void {
   prodId.value = p.id
   prodNombre.value = p.nombre
+  prodDescripcion.value = p.descripcion ?? ''
   prodSku.value = p.sku ?? ''
   prodPrecio.value = p.precio_base_mxn
   prodCatId.value = p.categorias[0]?.id ?? null
+  prodMenuIds.value = [...(p.menu_ids ?? [])]
 }
 
 function limpiarProducto(): void {
   prodId.value = undefined
   prodNombre.value = ''
+  prodDescripcion.value = ''
   prodSku.value = ''
   prodPrecio.value = ''
   prodCatId.value = null
+  prodMenuIds.value = []
 }
 
 async function submitProducto(): Promise<void> {
@@ -59,15 +66,45 @@ async function submitProducto(): Promise<void> {
       id: prodId.value,
       sku: prodSku.value.trim() || null,
       nombre: prodNombre.value.trim(),
+      descripcion: prodDescripcion.value.trim() || null,
       precio_base_mxn: prodPrecio.value,
       ...(prodCatId.value ? { categoria_ids: [prodCatId.value] } : {}),
-      ...(catalogo.snapshot?.menus.length ? { menu_ids: catalogo.snapshot.menus.map((m) => m.id) } : {}),
+      ...(prodMenuIds.value.length > 0 ? { menu_ids: prodMenuIds.value } : {}),
     })
     aviso.value = prodId.value ? 'Producto actualizado y caché sincronizada.' : 'Producto creado y caché sincronizada.'
     limpiarProducto()
   } catch {
     // Error en admin.error
   }
+}
+
+function abrirGaleria(p: AdminProducto): void {
+  productoGaleria.value = p
+}
+
+async function onSubirArchivo(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file || !productoGaleria.value) return
+  try {
+    await admin.subirImagenProducto(productoGaleria.value.id, file)
+    productoGaleria.value = admin.productos.find((x) => x.id === productoGaleria.value?.id) ?? null
+    aviso.value = 'Imagen subida a la galería.'
+  } finally {
+    input.value = ''
+  }
+}
+
+async function onMarcarPrincipal(imagenId: number): Promise<void> {
+  if (!productoGaleria.value) return
+  await admin.marcarImagenPrincipal(productoGaleria.value.id, imagenId)
+  productoGaleria.value = admin.productos.find((x) => x.id === productoGaleria.value?.id) ?? null
+}
+
+async function onEliminarImagen(imagenId: number): Promise<void> {
+  if (!productoGaleria.value) return
+  await admin.eliminarImagenProducto(productoGaleria.value.id, imagenId)
+  productoGaleria.value = admin.productos.find((x) => x.id === productoGaleria.value?.id) ?? null
 }
 
 function editarUsuario(u: AdminUsuario): void {
@@ -144,12 +181,20 @@ async function submitUsuario(): Promise<void> {
       <form class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3" @submit.prevent="submitProducto">
         <h3 class="text-sm font-bold text-birria-dorado">{{ prodId ? 'Editar Producto' : 'Nuevo Producto' }}</h3>
         <input v-model="prodNombre" name="prod_nombre" required placeholder="Nombre del producto" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+        <textarea v-model="prodDescripcion" name="prod_descripcion" rows="2" placeholder="Descripción para menú público (opcional)" class="w-full rounded-xl border border-stone-700 bg-stone-950 p-3 text-sm text-stone-100" />
         <input v-model="prodSku" name="prod_sku" placeholder="SKU opcional" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
         <input v-model="prodPrecio" name="prod_precio" required type="number" step="0.01" placeholder="Precio MXN" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
         <select v-model="prodCatId" name="prod_categoria" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
           <option :value="null">Categoría...</option>
           <option v-for="c in catalogo.categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
         </select>
+        <div v-if="catalogo.snapshot?.menus.length" class="space-y-1">
+          <p class="text-[11px] font-semibold text-stone-400">Menús donde aparece</p>
+          <label v-for="m in catalogo.snapshot.menus" :key="m.id" class="flex items-center gap-2 text-xs text-stone-200">
+            <input v-model="prodMenuIds" type="checkbox" :value="m.id" />
+            {{ m.nombre }}
+          </label>
+        </div>
         <div class="flex gap-2">
           <button type="submit" :disabled="admin.loading" class="min-h-11 flex-1 rounded-xl bg-birria-guinda text-xs font-bold text-amber-100 cursor-pointer">
             {{ prodId ? 'Actualizar' : 'Crear Producto' }}
@@ -176,6 +221,9 @@ async function submitUsuario(): Promise<void> {
               <td class="py-2.5 uppercase text-stone-400">{{ p.tipo }}</td>
               <td class="py-2.5 text-right font-bold tabular-nums text-birria-dorado">${{ p.precio_base_mxn }}</td>
               <td class="py-2.5 text-right space-x-2">
+                <button type="button" class="text-sky-300 hover:underline cursor-pointer" @click="abrirGaleria(p)">
+                  Fotos ({{ p.imagenes?.length ?? 0 }})
+                </button>
                 <button type="button" class="text-amber-300 hover:underline cursor-pointer" @click="editarProducto(p)">Editar</button>
                 <button v-if="p.sku !== 'SYS-CUSTOM'" type="button" class="text-red-400 hover:underline cursor-pointer" @click="admin.eliminarProducto(p.id)">Eliminar</button>
               </td>
@@ -237,6 +285,42 @@ async function submitUsuario(): Promise<void> {
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Modal Galería de Imágenes -->
+    <div v-if="productoGaleria" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+      <div class="w-full max-w-lg rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-birria-dorado">Galería — {{ productoGaleria.nombre }}</h3>
+          <button type="button" class="text-xs text-stone-400 hover:text-stone-100 cursor-pointer" @click="productoGaleria = null">Cerrar</button>
+        </div>
+
+        <label class="block rounded-xl border border-dashed border-stone-700 bg-stone-950 p-3 text-center text-xs text-stone-300 cursor-pointer hover:border-birria-ambar">
+          <span>+ Subir imagen (JPG, PNG, WebP, AVIF · máx. 5 MB)</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="hidden" @change="onSubirArchivo" />
+        </label>
+
+        <div v-if="!productoGaleria.imagenes?.length" class="py-6 text-center text-xs text-stone-500">
+          Este producto aún no tiene imágenes asignadas.
+        </div>
+        <div v-else class="grid grid-cols-2 gap-3 max-h-80 overflow-y-auto">
+          <div v-for="img in productoGaleria.imagenes" :key="img.id" class="rounded-xl border border-stone-800 bg-stone-950 p-2 space-y-2">
+            <img :src="img.url" :alt="img.texto_alternativo ?? productoGaleria.nombre" class="h-28 w-full rounded-lg object-cover" />
+            <div class="flex items-center justify-between gap-1 text-[11px]">
+              <button
+                v-if="!img.es_principal"
+                type="button"
+                class="rounded bg-stone-800 px-2 py-1 text-amber-300 hover:bg-stone-700 cursor-pointer"
+                @click="onMarcarPrincipal(img.id)"
+              >
+                Usar default
+              </button>
+              <span v-else class="rounded bg-birria-guinda px-2 py-1 font-bold text-amber-100">★ Default</span>
+              <button type="button" class="text-red-400 hover:underline cursor-pointer" @click="onEliminarImagen(img.id)">Quitar</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>

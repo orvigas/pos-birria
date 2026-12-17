@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Despliegue atómico en VPS para pos-birria
+# Despliegue atómico en VPS para pos-birria (Dual Frontend: POS + Landing)
 #
 # Uso (directo o vía authorized_keys command="/opt/pos-birria/deploy/deploy.sh"):
-#   deploy <sha40> <api_digest> <frontend_digest> <deploy_sum>
-#
-# Secuencia:
-#   precondiciones -> pull por digest -> pos-db & pos-redis healthy ->
-#   respaldo pg_dump validado (retención 7) -> pos-migrate (migrate+seed+admin) ->
-#   pos-api (+ pos-worker si habilitado) -> probe Traefik /api/v1/health ->
-#   pos-frontend -> probe Traefik /healthz -> registro.
-#   Si falla la salud de API o Frontend, imprime logs y hace rollback verificado.
+#   deploy <sha40> <api_digest> <frontend_digest> <landing_digest> <deploy_sum>
 # ==============================================================================
 set -euo pipefail
 umask 077
@@ -42,11 +35,7 @@ deploy_sum() {
 env_value() {
   local line
   line=$(grep -E "^[[:space:]]*$1=" "$ENV_FILE" | tail -n 1 || true)
-  line=${line#*=}
-  line=${line%\"}
-  line=${line#\"}
-  line=${line%\'}
-  line=${line#\'}
+  line=${line#*=}; line=${line%\"}; line=${line#\"}; line=${line%\'}; line=${line#\'}
   printf '%s' "$line"
 }
 
@@ -57,14 +46,16 @@ if [[ -n "${SSH_ORIGINAL_COMMAND:-}" ]]; then
 else
   ARGS=("$@")
 fi
-[[ ${#ARGS[@]} -eq 5 && "${ARGS[0]}" == deploy ]] || fail 2 'uso: deploy <sha> <digest api> <digest frontend> <suma deploy/>'
+[[ ${#ARGS[@]} -eq 6 && "${ARGS[0]}" == deploy ]] || fail 2 'uso: deploy <sha> <digest api> <digest frontend> <digest landing> <suma deploy/>'
 SHA=${ARGS[1]}
 API_DIGEST=${ARGS[2]}
 FRONTEND_DIGEST=${ARGS[3]}
-EXPECTED_SUM=${ARGS[4]}
+LANDING_DIGEST=${ARGS[4]}
+EXPECTED_SUM=${ARGS[5]}
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail 2 'sha del commit inválido'
 [[ "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 2 'digest de pos-api inválido'
 [[ "$FRONTEND_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 2 'digest de pos-frontend inválido'
+[[ "$LANDING_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 2 'digest de pos-landing inválido'
 [[ "$EXPECTED_SUM" =~ ^[0-9a-f]{64}$ ]] || fail 2 'suma de deploy/ inválida'
 
 # --- Precondiciones -----------------------------------------------------------
@@ -77,6 +68,8 @@ REGISTRY=$(env_value POS_REGISTRY)
 REGISTRY=${REGISTRY:-ghcr.io/orvigas}
 APP_DOMAIN=$(env_value POS_APP_DOMAIN)
 [[ "$APP_DOMAIN" =~ ^[a-z0-9.-]+$ ]] || fail 3 'POS_APP_DOMAIN inválido o ausente'
+LANDING_DOMAIN=$(env_value LANDING_DOMAIN)
+[[ "$LANDING_DOMAIN" =~ ^[a-z0-9.-]+$ ]] || fail 3 'LANDING_DOMAIN inválido o ausente'
 PROBE_ADDRESS=$(env_value POS_PROBE_ADDRESS)
 PROBE_ADDRESS=${PROBE_ADDRESS:-127.0.0.1}
 ENABLE_WORKER=$(env_value POS_ENABLE_WORKER)
@@ -84,6 +77,7 @@ ENABLE_WORKER=${ENABLE_WORKER:-false}
 
 API_IMAGE="$REGISTRY/pos-birria-api@$API_DIGEST"
 FRONTEND_IMAGE="$REGISTRY/pos-birria-frontend@$FRONTEND_DIGEST"
+LANDING_IMAGE="$REGISTRY/pos-birria-landing@$LANDING_DIGEST"
 
 mkdir -p -- "$STATE_DIR" "$BACKUP_DIR"
 chmod 700 -- "$STATE_DIR" "$BACKUP_DIR"
@@ -96,35 +90,37 @@ fi
 
 PREVIOUS_API_IMAGE=''
 PREVIOUS_FRONTEND_IMAGE=''
+PREVIOUS_LANDING_IMAGE=''
 if [[ -f "$STATE_DIR/release.env" ]]; then
   PREVIOUS_API_IMAGE=$(sed -n 's/^POS_API_IMAGE=//p' "$STATE_DIR/release.env")
   PREVIOUS_FRONTEND_IMAGE=$(sed -n 's/^POS_FRONTEND_IMAGE=//p' "$STATE_DIR/release.env")
+  PREVIOUS_LANDING_IMAGE=$(sed -n 's/^POS_LANDING_IMAGE=//p' "$STATE_DIR/release.env")
 fi
 
 compose() {
-  local api_img=$1 fe_img=$2
-  shift 2
-  POS_API_IMAGE="$api_img" POS_FRONTEND_IMAGE="$fe_img" \
+  local api_img=$1 fe_img=$2 land_img=$3
+  shift 3
+  POS_API_IMAGE="$api_img" POS_FRONTEND_IMAGE="$fe_img" POS_LANDING_IMAGE="$land_img" \
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
 }
 
-compose_new() { compose "$API_IMAGE" "$FRONTEND_IMAGE" "$@"; }
+compose_new() { compose "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE" "$@"; }
 
 record() {
-  printf '%s %s api=%s frontend=%s result=%s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SHA" "$API_DIGEST" "$FRONTEND_DIGEST" "$1" >>"$STATE_DIR/releases.log"
+  printf '%s %s api=%s frontend=%s landing=%s result=%s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SHA" "$API_DIGEST" "$FRONTEND_DIGEST" "$LANDING_DIGEST" "$1" >>"$STATE_DIR/releases.log"
 }
 
 dump_logs() {
-  local service=$1 api_img=$2 fe_img=$3
+  local service=$1 api_img=$2 fe_img=$3 land_img=$4
   log "últimas 50 líneas de log de $service:"
-  compose "$api_img" "$fe_img" logs --tail 50 --no-color "$service" >&2 || true
+  compose "$api_img" "$fe_img" "$land_img" logs --tail 50 --no-color "$service" >&2 || true
 }
 
 wait_healthy() {
-  local service=$1 api_img=$2 fe_img=$3 id status restarts deadline=$((SECONDS + HEALTH_TIMEOUT))
+  local service=$1 api_img=$2 fe_img=$3 land_img=$4 id status restarts deadline=$((SECONDS + HEALTH_TIMEOUT))
   while ((SECONDS < deadline)); do
-    id=$(compose "$api_img" "$fe_img" ps -aq "$service")
+    id=$(compose "$api_img" "$fe_img" "$land_img" ps -aq "$service")
     if [[ -n "$id" ]]; then
       status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")
       restarts=$(docker inspect -f '{{.RestartCount}}' "$id")
@@ -145,11 +141,12 @@ probe_https() {
   return 1
 }
 
-log "inicio: commit $SHA, api $API_DIGEST, frontend $FRONTEND_DIGEST"
+log "inicio: commit $SHA, api $API_DIGEST, frontend $FRONTEND_DIGEST, landing $LANDING_DIGEST"
 
 # --- 1. Pull de imágenes ------------------------------------------------------
 docker pull --quiet "$API_IMAGE" >/dev/null || { record pull_failed; fail 10 'falló docker pull pos-api'; }
 docker pull --quiet "$FRONTEND_IMAGE" >/dev/null || { record pull_failed; fail 10 'falló docker pull pos-frontend'; }
+docker pull --quiet "$LANDING_IMAGE" >/dev/null || { record pull_failed; fail 10 'falló docker pull pos-landing'; }
 log 'imágenes descargadas'
 
 # --- 2. Servicios de datos ----------------------------------------------------
@@ -179,31 +176,34 @@ if ! compose_new run --rm --no-deps pos-migrate; then
 fi
 log 'migraciones, catálogos base y bootstrap verificados'
 
-# --- 5. API (y Worker opcional en Fase 2+) ------------------------------------
+# --- 5. API (y Worker opcional) -----------------------------------------------
 if [[ "$ENABLE_WORKER" == true ]]; then
   compose_new --profile worker up -d --no-deps pos-api pos-worker
 else
   compose_new up -d --no-deps pos-api
 fi
 
-if ! wait_healthy pos-api "$API_IMAGE" "$FRONTEND_IMAGE" || ! probe_https "$APP_DOMAIN" /api/v1/health; then
-  dump_logs pos-api "$API_IMAGE" "$FRONTEND_IMAGE"
+if ! wait_healthy pos-api "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE" || ! probe_https "$APP_DOMAIN" /api/v1/health; then
+  dump_logs pos-api "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE"
   log 'pos-api no pasó healthcheck o probe Traefik /api/v1/health'
   if [[ -n "$PREVIOUS_API_IMAGE" ]]; then
-    compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" up -d --no-deps pos-api || true
-    wait_healthy pos-api "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" || log 'ADVERTENCIA: rollback de pos-api no quedó healthy'
+    compose "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" "${PREVIOUS_LANDING_IMAGE:-$LANDING_IMAGE}" up -d --no-deps pos-api || true
+    wait_healthy pos-api "$PREVIOUS_API_IMAGE" "${PREVIOUS_FRONTEND_IMAGE:-$FRONTEND_IMAGE}" "${PREVIOUS_LANDING_IMAGE:-$LANDING_IMAGE}" || log 'ADVERTENCIA: rollback de pos-api no quedó healthy'
   fi
   record api_failed
   fail 15 'falló pos-api; rollback aplicado si había versión previa'
 fi
 log 'pos-api healthy (/api/v1/health ok)'
 
-# --- 6. Frontend PWA ----------------------------------------------------------
-compose_new up -d --no-deps pos-frontend
-if wait_healthy pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE" && probe_https "$APP_DOMAIN" /healthz; then
+# --- 6. Frontends (POS PWA + Landing Pública) ---------------------------------
+compose_new up -d --no-deps pos-frontend pos-landing
+if wait_healthy pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE" \
+  && wait_healthy pos-landing "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE" \
+  && probe_https "$APP_DOMAIN" /healthz \
+  && probe_https "$LANDING_DOMAIN" /healthz; then
   if [[ -f "$STATE_DIR/release.env" ]]; then mv -f -- "$STATE_DIR/release.env" "$STATE_DIR/release.env.previous"; fi
-  printf 'POS_API_IMAGE=%s\nPOS_FRONTEND_IMAGE=%s\nPOS_COMMIT=%s\n' \
-    "$API_IMAGE" "$FRONTEND_IMAGE" "$SHA" >"$STATE_DIR/release.env.tmp"
+  printf 'POS_API_IMAGE=%s\nPOS_FRONTEND_IMAGE=%s\nPOS_LANDING_IMAGE=%s\nPOS_COMMIT=%s\n' \
+    "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE" "$SHA" >"$STATE_DIR/release.env.tmp"
   chmod 644 -- "$STATE_DIR/release.env.tmp"
   mv -f -- "$STATE_DIR/release.env.tmp" "$STATE_DIR/release.env"
   record ok
@@ -212,13 +212,13 @@ if wait_healthy pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE" && probe_https "$APP
 fi
 
 # --- Rollback -----------------------------------------------------------------
-dump_logs pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE"
-log 'pos-frontend no pasó healthcheck o probe Traefik /healthz'
-if [[ -n "$PREVIOUS_FRONTEND_IMAGE" && -n "$PREVIOUS_API_IMAGE" ]]; then
-  compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" up -d --no-deps pos-api pos-frontend || true
-  wait_healthy pos-frontend "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" || log 'ADVERTENCIA: rollback de pos-frontend no quedó healthy'
-  record frontend_failed_rolled_back
-  fail 21 'pos-frontend falló; versión anterior restaurada'
+dump_logs pos-frontend "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE"
+dump_logs pos-landing "$API_IMAGE" "$FRONTEND_IMAGE" "$LANDING_IMAGE"
+log 'pos-frontend o pos-landing no pasó healthcheck o probe Traefik'
+if [[ -n "$PREVIOUS_FRONTEND_IMAGE" && -n "$PREVIOUS_API_IMAGE" && -n "$PREVIOUS_LANDING_IMAGE" ]]; then
+  compose "$PREVIOUS_API_IMAGE" "$PREVIOUS_FRONTEND_IMAGE" "$PREVIOUS_LANDING_IMAGE" up -d --no-deps pos-api pos-frontend pos-landing || true
+  record frontends_failed_rolled_back
+  fail 21 'frontends fallaron; versión anterior restaurada'
 fi
-record frontend_failed_no_previous
-fail 20 'primer despliegue falló en pos-frontend'
+record frontends_failed_no_previous
+fail 20 'primer despliegue falló en pos-frontend o pos-landing'

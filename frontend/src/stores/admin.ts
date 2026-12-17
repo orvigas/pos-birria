@@ -4,14 +4,26 @@ import { apiFetch } from '../services/api'
 import { useAuthStore } from './auth'
 import { useCatalogoStore } from './catalogo'
 
+export interface AdminProductoImagen {
+  id: number
+  url: string
+  texto_alternativo: string | null
+  es_principal: boolean
+  orden_display: number
+}
+
 export interface AdminProducto {
   id: number
   sku: string | null
   nombre: string
+  descripcion: string | null
   tipo: 'simple' | 'combo' | 'especial'
   precio_base_mxn: string
   activo: boolean
   categorias: Array<{ id: number; nombre: string }>
+  menu_ids?: number[]
+  imagen_principal?: { id: number; url: string; texto_alternativo: string | null } | null
+  imagenes?: AdminProductoImagen[]
 }
 
 export interface AdminUsuario {
@@ -53,6 +65,7 @@ export const useAdminStore = defineStore('admin', () => {
     id?: number
     sku?: string | null
     nombre: string
+    descripcion?: string | null
     precio_base_mxn: string
     categoria_ids?: number[]
     menu_ids?: number[]
@@ -162,6 +175,70 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
+  async function subirImagenProducto(productoId: number, archivo: File, esPrincipal = false): Promise<AdminProductoImagen[]> {
+    if (!auth.token) return []
+    loading.value = true
+    error.value = null
+    try {
+      const form = new FormData()
+      form.append('archivo', archivo)
+      if (esPrincipal) form.append('es_principal', '1')
+      const res = await apiFetch<{ data: AdminProductoImagen[] }>(`/catalogo/productos/${productoId}/imagenes`, {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: form,
+      })
+      await cargarProductos()
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error subiendo imagen.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function marcarImagenPrincipal(productoId: number, imagenId: number): Promise<AdminProductoImagen[]> {
+    if (!auth.token) return []
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: AdminProductoImagen[] }>(`/catalogo/productos/${productoId}/imagenes/${imagenId}`, {
+        method: 'PATCH',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: { es_principal: true },
+      })
+      await cargarProductos()
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cambiando imagen principal.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function eliminarImagenProducto(productoId: number, imagenId: number): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(`/catalogo/productos/${productoId}/imagenes/${imagenId}`, {
+        method: 'DELETE',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      await cargarProductos()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error eliminando imagen.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     productos,
     usuarios,
@@ -170,6 +247,9 @@ export const useAdminStore = defineStore('admin', () => {
     cargarProductos,
     guardarProducto,
     eliminarProducto,
+    subirImagenProducto,
+    marcarImagenPrincipal,
+    eliminarImagenProducto,
     cargarUsuarios,
     guardarUsuario,
     eliminarUsuario,
