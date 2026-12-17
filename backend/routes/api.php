@@ -10,11 +10,14 @@ use App\Modules\Catalogo\Http\Controllers\ImagenController;
 use App\Modules\Catalogo\Http\Controllers\ModificadorController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
+use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
 use App\Modules\Pos\Http\Controllers\OrdenController;
 use App\Modules\Pos\Http\Controllers\PosCatalogosController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
 use App\Modules\Seguridad\Http\Controllers\AuthController;
+use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
+use App\Modules\WhatsApp\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -22,6 +25,11 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/publico/catalogo', CatalogoPublicoController::class)
         ->middleware('throttle:publico')
         ->name('api.v1.publico.catalogo');
+
+    Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])
+        ->name('api.v1.webhooks.whatsapp.verify');
+    Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])
+        ->name('api.v1.webhooks.whatsapp.receive');
 
     Route::prefix('auth')->group(function (): void {
         Route::post('/login', [AuthController::class, 'login'])
@@ -66,6 +74,12 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/{usuario}', [UsuarioController::class, 'destroy'])->name('destroy');
         });
 
+        Route::prefix('seguridad/push')->name('api.v1.seguridad.push.')->group(function (): void {
+            Route::get('/vapid-key', [PushSubscriptionController::class, 'vapidKey'])->name('vapid-key');
+            Route::post('/suscripciones', [PushSubscriptionController::class, 'store'])->name('suscripciones.store');
+            Route::delete('/suscripciones', [PushSubscriptionController::class, 'destroy'])->name('suscripciones.destroy');
+        });
+
         Route::prefix('caja/turnos')->name('api.v1.caja.turnos.')->group(function (): void {
             Route::get('/', [TurnoCajaController::class, 'index'])->name('index');
             Route::post('/', [TurnoCajaController::class, 'store'])->name('store');
@@ -82,6 +96,7 @@ Route::prefix('v1')->group(function (): void {
             Route::prefix('ordenes')->name('ordenes.')->group(function (): void {
                 Route::get('/', [OrdenController::class, 'index'])->name('index');
                 Route::post('/', [OrdenController::class, 'store'])->name('store');
+                Route::get('/alertas', OrdenAlertaController::class)->name('alertas');
                 Route::get('/{orden}', [OrdenController::class, 'show'])->name('show');
                 Route::post('/{orden}/pagos', [OrdenController::class, 'registrarPagos'])->name('pagos.store');
                 Route::post('/{orden}/cancelacion', [OrdenController::class, 'cancelarOrden'])->name('cancelacion');
