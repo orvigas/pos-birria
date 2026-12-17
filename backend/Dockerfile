@@ -50,6 +50,7 @@ RUN rm -f bootstrap/cache/*.php \
     && setcap -r /usr/local/bin/frankenphp \
     && cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php \
     && mkdir -p storage/app/public \
+                storage/app/private \
                 storage/framework/cache/data \
                 storage/framework/sessions \
                 storage/framework/views \

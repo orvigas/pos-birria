@@ -50,6 +50,7 @@ class PosBaseSeeder extends Seeder
 
             foreach ([
                 ['codigo' => 'ABIERTA', 'nombre' => 'Abierta'],
+                ['codigo' => 'PENDIENTE_PAGO', 'nombre' => 'Pendiente de pago'],
                 ['codigo' => 'EN_COCINA', 'nombre' => 'En cocina'],
                 ['codigo' => 'COBRADA', 'nombre' => 'Cobrada'],
                 ['codigo' => 'CANCELADA', 'nombre' => 'Cancelada'],

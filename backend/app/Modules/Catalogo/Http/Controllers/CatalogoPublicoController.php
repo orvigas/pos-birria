@@ -16,6 +16,7 @@ use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\ProductoImagen;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
+use App\Modules\Configuracion\Services\ConfiguracionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,6 +24,10 @@ use Illuminate\Support\Facades\Cache;
 
 final readonly class CatalogoPublicoController
 {
+    public function __construct(
+        private ConfiguracionService $configuracion,
+    ) {}
+
     public function __invoke(Request $request): JsonResponse|Response
     {
         $version = CatalogoCacheVersion::current();
@@ -154,6 +159,8 @@ final readonly class CatalogoPublicoController
                 'promociones' => array_values($promocionesMap),
             ];
         });
+
+        $payload['configuracion'] = $this->configuracion->publicMap();
 
         $hash = substr(sha1((string) json_encode($payload, JSON_THROW_ON_ERROR)), 0, 16);
         $etag = "W/\"pub-v{$version}-{$hash}\"";

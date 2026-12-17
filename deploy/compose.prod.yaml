@@ -152,6 +152,7 @@ services:
       <<: *api-env
     volumes:
       - pos-media:/app/storage/app/public
+      - pos-private:/app/storage/app/private
     networks:
       - internal
     depends_on:
@@ -178,6 +179,7 @@ services:
       <<: *api-env
     volumes:
       - pos-media:/app/storage/app/public
+      - pos-private:/app/storage/app/private
     networks:
       - internal
       - traefik
@@ -235,6 +237,8 @@ services:
     command: ["php", "artisan", "queue:work", "redis", "--queue=whatsapp,push,outbox,default", "--sleep=1", "--tries=1", "--max-time=3600"]
     environment:
       <<: *api-env
+    volumes:
+      - pos-private:/app/storage/app/private
     networks:
       - internal
       - egress
@@ -370,3 +374,4 @@ volumes:
   pos-db-data:
   pos-redis-data:
   pos-media:
+  pos-private:

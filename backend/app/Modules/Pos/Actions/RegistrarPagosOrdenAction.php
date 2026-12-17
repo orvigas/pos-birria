@@ -47,11 +47,11 @@ final readonly class RegistrarPagosOrdenAction
             ->findOrFail($orden->id);
 
         $estadoActual = $lockedOrden->estado?->codigo;
-        if (! in_array($estadoActual, ['ABIERTA', 'EN_COCINA'], true)) {
+        if (! in_array($estadoActual, ['ABIERTA', 'EN_COCINA', 'PENDIENTE_PAGO'], true)) {
             throw new DomainProblemException(
                 409,
                 'ORDEN_NO_COBRABLE',
-                'Solo se pueden cobrar órdenes en estado ABIERTA o EN_COCINA.',
+                'Solo se pueden cobrar órdenes en estado ABIERTA, EN_COCINA o PENDIENTE_PAGO.',
             );
         }
 

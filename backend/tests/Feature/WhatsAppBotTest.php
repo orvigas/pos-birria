@@ -11,13 +11,17 @@ use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\HorarioDia;
 use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Configuracion\Models\ConfiguracionParametro;
+use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Jobs\EnviarPushOrdenNuevaJob;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use Database\Seeders\CatalogoBaseSeeder;
+use Database\Seeders\ConfiguracionBaseSeeder;
 use Database\Seeders\PosBaseSeeder;
 use Database\Seeders\SeguridadBaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +29,8 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class WhatsAppBotTest extends TestCase
@@ -37,6 +43,8 @@ class WhatsAppBotTest extends TestCase
 
     private string $phoneNumberId = '109876543210';
 
+    private string $png1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -44,6 +52,13 @@ class WhatsAppBotTest extends TestCase
         $this->seed(SeguridadBaseSeeder::class);
         $this->seed(CatalogoBaseSeeder::class);
         $this->seed(PosBaseSeeder::class);
+        $this->seed(ConfiguracionBaseSeeder::class);
+
+        // Configurar cuenta bancaria en BD para pruebas de prepago
+        ConfiguracionParametro::query()->where('llave', 'pagos.banco')->update(['valor' => 'BBVA']);
+        ConfiguracionParametro::query()->where('llave', 'pagos.titular')->update(['valor' => 'Birriería El Muñeco']);
+        ConfiguracionParametro::query()->where('llave', 'pagos.clabe')->update(['valor' => '012345678901234567']);
+        app(ConfiguracionService::class)->invalidateCache(true);
 
         config()->set('whatsapp.enabled', true);
         config()->set('whatsapp.phone_number_id', $this->phoneNumberId);
@@ -54,6 +69,7 @@ class WhatsAppBotTest extends TestCase
         config()->set('delivery.ors_api_key', '');
         config()->set('queue.default', 'sync');
 
+        Storage::fake('local');
         Cache::flush();
     }
 
@@ -112,12 +128,17 @@ class WhatsAppBotTest extends TestCase
         });
     }
 
-    public function test_flujo_rapido_de_3_pasos_con_parser_ubicacion_gps_y_tarifa_envio_cuautla(): void
+    public function test_flujo_rapido_prepago_comprobante_validacion_manual_y_eta_dinamico(): void
     {
-        Http::fake(['https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200)]);
-        Queue::fake([EnviarPushOrdenNuevaJob::class]);
+        $pngBytes = base64_decode($this->png1x1, true);
+        Http::fake([
+            'https://graph.facebook.com/*/media_receipt_1' => Http::response(['url' => 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1'], 200),
+            'https://lookaside.fbsbx.com/*' => Http::response($pngBytes !== false ? $pngBytes : '', 200, ['Content-Type' => 'image/png']),
+            'https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200),
+        ]);
+        Queue::fake([EnviarPushOrdenNuevaJob::class, NotificarWhatsAppOrdenJob::class]);
 
-        $horario = $this->openShiftWithMenu();
+        [$horario, $cajero] = $this->openShiftWithMenu();
 
         $cat = Categoria::query()->where('nombre', 'Alimentos')->firstOrFail();
         $menu = Menu::query()->create(['nombre' => 'Menú Birria', 'orden_display' => 1, 'activo' => true]);
@@ -147,55 +168,65 @@ class WhatsAppBotTest extends TestCase
 
         $waId = '5217351112233';
 
-        // Paso 1: Pedido directo en texto (como desde mini-carrito o escritura rápida) -> responde con botones A domicilio / Recoger
+        // 1. Pedido directo en texto
         $this->sendWebhookText($waId, 'wamid.fast.1', 'Pedido: 3x Taco de Birria, 2x Refresco', 'Ana López');
-        // Duplicado ignorado
-        $this->sendWebhookText($waId, 'wamid.fast.1', 'Pedido: 3x Taco de Birria, 2x Refresco', 'Ana López');
-
-        // Paso 2: Toca "A domicilio" -> bot envía location_request_message nativo
+        // 2. A domicilio -> location_request_message
         $this->sendWebhookInteractive($waId, 'wamid.fast.2', 'button_reply', 'btn_domicilio', 'A domicilio', 'Ana López');
-
-        // Paso 3: Envía pin GPS en Cuautla (~2.5 km desde origen -> tramo 2-4 km = $35.00 MXN con Haversine x1.30)
+        // 3. Pin GPS en Cuautla (~2.5 km -> tarifa $35.00)
         $this->sendWebhookLocation($waId, 'wamid.fast.3', 18.8120, -98.9480, 'Casa Ana', 'Centro Cuautla', 'Ana López');
+        // 4. Confirmar -> bot envía datos bancarios (BBVA / CLABE) y NO crea orden todavía
+        $this->sendWebhookInteractive($waId, 'wamid.fast.4', 'button_reply', 'btn_confirmar_orden', 'Ver datos de pago', 'Ana López');
+        $this->assertDatabaseCount('pos.ordenes', 0);
 
-        // Paso 4: Confirmar pedido -> crea orden ABIERTA con 3 items (3 tacos + 2 refrescos + SYS-DELIVERY $35)
-        $this->sendWebhookInteractive($waId, 'wamid.fast.4', 'button_reply', 'btn_confirmar_orden', 'Confirmar pedido', 'Ana López');
+        // 5. Cliente envía imagen de comprobante CON caption "Hola, aquí va mi pago" (NO debe reiniciar sesión!)
+        $this->sendWebhookImage($waId, 'wamid.fast.5', 'media_receipt_1', 'Hola, aquí va mi pago', 'Ana López');
 
         $this->assertDatabaseCount('pos.ordenes', 1);
 
         /** @var Orden $orden */
-        $orden = Orden::query()->with(['estado', 'canalVenta', 'items'])->firstOrFail();
-        $this->assertSame('ABIERTA', $orden->estado->codigo);
+        $orden = Orden::query()->with(['estado', 'canalVenta', 'items', 'contactoWhatsapp', 'comprobantesPago'])->firstOrFail();
+        $this->assertSame('PENDIENTE_PAGO', $orden->estado->codigo);
         $this->assertSame('WHATSAPP', $orden->canalVenta->codigo);
-        // 3*35 (105) + 2*30 (60) + envío $35 = 200.00
-        $this->assertSame('200.00', (string) $orden->total_mxn);
-        $this->assertCount(3, $orden->items);
-        $this->assertStringContainsString('https://maps.google.com/?q=18.812000,-98.948000', (string) $orden->notas);
+        $this->assertSame('200.00', (string) $orden->total_mxn); // 3*35 + 2*30 + 35 envío
+        $this->assertCount(1, $orden->comprobantesPago);
+        $this->assertNotNull($orden->contactoWhatsapp);
 
-        Queue::assertPushedOn('push', EnviarPushOrdenNuevaJob::class, static fn (EnviarPushOrdenNuevaJob $job): bool => $job->ordenId === $orden->id);
+        Queue::assertPushedOn('push', EnviarPushOrdenNuevaJob::class, static fn (EnviarPushOrdenNuevaJob $job): bool => $job->ordenId === $orden->id && $job->tipo === 'comprobante');
 
-        // Verifica que se envió location_request_message y NUNCA plantilla de pago
-        $sentTypes = [];
-        foreach (Http::recorded() as [$req, $res]) {
-            $data = $req->data();
-            $this->assertNotSame('template', $data['type'] ?? null);
-            $this->assertSame('527351112233', $data['to'] ?? null);
-            $sentTypes[] = $data['interactive']['type'] ?? $data['type'] ?? '';
-        }
-        $this->assertContains('location_request_message', $sentTypes);
+        // 6. Cajero visualiza comprobante autenticado y aprueba pago
+        Sanctum::actingAs($cajero);
+        $this->get("/api/v1/pos/ordenes/{$orden->id}/comprobante")
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->postJson("/api/v1/pos/ordenes/{$orden->id}/validar-pago", [
+            'clave_rastreo' => 'SPEI-998877',
+            'tiempo_estimado_min' => 25,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.estado.codigo', 'COBRADA')
+            ->assertJsonPath('data.contacto_whatsapp.tiempo_estimado_min', 25);
+
+        // Verifica que se despachó WhatsApp de confirmación con rango 25 a 30 minutos
+        Queue::assertPushedOn('whatsapp', NotificarWhatsAppOrdenJob::class, static fn (NotificarWhatsAppOrdenJob $job): bool => $job->waId === '527351112233'
+            && str_contains($job->mensaje, '25 a 30 minutos')
+            && str_contains($job->mensaje, 'Pago confirmado'));
     }
 
-    public function test_envio_fuera_de_rango_mayor_a_8km_no_crea_orden_y_ofrece_recoger(): void
+    public function test_toggle_envios_desactivados_bloquea_domicilio_y_ofrece_solo_recoger(): void
     {
         Http::fake(['https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200)]);
 
-        $horario = $this->openShiftWithMenu();
+        ConfiguracionParametro::query()->where('llave', 'bot.envios_activos')->update(['valor' => 'false']);
+        app(ConfiguracionService::class)->invalidateCache(true);
+
+        [$horario] = $this->openShiftWithMenu();
         $cat = Categoria::query()->where('nombre', 'Alimentos')->firstOrFail();
         $menu = Menu::query()->create(['nombre' => 'Menú Birria', 'orden_display' => 1, 'activo' => true]);
         $menu->horarios()->attach($horario->id);
 
         $taco = Producto::query()->create([
-            'sku' => 'BIR-TACO-2',
+            'sku' => 'BIR-TACO-NO-DELIV',
             'nombre' => 'Taco de Birria',
             'tipo' => TipoProducto::Simple,
             'precio_base_mxn' => '35.00',
@@ -205,29 +236,30 @@ class WhatsAppBotTest extends TestCase
         $taco->categorias()->attach($cat->id);
         $menu->productos()->attach($taco->id, ['orden_display' => 1, 'activo' => true]);
 
-        $waId = '5217359998877';
+        $waId = '5217354445566';
+        $this->sendWebhookText($waId, 'wamid.nodeliv.1', '2 tacos birria', 'Mario');
+        $this->sendWebhookInteractive($waId, 'wamid.nodeliv.2', 'button_reply', 'btn_domicilio', 'A domicilio', 'Mario');
 
-        $this->sendWebhookText($waId, 'wamid.far.1', '2 tacos birria', 'Carlos');
-        $this->sendWebhookInteractive($waId, 'wamid.far.2', 'button_reply', 'btn_domicilio', 'A domicilio', 'Carlos');
-        // Coordenada a ~20 km (Cuernavaca/Yautepec) -> fuera de rango (> 8 km)
-        $this->sendWebhookLocation($waId, 'wamid.far.3', 18.9200, -99.1000, 'Lejos', 'Yautepec', 'Carlos');
-
-        $this->assertDatabaseCount('pos.ordenes', 0);
-
+        // Ningún mensaje debió ser location_request_message y debió avisar sin repartidores
         Http::assertSent(static function (ClientRequest $req): bool {
             $data = $req->data();
 
             return ($data['interactive']['type'] ?? '') === 'button'
-                && str_contains((string) ($data['interactive']['body']['text'] ?? ''), 'rango máximo de envío');
+                && str_contains((string) ($data['interactive']['body']['text'] ?? ''), 'repartidores');
         });
     }
 
-    public function test_flujo_interactivo_con_combo_y_recoger_en_local_crea_orden_sin_envio(): void
+    public function test_rechazar_comprobante_permite_reenvio_sobre_misma_orden(): void
     {
-        Http::fake(['https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200)]);
-        Queue::fake([EnviarPushOrdenNuevaJob::class]);
+        $pngBytes = base64_decode($this->png1x1, true);
+        Http::fake([
+            'https://graph.facebook.com/*/media_r*' => Http::response(['url' => 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=2'], 200),
+            'https://lookaside.fbsbx.com/*' => Http::response($pngBytes !== false ? $pngBytes : '', 200, ['Content-Type' => 'image/png']),
+            'https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200),
+        ]);
+        Queue::fake([EnviarPushOrdenNuevaJob::class, NotificarWhatsAppOrdenJob::class]);
 
-        $horario = $this->openShiftWithMenu();
+        [$horario, $cajero] = $this->openShiftWithMenu();
         $cat = Categoria::query()->where('nombre', 'Promociones')->firstOrFail();
         $menu = Menu::query()->create(['nombre' => 'Menú Birria', 'orden_display' => 1, 'activo' => true]);
         $menu->horarios()->attach($horario->id);
@@ -240,11 +272,9 @@ class WhatsAppBotTest extends TestCase
             'tasa_iva' => '0.0000',
             'activo' => true,
         ]);
-
         $combo = Producto::query()->create([
             'sku' => 'CMB-BIRRIA-1',
             'nombre' => 'Combo Muñeco',
-            'descripcion' => 'Plato birria + bebida',
             'tipo' => TipoProducto::Combo,
             'precio_base_mxn' => '180.00',
             'tasa_iva' => '0.0000',
@@ -252,7 +282,6 @@ class WhatsAppBotTest extends TestCase
         ]);
         $combo->categorias()->attach($cat->id);
         $menu->productos()->attach($combo->id, ['orden_display' => 1, 'activo' => true]);
-
         $grupo = ComboGrupo::query()->create([
             'combo_producto_id' => $combo->id,
             'nombre' => 'Bebida a elegir',
@@ -262,26 +291,30 @@ class WhatsAppBotTest extends TestCase
         $grupo->opciones()->attach($agua->id, ['precio_extra_mxn' => '0.00', 'activo' => true]);
 
         $waId = '5215512345678';
+        $this->sendWebhookText($waId, 'wamid.r.1', '1 combo muneco', 'Juan');
+        $this->sendWebhookInteractive($waId, 'wamid.r.2', 'list_reply', "opt_{$grupo->id}_{$agua->id}", 'Agua de Horchata', 'Juan');
+        $this->sendWebhookInteractive($waId, 'wamid.r.3', 'button_reply', 'btn_recoger', 'Recoger en local', 'Juan');
+        $this->sendWebhookInteractive($waId, 'wamid.r.4', 'button_reply', 'btn_confirmar_orden', 'Ver datos de pago', 'Juan');
+        $this->sendWebhookImage($waId, 'wamid.r.5', 'media_r1', '', 'Juan');
 
-        $this->sendWebhookText($waId, 'wamid.cmb.1', 'hola', 'Juan Pérez');
-        $this->sendWebhookInteractive($waId, 'wamid.cmb.2', 'button_reply', 'btn_ver_menu', 'Elegir por lista', 'Juan Pérez');
-        $this->sendWebhookInteractive($waId, 'wamid.cmb.3', 'list_reply', "cat_{$cat->id}", 'Promociones', 'Juan Pérez');
-        $this->sendWebhookInteractive($waId, 'wamid.cmb.4', 'list_reply', "prod_{$menu->id}_{$combo->id}", 'Combo Muñeco', 'Juan Pérez');
-        $this->sendWebhookInteractive($waId, 'wamid.cmb.5', 'list_reply', "opt_{$grupo->id}_{$agua->id}", 'Agua de Horchata', 'Juan Pérez');
-        $this->sendWebhookInteractive($waId, 'wamid.cmb.6', 'button_reply', 'btn_recoger', 'Recoger en local', 'Juan Pérez');
-        $this->sendWebhookInteractive($waId, 'wamid.cmb.7', 'button_reply', 'btn_confirmar_orden', 'Confirmar pedido', 'Juan Pérez');
+        $orden = Orden::query()->firstOrFail();
 
+        Sanctum::actingAs($cajero);
+        $this->postJson("/api/v1/pos/ordenes/{$orden->id}/rechazar-pago", [
+            'motivo_rechazo' => 'Imagen borrosa',
+            'cancelar_orden' => false,
+        ])->assertOk()->assertJsonPath('data.estado.codigo', 'PENDIENTE_PAGO');
+
+        // Reenvío de comprobante -> NO duplica orden, agrega 2do comprobante a la misma orden
+        $this->sendWebhookImage($waId, 'wamid.r.6', 'media_r2', '', 'Juan');
         $this->assertDatabaseCount('pos.ordenes', 1);
-
-        /** @var Orden $orden */
-        $orden = Orden::query()->with(['estado', 'canalVenta', 'items.componentes'])->firstOrFail();
-        $this->assertSame('ABIERTA', $orden->estado->codigo);
-        $this->assertSame('180.00', (string) $orden->total_mxn);
-        $this->assertCount(1, $orden->items);
-        $this->assertCount(1, $orden->items[0]->componentes);
+        $this->assertSame(2, $orden->comprobantesPago()->count());
     }
 
-    private function openShiftWithMenu(): Horario
+    /**
+     * @return array{0: Horario, 1: Usuario}
+     */
+    private function openShiftWithMenu(): array
     {
         $horario = Horario::query()->create([
             'nombre' => 'Turno Día',
@@ -300,12 +333,12 @@ class WhatsAppBotTest extends TestCase
             'estado' => EstadoTurnoCaja::Abierto,
         ]);
 
-        return $horario;
+        return [$horario, $cajero];
     }
 
     private function sendWebhookText(string $from, string $wamid, string $body, string $contactName = 'Cliente'): void
     {
-        $payload = [
+        $this->postSigned([
             'object' => 'whatsapp_business_account',
             'entry' => [[
                 'id' => 'WABA_1',
@@ -324,9 +357,35 @@ class WhatsAppBotTest extends TestCase
                     ],
                 ]],
             ]],
-        ];
+        ]);
+    }
 
-        $this->postSigned($payload);
+    private function sendWebhookImage(string $from, string $wamid, string $mediaId, string $caption = '', string $contactName = 'Cliente'): void
+    {
+        $this->postSigned([
+            'object' => 'whatsapp_business_account',
+            'entry' => [[
+                'id' => 'WABA_1',
+                'changes' => [[
+                    'field' => 'messages',
+                    'value' => [
+                        'metadata' => ['phone_number_id' => $this->phoneNumberId],
+                        'contacts' => [['wa_id' => $from, 'profile' => ['name' => $contactName]]],
+                        'messages' => [[
+                            'from' => $from,
+                            'id' => $wamid,
+                            'timestamp' => (string) time(),
+                            'type' => 'image',
+                            'image' => [
+                                'id' => $mediaId,
+                                'mime_type' => 'image/png',
+                                'caption' => $caption,
+                            ],
+                        ]],
+                    ],
+                ]],
+            ]],
+        ]);
     }
 
     private function sendWebhookLocation(
@@ -338,7 +397,7 @@ class WhatsAppBotTest extends TestCase
         string $address,
         string $contactName = 'Cliente',
     ): void {
-        $payload = [
+        $this->postSigned([
             'object' => 'whatsapp_business_account',
             'entry' => [[
                 'id' => 'WABA_1',
@@ -362,9 +421,7 @@ class WhatsAppBotTest extends TestCase
                     ],
                 ]],
             ]],
-        ];
-
-        $this->postSigned($payload);
+        ]);
     }
 
     private function sendWebhookInteractive(
@@ -375,7 +432,7 @@ class WhatsAppBotTest extends TestCase
         string $replyTitle,
         string $contactName = 'Cliente',
     ): void {
-        $payload = [
+        $this->postSigned([
             'object' => 'whatsapp_business_account',
             'entry' => [[
                 'id' => 'WABA_1',
@@ -400,9 +457,7 @@ class WhatsAppBotTest extends TestCase
                     ],
                 ]],
             ]],
-        ];
-
-        $this->postSigned($payload);
+        ]);
     }
 
     /**

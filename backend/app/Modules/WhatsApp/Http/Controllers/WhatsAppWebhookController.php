@@ -135,8 +135,8 @@ final readonly class WhatsAppWebhookController
                         continue;
                     }
 
-                    [$text, $interactiveId, $location] = $this->extractContent($msg);
-                    if ($text === '' && $interactiveId === null && $location === null) {
+                    [$text, $interactiveId, $location, $media] = $this->extractContent($msg);
+                    if ($text === '' && $interactiveId === null && $location === null && $media === null) {
                         continue;
                     }
 
@@ -151,6 +151,7 @@ final readonly class WhatsAppWebhookController
                         $contactName,
                         $correlationId,
                         $location,
+                        $media,
                     );
                 }
             }
@@ -161,7 +162,12 @@ final readonly class WhatsAppWebhookController
 
     /**
      * @param  array<string, mixed>  $msg
-     * @return array{0: string, 1: ?string, 2: ?array{latitude: float, longitude: float, name?: string, address?: string}}
+     * @return array{
+     *     0: string,
+     *     1: ?string,
+     *     2: ?array{latitude: float, longitude: float, name?: string, address?: string},
+     *     3: ?array{id: string, mime_type?: string, filename?: string}
+     * }
      */
     private function extractContent(array $msg): array
     {
@@ -170,7 +176,38 @@ final readonly class WhatsAppWebhookController
         if ($type === 'text' && is_array($msg['text'] ?? null)) {
             $body = is_string($msg['text']['body'] ?? null) ? trim($msg['text']['body']) : '';
 
-            return [$body, null, null];
+            return [$body, null, null, null];
+        }
+
+        if ($type === 'image' && is_array($msg['image'] ?? null)) {
+            $img = $msg['image'];
+            $id = is_string($img['id'] ?? null) ? trim($img['id']) : '';
+            if ($id !== '') {
+                $media = ['id' => $id];
+                if (is_string($img['mime_type'] ?? null)) {
+                    $media['mime_type'] = $img['mime_type'];
+                }
+                $caption = is_string($img['caption'] ?? null) ? trim($img['caption']) : '';
+
+                return [$caption, null, null, $media];
+            }
+        }
+
+        if ($type === 'document' && is_array($msg['document'] ?? null)) {
+            $doc = $msg['document'];
+            $id = is_string($doc['id'] ?? null) ? trim($doc['id']) : '';
+            if ($id !== '') {
+                $media = ['id' => $id];
+                if (is_string($doc['mime_type'] ?? null)) {
+                    $media['mime_type'] = $doc['mime_type'];
+                }
+                if (is_string($doc['filename'] ?? null)) {
+                    $media['filename'] = $doc['filename'];
+                }
+                $caption = is_string($doc['caption'] ?? null) ? trim($doc['caption']) : '';
+
+                return [$caption, null, null, $media];
+            }
         }
 
         if ($type === 'location' && is_array($msg['location'] ?? null)) {
@@ -187,7 +224,7 @@ final readonly class WhatsAppWebhookController
                     $parsed['address'] = trim($loc['address']);
                 }
 
-                return ['', null, $parsed];
+                return ['', null, $parsed, null];
             }
         }
 
@@ -199,17 +236,17 @@ final readonly class WhatsAppWebhookController
                 $id = is_string($interactive['button_reply']['id'] ?? null) ? $interactive['button_reply']['id'] : null;
                 $title = is_string($interactive['button_reply']['title'] ?? null) ? $interactive['button_reply']['title'] : '';
 
-                return [$title, $id, null];
+                return [$title, $id, null, null];
             }
 
             if ($intType === 'list_reply' && is_array($interactive['list_reply'] ?? null)) {
                 $id = is_string($interactive['list_reply']['id'] ?? null) ? $interactive['list_reply']['id'] : null;
                 $title = is_string($interactive['list_reply']['title'] ?? null) ? $interactive['list_reply']['title'] : '';
 
-                return [$title, $id, null];
+                return [$title, $id, null, null];
             }
         }
 
-        return ['', null, null];
+        return ['', null, null, null];
     }
 }
