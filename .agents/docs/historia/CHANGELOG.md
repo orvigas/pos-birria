@@ -4,6 +4,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-F2-01`) Fase 2 — Capa de datos 5FN de `inventario` (10 tablas enchufables en PostgreSQL 16 sin modificar Fase 1): `insumo_categorias`, `unidades_medida`, `conversiones_globales` SI, `insumos`, `insumo_presentaciones`, `proveedores`, `insumo_proveedores`, `saldos`, ledger inmutable `movimientos` (con `reverso_cancelacion_pos`) y puente idempotente `movimiento_origen_pos` (`UNIQUE(orden_item_id, insumo_id, tipo_operacion)`); 10 modelos Eloquent, 3 enums, `RegistrarMovimientoInventarioAction` (`bcmath` + `lockForUpdate`), `InventarioBaseSeeder` (5 categorías + 5 unidades SI + 4 conversiones) y suite TDD PHPUnit sobre PG16.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
