@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Added
 - (`TKT-013`) Sincronización integral de documentación (`.agents/docs/` y `AGENTS.md`) al estado real `v0.2.0` + `TKT-F2-01`.
 - (`TKT-014`) Bot WhatsApp Meta Cloud API en `App\Modules\WhatsApp` (`MetaCloudApiClient`, `WhatsAppConversationService` FSM interactivo de 6 estados con Reply Buttons/List Messages, sesión JSON en Redis TTL 2h, `Cache::lock` FIFO, `RateLimiter`, validación HMAC-SHA256 `X-Hub-Signature-256`, deduplicación `wa:seen:{wamid}`, soporte de combos/opciones, validación de turno abierto en `CAJA-01` respondiendo horarios dinámicos si está cerrado, creación idempotente de orden `ABIERTA` vía `CrearOrdenAction` con `canal = WHATSAPP` y UUID v5 sin enviar plantillas pagadas de Meta). Hardening de `pos-worker` en `deploy/compose.prod.yaml` (red `egress`, Redis `volatile-lru` 128 MB, `block_for => 5`, rollback en `deploy/deploy.sh`).
