@@ -138,11 +138,11 @@ services:
         condition: service_healthy
     read_only: true
     tmpfs:
-      - /tmp
-      - /app/storage/framework/cache/data
-      - /app/storage/framework/sessions
-      - /app/storage/framework/views
-      - /app/storage/logs
+      - /tmp:rw,mode=1777
+      - /app/storage/framework/cache/data:rw,mode=1777
+      - /app/storage/framework/sessions:rw,mode=1777
+      - /app/storage/framework/views:rw,mode=1777
+      - /app/storage/logs:rw,mode=1777
     cap_drop:
       - ALL
     security_opt:
@@ -164,11 +164,11 @@ services:
     mem_limit: 768m
     read_only: true
     tmpfs:
-      - /tmp
-      - /app/storage/framework/cache/data
-      - /app/storage/framework/sessions
-      - /app/storage/framework/views
-      - /app/storage/logs
+      - /tmp:rw,mode=1777
+      - /app/storage/framework/cache/data:rw,mode=1777
+      - /app/storage/framework/sessions:rw,mode=1777
+      - /app/storage/framework/views:rw,mode=1777
+      - /app/storage/logs:rw,mode=1777
     cap_drop:
       - ALL
     security_opt:
@@ -220,11 +220,11 @@ services:
     mem_limit: 384m
     read_only: true
     tmpfs:
-      - /tmp
-      - /app/storage/framework/cache/data
-      - /app/storage/framework/sessions
-      - /app/storage/framework/views
-      - /app/storage/logs
+      - /tmp:rw,mode=1777
+      - /app/storage/framework/cache/data:rw,mode=1777
+      - /app/storage/framework/sessions:rw,mode=1777
+      - /app/storage/framework/views:rw,mode=1777
+      - /app/storage/logs:rw,mode=1777
     cap_drop:
       - ALL
     security_opt:
