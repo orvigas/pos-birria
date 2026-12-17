@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 - (`TKT-010`) Arquitectura Dual Frontend en Traefik/Docker/CI-CD: `pos-landing` (`landing/`) en `birriaelmuneco.com` (+ redirección 301 `www → apex` + `sw.js` kill-switch) y `pos-frontend` PWA en `pos.birriaelmuneco.com` (`X-Robots-Tag: noindex, nofollow`, `/robots.txt`, `/media/*`), compartiendo `pos-api` en ambos dominios sin preflights CORS y volumen persistente `pos-media`.
 - (`TKT-011`) Modelo 5FN de imágenes multi-foto (`catalogo.imagenes` con Soft Delete/Blameable/`Auditable` + tabla puente `catalogo.producto_imagenes` con índice único parcial `WHERE es_principal = true` + `catalogo.menus.orden_display`), promoción automática de imagen default al desvincular/eliminar, límites PHP `upload_max_filesize=8M`, endpoints CRUD Admin de galería, soporte `FormData` en `api.ts` y gestor de galería + `descripcion` + corrección de `menu_ids` en `AdminView.vue`.
