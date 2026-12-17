@@ -1,6 +1,6 @@
 # TKT-011: Modelo 5FN de Imágenes (`catalogo.imagenes` + `catalogo.producto_imagenes`), Storage y CRUD Galería en Admin
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Catálogo & Media 5FN)
 - **Módulos afectados:** `catalogo`, `backend/Dockerfile`, `config/filesystems.php`, `frontend/src/services/api.ts`, `frontend/src/components/AdminView.vue`, `frontend/src/stores/admin.ts`
 - **Solicitado / Validado:** 2026-12-16

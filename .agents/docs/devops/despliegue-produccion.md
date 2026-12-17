@@ -8,11 +8,12 @@ Esta es la guía definitiva de operación y despliegue de **Birriería El Muñec
 
 - **Reverse Proxy (se conserva intacto):** Traefik en modo host escuchando en `:80` y `:443`, red externa Docker `traefik-public`, emisión automática TLS vía Let's Encrypt (`letsencrypt`).
 - **Única aplicación en el VPS:** `/opt/pos-birria` (`name: pos-birria`, sin puertos publicados en el host).
-- **Enrutamiento en dominio único (`POS_APP_DOMAIN`, ej. `birriaelmuneco.com`):**
-  - `PathPrefix(/api)` y `Path(/up)` (`priority=200`) → `pos-api:8000` (FrankenPHP/Octane, 2 workers, `read_only: true`, `mem_limit: 768m`).
-  - Resto de rutas → `pos-frontend:8080` (Nginx unprivileged, PWA Workbox, `read_only: true`, `mem_limit: 64m`).
+- **Enrutamiento Dual Frontend (`LANDING_DOMAIN` + `POS_APP_DOMAIN`):**
+  - `https://birriaelmuneco.com` (+ `www` 301 → apex): `pos-landing:8080` (Nginx unprivileged, Landing Dinámica + `/media/*` + `sw.js` kill-switch, `mem_limit: 64m`).
+  - `https://pos.birriaelmuneco.com` (`noindex, nofollow`): `pos-frontend:8080` (Nginx unprivileged, POS PWA Workbox + `/media/*`, `mem_limit: 64m`).
+  - `PathPrefix(/api)` y `Path(/up)` (`priority=200`) en **ambos dominios** → `pos-api:8000` (FrankenPHP/Octane, 2 workers, `read_only: true`, `mem_limit: 768m`, volumen `pos-media` `rw`).
   - Red interna aislada (`internal: true`): `pos-db` (PostgreSQL `16.8-alpine`, `mem_limit: 1024m`) y `pos-redis` (Redis `7.4-alpine`, `maxmemory 96mb`, `mem_limit: 128m`).
-  - `pos-worker` permanece apagado en Fase 1 (`profiles: ["worker"]`, `POS_ENABLE_WORKER=false`) para no consumir CPU/RAM ociosa en 1 vCPU.
+  - `pos-worker` permanece en perfil `worker` (`POS_ENABLE_WORKER=false` en Fase 1; activar al habilitar colas/WhatsApp/Outbox).
 
 ---
 
@@ -105,7 +106,7 @@ echo "REDIS_PASSWORD=$(openssl rand -hex 32)"
 ```
 
 Edita `/opt/pos-birria/.env` (`sudo -u deploy nano /opt/pos-birria/.env`) y configura:
-- `POS_APP_DOMAIN=birriaelmuneco.com` *(o `pos.birriaelmuneco.com` según tu DNS)*
+- `LANDING_DOMAIN=birriaelmuneco.com`, `POS_APP_DOMAIN=pos.birriaelmuneco.com` y `MEDIA_URL=/media`
 - `APP_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD` *(los valores generados arriba)*
 - `POS_SEED_BIRRIA_CATALOGO=true` *(si deseas cargar el menú real inicial; `false` para base vacía)*
 - `POS_BOOTSTRAP_ADMIN_NAME`, `POS_BOOTSTRAP_ADMIN_EMAIL`, `POS_BOOTSTRAP_ADMIN_PASSWORD` (mín. 12 caracteres) y `POS_BOOTSTRAP_ADMIN_PIN` (4–16 dígitos).
@@ -168,11 +169,14 @@ Internamente `deploy/deploy.sh` ejecuta:
 
 ### 5.2 Verificación post-despliegue
 ```bash
-# 1. Verificar TLS, cabeceras de seguridad y HSTS
+# 1. Verificar Landing Pública + redirección www + API Pública
 curl -I https://birriaelmuneco.com
+curl -I https://www.birriaelmuneco.com
+curl -s https://birriaelmuneco.com/api/v1/publico/catalogo | head -c 200
 
-# 2. Verificar API + PostgreSQL 16 + Redis 7
-curl -s https://birriaelmuneco.com/api/v1/health
+# 2. Verificar POS PWA (noindex) + API Health (PostgreSQL 16 + Redis 7)
+curl -I https://pos.birriaelmuneco.com
+curl -s https://pos.birriaelmuneco.com/api/v1/health
 
 # 3. Verificar estado y consumo de memoria en el VPS
 sudo -u deploy docker compose \
@@ -184,7 +188,7 @@ free -m
 ```
 
 ### 5.3 Limpieza post-bootstrap (seguridad)
-Inicia sesión en `https://birriaelmuneco.com` con el administrador inicial, verifica que puedes abrir turno en `CAJA-01` y crear/cobrar una orden. Luego vacía `POS_BOOTSTRAP_ADMIN_PASSWORD=` y `POS_BOOTSTRAP_ADMIN_PIN=` en `/opt/pos-birria/.env`.
+Inicia sesión en `https://pos.birriaelmuneco.com` con el administrador inicial, verifica que puedes abrir turno en `CAJA-01` y crear/cobrar una orden. Luego vacía `POS_BOOTSTRAP_ADMIN_PASSWORD=` y `POS_BOOTSTRAP_ADMIN_PIN=` en `/opt/pos-birria/.env`.
 
 ---
 
@@ -254,8 +258,8 @@ Cambia `POS_ENABLE_WORKER=true` en `/opt/pos-birria/.env`; a partir del siguient
 ```bash
 cd /opt/pos-birria
 source state/release.env.previous
-sudo -u deploy POS_API_IMAGE="$POS_API_IMAGE" POS_FRONTEND_IMAGE="$POS_FRONTEND_IMAGE" \
-  docker compose -f deploy/compose.prod.yaml --env-file .env up -d --no-deps pos-api pos-frontend
+sudo -u deploy POS_API_IMAGE="$POS_API_IMAGE" POS_FRONTEND_IMAGE="$POS_FRONTEND_IMAGE" POS_LANDING_IMAGE="$POS_LANDING_IMAGE" \
+  docker compose -f deploy/compose.prod.yaml --env-file .env up -d --no-deps pos-api pos-frontend pos-landing
 ```
 
 ### Tabla de códigos de salida de `deploy/deploy.sh`

@@ -1,6 +1,6 @@
 # TKT-007: Órdenes/Comandas, Pagos Mixtos, Sync Offline, Cancelaciones con PIN e Impresión Térmica (Corte C)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Sprint 2 — Corte Vertical C)
 - **Módulos afectados:** `pos`, `catalogo` (lectura), `seguridad` (PIN), `auditoria`, Frontend PWA (`stores/pos`, `stores/ordenes`, Dexie `pending_sales`, `OrdenesView`, impresión térmica)
 - **Solicitado / Validado:** 2026-12-16

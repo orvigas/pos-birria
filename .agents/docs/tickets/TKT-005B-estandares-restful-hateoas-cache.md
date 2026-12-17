@@ -1,6 +1,6 @@
 # TKT-005B: Estándares RESTful Nivel 2.5, HATEOAS Pragmático, RFC 9457, Paginación Dual y Caché en 3 Capas
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Habilitador transversal previo a `TKT-006` y `TKT-007`)
 - **Módulos afectados:** Plataforma HTTP (`bootstrap/app.php`, `cors.php`, `routes/api.php`), `seguridad`, `catalogo`, `pos`, Frontend PWA (`api.ts`, `dexie.ts`, `caja.ts`)
 - **Solicitado / Validado:** 2026-12-16

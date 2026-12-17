@@ -20,7 +20,7 @@ Construir un **Sistema de Punto de Venta (POS) PWA** robusto, modular e independ
    - **Horarios** (`horarios`, `horario_dias`): ej. *Fin de semana (8:00–15:00)*, *Martes a Viernes*.
    - **Menús** (`menus`, `horario_menus`): menús asociados a uno o varios horarios sin duplicar productos.
    - **Categorías** (`categorias`, `producto_categorias`): ej. *Alimentos, Bebidas, Promociones, Extras*.
-   - **Productos** (`productos`, `menu_productos`, `combo_items`, `modificadores`): precios base o por menú, combos y modificadores/notas.
+   - **Productos** (`productos`, `menu_productos`, `combo_items`, `combo_grupos`, `modificadores`, `imagenes`, `producto_imagenes`): precios base o por menú, combos fijos/elegibles, modificadores, galería multi-imagen con default y Landing Pública Dinámica (`birriaelmuneco.com`).
 2. **Usuarios y Seguridad (`seguridad`):**
    - Roles granulares (**Administrador**, **Gerente/Supervisor**, **Cajero/Operador**), permisos, autenticación por token (Sanctum) y **PIN de autorización hasheado** para cancelaciones y acciones sensibles.
 3. **Terminal POS y Caja (`pos`):**
