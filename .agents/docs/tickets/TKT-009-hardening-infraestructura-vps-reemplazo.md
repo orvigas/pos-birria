@@ -1,6 +1,6 @@
 # TKT-009: Hardening de Infraestructura VPS y Reemplazo Limpio de `restaurante`
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (DevOps / Producción VPS)
 - **Módulos afectados:** `backend` (`Dockerfile`, `pos:bootstrap-admin`), `frontend` (`vite.config.ts`, `nginx.conf`), `deploy/` (`compose.prod.yaml`, `deploy.sh`, `backup.sh`, `env.production.example`), `.github/workflows/deploy-vps.yml`
 - **Solicitado / Validado:** 2026-12-16

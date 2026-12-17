@@ -1,6 +1,6 @@
 # TKT-002: Capa de Datos `seguridad` y `auditoria` + Base PG16 para Tests
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1
 - **Módulos afectados:** `seguridad`, `auditoria`
 - **Solicitado / Validado:** 2026-12-16

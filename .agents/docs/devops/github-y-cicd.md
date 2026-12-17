@@ -2,35 +2,33 @@
 
 ## 1. Estrategia de Ramas (`feat/* → develop → main`)
 
-Dado que se opera con un VPS ligero y equipo ágil, se adopta un flujo limpio de 3 niveles:
-
 ```text
-  feat/<TKT-XXX-slug>  ──(PR + CI Verde)──▶  develop  ──(QA + Docs + Autorización)──▶  main  ──(GitHub Actions)──▶  VPS (Docker/Traefik)
+  feat/<TKT-XXX-slug>  ──(TDD + QA)──▶  develop  ──(Docs + Autorización)──▶  main  ──(CI Verde → CD GHCR + SSH)──▶  VPS
 ```
 
-1. **`feat/<TKT-XXX-descripcion>`**: Todo ticket aprobado se implementa en su propia rama saliendo de `develop`.
-2. **`develop`**: Rama de integración. Al hacer PR o push a `develop`, GitHub Actions ejecuta pruebas unitarias, lint, build de Vue 3 y migraciones de prueba.
-3. **`main`**: Rama de producción. **Solo recibe merges desde `develop` cuando QA aprobó, Documentadores actualizaron `CHANGELOG.md`/manuales y el usuario autorizó explícitamente el Release.**
+1. **`feat/<TKT-XXX-descripcion>`**: Todo ticket aprobado se desarrolla en su propia rama saliendo de `develop`.
+2. **`develop`**: Rama de integración. Todo push/PR ejecuta `CI — pos-birria`.
+3. **`main`**: Rama de producción (`v0.1.0`, `v0.1.1`, `v0.2.0`). Solo recibe merges `--no-ff` desde `develop` con autorización explícita del usuario.
 
 ---
 
-## 2. Pipeline de GitHub Actions
+## 2. Pipeline Real de GitHub Actions
 
-1. **CI (`ci.yml`) — En PRs y push a `develop`:**
-   - Levanta PostgreSQL 16 + Redis 7 de servicio.
-   - Ejecuta `php artisan test` (Pest/PHPUnit), análisis estático y migraciones desde cero.
-   - Ejecuta `npm ci && npm run build && npm test` en el frontend Vue 3.
-2. **CD (`deploy-vps.yml`) — Al publicar en `main` (tras autorización):**
-   - Construye y publica imágenes Docker (o despliega vía SSH seguro al VPS).
-   - En el VPS: `docker compose pull && docker compose up -d --remove-orphans`, ejecuta `php artisan migrate --force` y `php artisan octane:reload`.
-   - Verifica healthcheck HTTP sobre `https://api.tudominio.com/up` y `https://tudominio.com`.
+1. **CI (`.github/workflows/ci.yml`) — 4 jobs en paralelo:**
+   - `docker-validate`: `bash -n deploy/deploy.sh`, `bash -n deploy/backup.sh`, `docker compose config` (local y `deploy/compose.prod.yaml`).
+   - `backend`: PHP 8.4 + PostgreSQL 16 + Redis 7 → `pint --test`, `phpstan analyse` (Larastan nivel 6), `route:cache`, `php artisan test --stop-on-failure`.
+   - `frontend`: Node 22 → `npm ci`, `npm run typecheck`, `npm run build` (PWA Workbox), `npm test` (Vitest).
+   - `landing`: Node 22 → `npm ci`, `npm run typecheck`, `npm run build`, `npm test` (Vitest).
+2. **CD (`.github/workflows/deploy-vps.yml`) — Condicionado a `CI — pos-birria` exitoso en `main` (`workflow_run`):**
+   - Construye y publica 3 imágenes inmutables por digest en **GHCR**: `pos-birria-api`, `pos-birria-frontend` y `pos-birria-landing` (ambos frontends con `VITE_API_BASE_URL=/api/v1`).
+   - Calcula checksum SHA-256 de `deploy/{compose.prod.yaml,deploy.sh}` y ejecuta vía SSH restringido (`authorized_keys` `command="/opt/pos-birria/deploy/deploy.sh"`) el despliegue atómico con respaldo `pg_dump`, migraciones, probes HTTPS (`/api/v1/health`, `/healthz` en ambos dominios) y rollback automático.
+
+Para el procedimiento completo de operación en VPS, consulta [despliegue-produccion.md](./despliegue-produccion.md).
 
 ---
 
 ## 3. Puerta Obligatoria de Release
 
-Antes de mezclar `develop → main` y etiquetar versión (`vX.Y.Z`), se debe presentar al usuario:
-- Lista de tickets incluidos en el release.
-- Evidencia de QA aprobada.
-- Resumen de cambios en [CHANGELOG.md](../historia/CHANGELOG.md) y manuales actualizados.
-- Confirmación de si requiere migraciones de BD o variables de entorno nuevas en el VPS.
+Antes de mezclar `develop → main` y etiquetar (`vX.Y.Z`), se presenta al usuario:
+- Lista de tickets incluidos y evidencia de QA aprobada.
+- Cambios en [CHANGELOG.md](../historia/CHANGELOG.md), manuales y migraciones/variables `.env` requeridas en el VPS.

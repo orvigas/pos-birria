@@ -1,6 +1,6 @@
 # Gobernanza de Desarrollo y Ciclo de Vida — `pos-birria`
 
-Este repositorio implementa un **POS PWA Offline-First** modular sobre **Laravel 11/12 + FrankenPHP (Octane) + PostgreSQL 16 (5FN) + Redis 7 + Vue 3 (Pinia + Tailwind + Workbox + Dexie.js)**, desplegado en VPS con **Docker + Traefik** mediante **GitHub Actions**.
+Este repositorio implementa un **POS PWA Offline-First + Landing Pública Dinámica** modular sobre **Laravel 13 + PHP 8.4 + FrankenPHP (Octane) + PostgreSQL 16 (5FN) + Redis 7 + Vue 3 (Pinia + Tailwind v4 + Workbox + Dexie.js)**, desplegado en VPS con **Docker + Traefik** mediante **GitHub Actions**.
 
 Toda la documentación de referencia vive en [.agents/docs/README.md](./.agents/docs/README.md).
 

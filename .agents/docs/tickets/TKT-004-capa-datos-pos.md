@@ -1,6 +1,6 @@
 # TKT-004: Capa de Datos `pos` en 5FN (Caja, Órdenes, Componentes de Combos, Pagos Mixtos y Outbox)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1
 - **Módulos afectados:** `pos`
 - **Solicitado / Validado:** 2026-12-16

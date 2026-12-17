@@ -1,6 +1,6 @@
 # TKT-005: Autenticación Sanctum, PIN y Turnos/Movimientos de Caja (Corte A — API + PWA)
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Sprint 2 — Corte Vertical A)
 - **Módulos afectados:** `seguridad`, `pos`, `auditoria`, Frontend PWA (`auth`, `caja`, Dexie `active_shift`)
 - **Solicitado / Validado:** 2026-12-16

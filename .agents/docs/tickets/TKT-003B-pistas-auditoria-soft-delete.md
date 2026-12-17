@@ -1,6 +1,6 @@
 # TKT-003B: Pistas de Auditoría, Timestamps en Español y Soft Delete Transversal
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1
 - **Módulos afectados:** `auditoria`, `seguridad`, `catalogo` (estándar transversal para `pos`, Fase 2 y Fase 3)
 - **Solicitado / Validado:** 2026-12-16

@@ -1,6 +1,6 @@
 # TKT-012: Endpoint Público de Catálogo y Landing Page Dinámica de Birriería El Muñeco
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1 (Landing Pública Dinámica)
 - **Módulos afectados:** `catalogo` (`CatalogoPublicoController`), `landing/` (Vue 3 + Tailwind v4), `AppServiceProvider` (`throttle:publico`)
 - **Solicitado / Validado:** 2026-12-16

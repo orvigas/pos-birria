@@ -1,6 +1,6 @@
 # TKT-001: Inicialización del Proyecto e Infraestructura Docker + Traefik + CI/CD
 
-- **Estado:** Documentado
+- **Estado:** Publicado
 - **Fase:** Fase 1
 - **Módulos afectados:** Plataforma transversal (`seguridad`, `catalogo`, `pos`, `auditoria` — estructura modular base)
 - **Solicitado / Validado:** 2026-12-16
