@@ -135,8 +135,8 @@ final readonly class WhatsAppWebhookController
                         continue;
                     }
 
-                    [$text, $interactiveId] = $this->extractContent($msg);
-                    if ($text === '' && $interactiveId === null) {
+                    [$text, $interactiveId, $location] = $this->extractContent($msg);
+                    if ($text === '' && $interactiveId === null && $location === null) {
                         continue;
                     }
 
@@ -150,6 +150,7 @@ final readonly class WhatsAppWebhookController
                         $interactiveId,
                         $contactName,
                         $correlationId,
+                        $location,
                     );
                 }
             }
@@ -160,7 +161,7 @@ final readonly class WhatsAppWebhookController
 
     /**
      * @param  array<string, mixed>  $msg
-     * @return array{0: string, 1: ?string}
+     * @return array{0: string, 1: ?string, 2: ?array{latitude: float, longitude: float, name?: string, address?: string}}
      */
     private function extractContent(array $msg): array
     {
@@ -169,7 +170,25 @@ final readonly class WhatsAppWebhookController
         if ($type === 'text' && is_array($msg['text'] ?? null)) {
             $body = is_string($msg['text']['body'] ?? null) ? trim($msg['text']['body']) : '';
 
-            return [$body, null];
+            return [$body, null, null];
+        }
+
+        if ($type === 'location' && is_array($msg['location'] ?? null)) {
+            $loc = $msg['location'];
+            if (isset($loc['latitude'], $loc['longitude']) && is_numeric($loc['latitude']) && is_numeric($loc['longitude'])) {
+                $parsed = [
+                    'latitude' => (float) $loc['latitude'],
+                    'longitude' => (float) $loc['longitude'],
+                ];
+                if (is_string($loc['name'] ?? null) && trim($loc['name']) !== '') {
+                    $parsed['name'] = trim($loc['name']);
+                }
+                if (is_string($loc['address'] ?? null) && trim($loc['address']) !== '') {
+                    $parsed['address'] = trim($loc['address']);
+                }
+
+                return ['', null, $parsed];
+            }
         }
 
         if ($type === 'interactive' && is_array($msg['interactive'] ?? null)) {
@@ -180,17 +199,17 @@ final readonly class WhatsAppWebhookController
                 $id = is_string($interactive['button_reply']['id'] ?? null) ? $interactive['button_reply']['id'] : null;
                 $title = is_string($interactive['button_reply']['title'] ?? null) ? $interactive['button_reply']['title'] : '';
 
-                return [$title, $id];
+                return [$title, $id, null];
             }
 
             if ($intType === 'list_reply' && is_array($interactive['list_reply'] ?? null)) {
                 $id = is_string($interactive['list_reply']['id'] ?? null) ? $interactive['list_reply']['id'] : null;
                 $title = is_string($interactive['list_reply']['title'] ?? null) ? $interactive['list_reply']['title'] : '';
 
-                return [$title, $id];
+                return [$title, $id, null];
             }
         }
 
-        return ['', null];
+        return ['', null, null];
     }
 }

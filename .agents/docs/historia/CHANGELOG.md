@@ -4,6 +4,11 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-016`) Impresión térmica configurable **58mm** (perfil por defecto: 48mm útiles / 32 cols, sin cuchilla con avance `ESC d 4` para rasgado manual) y **80mm** en `printer.ts`, panel de ajustes de impresora (`paperWidth`, `html`/`webserial`, `Font A/B`, `baudRate`, `autoCut`, `autoPrintOnCharge`), sanitización HTML (`escapeHtml`), impresión unificada al cobrar en `CatalogoView.vue`, y bloque visible de `orden.notas` con botón **"📍 Abrir en Maps"** en `OrdenesView.vue`.
+- (`TKT-017`) Rediseño rápido del bot de WhatsApp (de 12–15 mensajes a **3–5 pasos**): filtrado de catálogo al `horario_id` del turno abierto en `CAJA-01`, menú compacto numerado al saludar, `QuickOrderParser` determinista en PHP (`3 tacos birria, 1 refresco` o `1x3, 2x1` sin IA), fusión de carrito + botones `[A domicilio]` / `[Recoger en local]` / `[Agregar más]`, y **mini-carrito flotante** en `landing/src/App.vue` hacia `wa.me/527352782306?text=Pedido:...`.
+- (`TKT-018`) Envío a domicilio con ubicación GPS nativa (`MetaCloudApiClient::sendLocationRequest` + soporte `type === 'location'` en webhook/job) o dirección escrita, `DeliveryQuoteService` 100% gratuito sin tarjeta (**OpenRouteService** Directions/Pelias + fallback **Photon/Nominatim** + **Haversine × 1.30**, caché Redis 7 días), tope de **8 km** y tarifa escalonada cada 2 km en Cuautla (**\$20 / \$35 / \$50 / \$70 MXN**) registrada mediante producto de sistema `SYS-DELIVERY` (`TipoProducto::Especial`, visible en POS) + enlace de Google Maps en `orden.notas`.
+
 ## [0.3.1] - 2026-12-17
 
 ### Fixed

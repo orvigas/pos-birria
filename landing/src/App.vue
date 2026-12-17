@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   cargarCatalogoPublico,
   formatearDias,
@@ -8,11 +8,59 @@ import {
   type PublicProducto,
 } from './catalog'
 
+interface MiniCartItem {
+  id: number
+  nombre: string
+  precio_mxn: string
+  cantidad: number
+}
+
 const WHATSAPP_NUMBER = '527352782306'
 const catalogo = ref<PublicCatalogoData>({ menus: [], promociones: [] })
 const loading = ref(true)
 const error = ref<string | null>(null)
 const menusAbiertos = ref<Record<number, boolean>>({})
+
+// Mini-carrito hacia WhatsApp (compatible con QuickOrderParser)
+const carrito = ref<MiniCartItem[]>([])
+const carritoAbierto = ref(false)
+
+const totalItemsCarrito = computed(() => carrito.value.reduce((acc, i) => acc + i.cantidad, 0))
+const totalPesosCarrito = computed(() =>
+  carrito.value
+    .reduce((acc, i) => acc + Math.round(Number(i.precio_mxn) * 100) * i.cantidad, 0)
+    / 100,
+)
+
+function agregarAlCarrito(prod: PublicProducto): void {
+  const existing = carrito.value.find((i) => i.id === prod.id)
+  if (existing) {
+    existing.cantidad += 1
+  } else {
+    carrito.value.push({
+      id: prod.id,
+      nombre: prod.nombre,
+      precio_mxn: prod.precio_mxn,
+      cantidad: 1,
+    })
+  }
+}
+
+function cambiarCantidadCarrito(prodId: number, delta: number): void {
+  const idx = carrito.value.findIndex((i) => i.id === prodId)
+  if (idx === -1) return
+  const next = carrito.value[idx].cantidad + delta
+  if (next <= 0) {
+    carrito.value.splice(idx, 1)
+  } else {
+    carrito.value[idx].cantidad = next
+  }
+}
+
+function whatsappCarritoUrl(): string {
+  const itemsStr = carrito.value.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')
+  return whatsappUrl(`Pedido: ${itemsStr}`)
+}
 
 // Modal de detalle y galería
 const productoDetalle = ref<PublicProducto | null>(null)
@@ -209,7 +257,16 @@ onMounted(async () => {
                       {{ prod.descripcion }}
                     </p>
                   </div>
-                  <p class="text-[11px] font-semibold text-amber-300/90">Ver detalle y galería →</p>
+                  <div class="flex items-center justify-between gap-2 pt-1">
+                    <p class="text-[11px] font-semibold text-amber-300/90">Ver detalle →</p>
+                    <button
+                      type="button"
+                      class="rounded-lg bg-amber-500/20 border border-amber-400/50 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                      @click.stop="agregarAlCarrito(prod)"
+                    >
+                      + Agregar
+                    </button>
+                  </div>
                 </div>
               </article>
             </div>
@@ -378,8 +435,15 @@ onMounted(async () => {
             >
               Volver al menú
             </button>
+            <button
+              type="button"
+              class="rounded-xl border border-amber-500/60 bg-amber-950/60 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-900/60 cursor-pointer"
+              @click="agregarAlCarrito(productoDetalle); productoDetalle = null"
+            >
+              + Agregar al pedido
+            </button>
             <a
-              :href="whatsappUrl(`Hola, quiero pedir: ${productoDetalle.nombre} ($${productoDetalle.precio_mxn} MXN)`)"
+              :href="whatsappUrl(`Pedido: 1x ${productoDetalle.nombre}`)"
               target="_blank"
               rel="noopener"
               class="rounded-xl bg-[#25D366] px-5 py-2.5 text-xs font-extrabold text-stone-950 hover:brightness-110"
@@ -387,6 +451,55 @@ onMounted(async () => {
               Pedir por WhatsApp
             </a>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra flotante Mini-Carrito hacia WhatsApp -->
+    <div v-if="totalItemsCarrito > 0" class="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-2xl">
+      <div class="rounded-2xl border border-emerald-500/50 bg-stone-950/95 p-3 shadow-2xl backdrop-blur space-y-3">
+        <div v-if="carritoAbierto" class="max-h-52 overflow-y-auto space-y-2 border-b border-stone-800 pb-2 text-xs">
+          <div v-for="item in carrito" :key="item.id" class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-amber-50">{{ item.nombre }}</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="h-7 w-7 rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
+                @click="cambiarCantidadCarrito(item.id, -1)"
+              >
+                -
+              </button>
+              <span class="w-5 text-center font-bold tabular-nums">{{ item.cantidad }}</span>
+              <button
+                type="button"
+                class="h-7 w-7 rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
+                @click="cambiarCantidadCarrito(item.id, 1)"
+              >
+                +
+              </button>
+              <span class="w-16 text-right tabular-nums text-amber-300">${{ (Number(item.precio_mxn) * item.cantidad).toFixed(2) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            class="text-left text-xs text-amber-100 cursor-pointer"
+            @click="carritoAbierto = !carritoAbierto"
+          >
+            <span class="font-extrabold text-emerald-300">🛒 {{ totalItemsCarrito }} producto{{ totalItemsCarrito === 1 ? '' : 's' }}</span>
+            <span class="ml-2 font-black tabular-nums text-amber-300">${{ totalPesosCarrito.toFixed(2) }} MXN</span>
+            <span class="ml-2 text-[11px] text-stone-400">{{ carritoAbierto ? 'Ocultar ▼' : 'Ver detalle ▲' }}</span>
+          </button>
+          <a
+            :href="whatsappCarritoUrl()"
+            target="_blank"
+            rel="noopener"
+            class="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
+          >
+            Enviar pedido por WhatsApp →
+          </a>
         </div>
       </div>
     </div>
