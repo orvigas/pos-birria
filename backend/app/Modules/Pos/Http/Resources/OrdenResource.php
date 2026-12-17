@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Pos\Http\Resources;
 
 use App\Modules\Pos\Models\Orden;
+use App\Modules\Pos\Models\OrdenComprobantePago;
 use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\OrdenItemComponente;
 use App\Modules\Pos\Models\OrdenItemModificador;
 use App\Modules\Pos\Models\OrdenPago;
+use App\Modules\Pos\Services\TiempoEsperaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,8 +29,44 @@ class OrdenResource extends JsonResource
         if (in_array($estadoCodigo, ['ABIERTA', 'EN_COCINA'], true)) {
             $links['pagos'] = route('api.v1.pos.ordenes.pagos.store', ['orden' => $this->id]);
             $links['cancelacion'] = route('api.v1.pos.ordenes.cancelacion', ['orden' => $this->id]);
+        } elseif ($estadoCodigo === 'PENDIENTE_PAGO') {
+            $links['comprobante'] = route('api.v1.pos.ordenes.comprobante.show', ['orden' => $this->id]);
+            $links['validar_pago'] = route('api.v1.pos.ordenes.validar-pago', ['orden' => $this->id]);
+            $links['rechazar_pago'] = route('api.v1.pos.ordenes.rechazar-pago', ['orden' => $this->id]);
+            $links['cancelacion'] = route('api.v1.pos.ordenes.cancelacion', ['orden' => $this->id]);
         } elseif ($estadoCodigo === 'COBRADA') {
             $links['cancelacion'] = route('api.v1.pos.ordenes.cancelacion', ['orden' => $this->id]);
+        }
+
+        $ultimoComprobante = null;
+        $hashDuplicado = false;
+        if ($this->relationLoaded('comprobantesPago') && $this->comprobantesPago->isNotEmpty()) {
+            /** @var ?OrdenComprobantePago $ultimo */
+            $ultimo = $this->comprobantesPago->sortByDesc('id')->first();
+            if ($ultimo !== null) {
+                $hashDuplicado = OrdenComprobantePago::query()
+                    ->where('hash_sha256', $ultimo->hash_sha256)
+                    ->where('orden_id', '!=', $this->id)
+                    ->exists();
+
+                $ultimoComprobante = [
+                    'id' => $ultimo->id,
+                    'mime_type' => $ultimo->mime_type,
+                    'tamano_bytes' => $ultimo->tamano_bytes,
+                    'estado' => $ultimo->estado,
+                    'motivo_rechazo' => $ultimo->motivo_rechazo,
+                    'hash_duplicado' => $hashDuplicado,
+                    'creado_en' => $ultimo->creado_en->toIso8601String(),
+                    'url' => route('api.v1.pos.ordenes.comprobante.show', ['orden' => $this->id]),
+                ];
+            }
+        }
+
+        $tiempoSugerido = null;
+        if ($estadoCodigo === 'PENDIENTE_PAGO' && $this->relationLoaded('items')) {
+            /** @var TiempoEsperaService $tiempoSvc */
+            $tiempoSvc = app(TiempoEsperaService::class);
+            $tiempoSugerido = $tiempoSvc->calcularParaOrden($this->resource);
         }
 
         return [
@@ -109,6 +147,13 @@ class OrdenResource extends JsonResource
                 'autorizado_por_id' => $this->cancelacion->autorizado_por_id,
                 'cancelado_en' => $this->cancelacion->cancelado_en->toIso8601String(),
             ] : null),
+            'contacto_whatsapp' => $this->whenLoaded('contactoWhatsapp', fn (): ?array => $this->contactoWhatsapp !== null ? [
+                'tipo_entrega' => $this->contactoWhatsapp->tipo_entrega,
+                'referencia_pago_esperada' => $this->contactoWhatsapp->referencia_pago_esperada,
+                'tiempo_estimado_min' => $this->contactoWhatsapp->tiempo_estimado_min,
+            ] : null),
+            'comprobante_pago' => $ultimoComprobante,
+            'tiempo_espera_sugerido' => $tiempoSugerido,
             'links' => $links,
         ];
     }

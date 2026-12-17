@@ -32,6 +32,8 @@ class SeguridadBaseSeeder extends Seeder
         'pos.ordenes.cancelar',
         // Auditoría
         'auditoria.ver',
+        // Configuración
+        'configuracion.gestionar',
     ];
 
     public function run(): void

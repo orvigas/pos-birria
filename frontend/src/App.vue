@@ -32,6 +32,7 @@ const pushFeedback = ref<string | null>(null)
 
 let alertsEtag: string | null = null
 let lastSeenWaOrderId: number | null = null
+let lastSeenComprobanteId: number | null = null
 let alertsInterval: ReturnType<typeof setInterval> | null = null
 
 async function pollWhatsappAlerts(): Promise<void> {
@@ -51,9 +52,13 @@ async function pollWhatsappAlerts(): Promise<void> {
     const payload = res.data.data
     waPendientesCount.value = payload.pendientes_whatsapp
     const newest = payload.ultimas[0] ?? null
+    const ultimoCompId = payload.ultimo_comprobante_id ?? 0
 
-    if (newest && lastSeenWaOrderId !== null && newest.id > lastSeenWaOrderId) {
-      waBannerOrden.value = newest
+    const isNewOrder = newest !== null && lastSeenWaOrderId !== null && newest.id > lastSeenWaOrderId
+    const isNewReceipt = lastSeenComprobanteId !== null && ultimoCompId > lastSeenComprobanteId
+
+    if (isNewOrder || isNewReceipt) {
+      if (newest) waBannerOrden.value = newest
       playNewOrderChime()
     } else if (newest && lastSeenWaOrderId === null && payload.pendientes_whatsapp > 0) {
       waBannerOrden.value = newest
@@ -62,6 +67,7 @@ async function pollWhatsappAlerts(): Promise<void> {
     }
 
     lastSeenWaOrderId = newest ? newest.id : 0
+    lastSeenComprobanteId = ultimoCompId
   } catch {
     // Polling silencioso; el indicador de red y siguientes ciclos recuperan automáticamente.
   }
@@ -192,7 +198,11 @@ onUnmounted(() => {
               </span>
             </button>
             <button
-              v-if="auth.hasPermission('catalogo.gestionar') || auth.hasPermission('seguridad.usuarios.gestionar')"
+              v-if="
+                auth.hasPermission('catalogo.gestionar') ||
+                auth.hasPermission('seguridad.usuarios.gestionar') ||
+                auth.hasPermission('configuracion.gestionar')
+              "
               type="button"
               class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
               :class="activeTab === 'admin' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"

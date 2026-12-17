@@ -20,6 +20,7 @@ class EnviarPushOrdenNuevaJob implements ShouldQueue
 
     public function __construct(
         public readonly int $ordenId,
+        public readonly string $tipo = 'nueva_orden',
     ) {
         $this->onQueue('push');
     }
@@ -41,14 +42,17 @@ class EnviarPushOrdenNuevaJob implements ShouldQueue
 
         $canalNombre = $orden->canalVenta !== null ? $orden->canalVenta->nombre : 'WhatsApp';
         $cliente = $orden->referencia_cliente ?? 'Cliente';
+        $titulo = $this->tipo === 'comprobante'
+            ? "Comprobante por validar ({$canalNombre})"
+            : "Nuevo pedido {$canalNombre}";
 
         $sender->sendToSubscriptions($subscriptions, [
-            'title' => "Nuevo pedido {$canalNombre}",
+            'title' => $titulo,
             'body' => "{$orden->folio} · {$cliente} · \${$orden->total_mxn} MXN",
             'url' => '/',
             'orden_id' => $orden->id,
             'folio' => $orden->folio,
-            'tag' => "orden-wa-{$orden->id}",
+            'tag' => "orden-wa-{$orden->id}-{$this->tipo}",
         ]);
     }
 }

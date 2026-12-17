@@ -77,6 +77,25 @@ export interface OrdenDetalle extends TicketOrden {
     detalle: string | null
     cancelado_en: string
   } | null
+  contacto_whatsapp?: {
+    tipo_entrega: 'RECOGER' | 'DOMICILIO'
+    referencia_pago_esperada: string
+    tiempo_estimado_min: number | null
+  } | null
+  comprobante_pago?: {
+    id: number
+    mime_type: string
+    tamano_bytes: number
+    estado: 'pendiente' | 'aprobado' | 'rechazado'
+    motivo_rechazo: string | null
+    hash_duplicado: boolean
+    creado_en: string
+    url: string
+  } | null
+  tiempo_espera_sugerido?: {
+    min_minutos: number
+    max_minutos: number
+  } | null
   items: Array<{
     id: number
     producto_id: number
@@ -381,6 +400,62 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
+  async function validarPagoWhatsapp(
+    ordenId: number,
+    claveRastreo?: string,
+    tiempoEstimadoMin?: number,
+  ): Promise<OrdenDetalle> {
+    if (!auth.token) throw new Error('Sesión no iniciada.')
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: OrdenDetalle }>(`/pos/ordenes/${ordenId}/validar-pago`, {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: {
+          clave_rastreo: claveRastreo?.trim() || null,
+          tiempo_estimado_min: tiempoEstimadoMin ?? null,
+        },
+      })
+      ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error al validar el pago.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function rechazarPagoWhatsapp(
+    ordenId: number,
+    motivoRechazo: string,
+    cancelarOrden = false,
+  ): Promise<OrdenDetalle> {
+    if (!auth.token) throw new Error('Sesión no iniciada.')
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: OrdenDetalle }>(`/pos/ordenes/${ordenId}/rechazar-pago`, {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: {
+          motivo_rechazo: motivoRechazo.trim(),
+          cancelar_orden: cancelarOrden,
+        },
+      })
+      ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error al rechazar el comprobante.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     catalogos,
     carrito,
@@ -408,5 +483,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cargarOrdenes,
     registrarPagos,
     cancelarOrden,
+    validarPagoWhatsapp,
+    rechazarPagoWhatsapp,
   }
 })

@@ -10,7 +10,10 @@ use App\Modules\Catalogo\Http\Controllers\ImagenController;
 use App\Modules\Catalogo\Http\Controllers\ModificadorController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
+use App\Modules\Configuracion\Http\Controllers\ConfiguracionAdminController;
+use App\Modules\Configuracion\Http\Controllers\ConfiguracionPublicaController;
 use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
+use App\Modules\Pos\Http\Controllers\OrdenComprobanteController;
 use App\Modules\Pos\Http\Controllers\OrdenController;
 use App\Modules\Pos\Http\Controllers\PosCatalogosController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
@@ -25,6 +28,9 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/publico/catalogo', CatalogoPublicoController::class)
         ->middleware('throttle:publico')
         ->name('api.v1.publico.catalogo');
+    Route::get('/publico/configuracion', ConfiguracionPublicaController::class)
+        ->middleware('throttle:publico')
+        ->name('api.v1.publico.configuracion');
 
     Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])
         ->name('api.v1.webhooks.whatsapp.verify');
@@ -80,6 +86,17 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/suscripciones', [PushSubscriptionController::class, 'destroy'])->name('suscripciones.destroy');
         });
 
+        Route::prefix('configuracion')->name('api.v1.configuracion.')->group(function (): void {
+            Route::get('/bloques', [ConfiguracionAdminController::class, 'bloques'])->name('bloques');
+            Route::put('/parametros/lote', [ConfiguracionAdminController::class, 'actualizarLote'])->name('parametros.lote');
+            Route::get('/secciones', [ConfiguracionAdminController::class, 'seccionesIndex'])->name('secciones.index');
+            Route::post('/secciones', [ConfiguracionAdminController::class, 'seccionStore'])->name('secciones.store');
+            Route::put('/secciones/{seccion}', [ConfiguracionAdminController::class, 'seccionUpdate'])->name('secciones.update');
+            Route::delete('/secciones/{seccion}', [ConfiguracionAdminController::class, 'seccionDestroy'])->name('secciones.destroy');
+            Route::post('/parametros', [ConfiguracionAdminController::class, 'parametroStore'])->name('parametros.store');
+            Route::delete('/parametros/{parametro}', [ConfiguracionAdminController::class, 'parametroDestroy'])->name('parametros.destroy');
+        });
+
         Route::prefix('caja/turnos')->name('api.v1.caja.turnos.')->group(function (): void {
             Route::get('/', [TurnoCajaController::class, 'index'])->name('index');
             Route::post('/', [TurnoCajaController::class, 'store'])->name('store');
@@ -98,6 +115,9 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/', [OrdenController::class, 'store'])->name('store');
                 Route::get('/alertas', OrdenAlertaController::class)->name('alertas');
                 Route::get('/{orden}', [OrdenController::class, 'show'])->name('show');
+                Route::get('/{orden}/comprobante', [OrdenComprobanteController::class, 'show'])->name('comprobante.show');
+                Route::post('/{orden}/validar-pago', [OrdenComprobanteController::class, 'validar'])->name('validar-pago');
+                Route::post('/{orden}/rechazar-pago', [OrdenComprobanteController::class, 'rechazar'])->name('rechazar-pago');
                 Route::post('/{orden}/pagos', [OrdenController::class, 'registrarPagos'])->name('pagos.store');
                 Route::post('/{orden}/cancelacion', [OrdenController::class, 'cancelarOrden'])->name('cancelacion');
                 Route::post('/{orden}/items/{item}/cancelacion', [OrdenController::class, 'cancelarItem'])->name('items.cancelacion');

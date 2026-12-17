@@ -29,7 +29,7 @@
         <env name="DB_DATABASE" value="pos_birria_test"/>
         <env name="DB_USERNAME" value="pos_birria"/>
         <env name="DB_PASSWORD" value="pos_birria_dev_secret"/>
-        <env name="DB_SEARCH_PATH" value="public,seguridad,catalogo,pos,auditoria,inventario,recetas,finanzas"/>
+        <env name="DB_SEARCH_PATH" value="public,seguridad,catalogo,pos,auditoria,configuracion,inventario,recetas,finanzas"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>

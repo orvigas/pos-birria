@@ -14,6 +14,104 @@ final readonly class MetaCloudApiClient
     /** @var list<int> */
     private const RETRYABLE_GRAPH_CODES = [1, 2, 4, 130429];
 
+    private const MAX_MEDIA_BYTES = 8_388_608; // 8 MiB
+
+    /** @var array<string, string> */
+    private const ALLOWED_MEDIA_MIMES = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'application/pdf' => 'pdf',
+    ];
+
+    /**
+     * Descarga segura de comprobante (imagen/PDF) desde Meta Cloud API en 2 pasos:
+     * 1) GET /{version}/{mediaId} -> obtiene URL temporal y valida host Meta.
+     * 2) GET {mediaUrl} con Bearer -> valida tamaño <= 8 MiB y MIME real vía finfo.
+     *
+     * @return ?array{bytes: string, mime_type: string, extension: string, size: int}
+     */
+    public function downloadMedia(string $mediaId): ?array
+    {
+        $accessToken = (string) config('whatsapp.access_token', '');
+        $graphVersion = (string) config('whatsapp.graph_version', 'v21.0');
+
+        if ($accessToken === '' || trim($mediaId) === '') {
+            return null;
+        }
+
+        try {
+            $metaResp = Http::withToken($accessToken)
+                ->acceptJson()
+                ->connectTimeout(5)
+                ->timeout(10)
+                ->get("https://graph.facebook.com/{$graphVersion}/".rawurlencode($mediaId));
+
+            if (! $metaResp->successful()) {
+                return null;
+            }
+
+            $mediaUrl = $metaResp->json('url');
+            if (! is_string($mediaUrl) || ! $this->isAllowedMetaMediaUrl($mediaUrl)) {
+                Log::warning('WhatsApp media URL rejected by host allowlist.');
+
+                return null;
+            }
+
+            $fileResp = Http::withToken($accessToken)
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->get($mediaUrl);
+
+            if (! $fileResp->successful()) {
+                return null;
+            }
+
+            $bytes = $fileResp->body();
+            $size = strlen($bytes);
+            if ($size <= 0 || $size > self::MAX_MEDIA_BYTES) {
+                return null;
+            }
+
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = (string) $finfo->buffer($bytes);
+
+            if (! isset(self::ALLOWED_MEDIA_MIMES[$detectedMime])) {
+                Log::warning('WhatsApp media rejected due to unsupported MIME.', ['mime' => $detectedMime]);
+
+                return null;
+            }
+
+            return [
+                'bytes' => $bytes,
+                'mime_type' => $detectedMime,
+                'extension' => self::ALLOWED_MEDIA_MIMES[$detectedMime],
+                'size' => $size,
+            ];
+        } catch (ConnectionException) {
+            return null;
+        }
+    }
+
+    private function isAllowedMetaMediaUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+
+        if ($scheme !== 'https' || $host === '') {
+            return false;
+        }
+
+        return $host === 'graph.facebook.com'
+            || str_ends_with($host, '.fbsbx.com')
+            || str_ends_with($host, '.whatsapp.net');
+    }
+
     public function normalizeOutboundPhone(string $waId): string
     {
         $digits = preg_replace('/\D+/', '', $waId) ?? '';
