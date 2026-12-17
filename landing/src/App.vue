@@ -1,0 +1,394 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import {
+  cargarCatalogoPublico,
+  formatearDias,
+  imagenFallbackProducto,
+  type PublicCatalogoData,
+  type PublicProducto,
+} from './catalog'
+
+const WHATSAPP_NUMBER = '527352782306'
+const catalogo = ref<PublicCatalogoData>({ menus: [], promociones: [] })
+const loading = ref(true)
+const error = ref<string | null>(null)
+const menusAbiertos = ref<Record<number, boolean>>({})
+
+// Modal de detalle y galería
+const productoDetalle = ref<PublicProducto | null>(null)
+const imagenActivaUrl = ref<string>('')
+
+function whatsappUrl(mensaje: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(mensaje)}`
+}
+
+function toggleMenu(menuId: number): void {
+  menusAbiertos.value[menuId] = !menusAbiertos.value[menuId]
+}
+
+function abrirDetalle(prod: PublicProducto): void {
+  productoDetalle.value = prod
+  imagenActivaUrl.value = prod.imagenes[0]?.url ?? imagenFallbackProducto(prod)
+}
+
+onMounted(async () => {
+  try {
+    const data = await cargarCatalogoPublico()
+    catalogo.value = data
+    // Expande el primer menú por defecto para mostrar platillos de inmediato
+    if (data.menus.length > 0 && data.menus[0]) {
+      menusAbiertos.value[data.menus[0].id] = true
+    }
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Error cargando el menú.'
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<template>
+  <div class="min-h-screen bg-gradient-to-b from-[#2b0505] via-[#1a0505] to-stone-950 text-[#fff8f0]">
+    <!-- Header fijo -->
+    <header class="sticky top-0 z-40 border-b border-amber-500/20 bg-[#1a0505]/90 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <a href="#inicio" class="flex items-center gap-3">
+          <img src="/img/logo-birria.webp" alt="Birriería El Muñeco" class="h-10 w-10 rounded-full object-cover ring-2 ring-amber-400/60" />
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Tradición al comal</p>
+            <p class="text-sm font-extrabold text-amber-50">Birriería El Muñeco</p>
+          </div>
+        </a>
+
+        <nav class="hidden items-center gap-6 text-xs font-semibold text-amber-100/90 md:flex">
+          <a href="#menus" class="hover:text-amber-300">Menús</a>
+          <a v-if="catalogo.promociones.length" href="#promociones" class="hover:text-amber-300">Promociones</a>
+          <a href="#ritual" class="hover:text-amber-300">Nuestra Birria</a>
+          <a href="#ubicacion" class="hover:text-amber-300">Ubicación</a>
+        </nav>
+
+        <a
+          :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido.')"
+          target="_blank"
+          rel="noopener"
+          class="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
+        >
+          Pedir por WhatsApp
+        </a>
+      </div>
+    </header>
+
+    <!-- Hero -->
+    <section id="inicio" class="relative overflow-hidden border-b border-amber-500/20">
+      <img
+        src="/img/fondo-birria.jpg"
+        alt="Birria tradicional en consomé"
+        class="absolute inset-0 h-full w-full object-cover opacity-25"
+      />
+      <div class="relative mx-auto max-w-6xl px-4 py-20 sm:py-28">
+        <div class="max-w-2xl space-y-6">
+          <span class="inline-block rounded-full border border-amber-400/40 bg-birria-guinda/80 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-amber-200">
+            Cocción lenta · Receta de casa
+          </span>
+          <h1 class="text-4xl font-black leading-tight tracking-tight text-amber-50 sm:text-6xl">
+            Birria tradicional, quesabirrias doradas y consomé bien caliente.
+          </h1>
+          <p class="text-base text-amber-100/85 sm:text-lg">
+            Preparada con chiles seleccionados y especias aromáticas. Consulta nuestros menús vigentes, promociones y pide directo por WhatsApp.
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <a href="#menus" class="rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-extrabold text-stone-950 hover:bg-amber-400 transition">
+              Ver Menús
+            </a>
+            <a
+              v-if="catalogo.promociones.length"
+              href="#promociones"
+              class="rounded-xl border border-amber-400/50 bg-birria-guinda/70 px-6 py-3.5 text-sm font-bold text-amber-100 hover:bg-birria-guinda transition"
+            >
+              Ver Promociones
+            </a>
+          </div>
+          <div class="grid grid-cols-3 gap-3 pt-4 text-xs text-amber-200/90 sm:max-w-md">
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
+              <p class="font-bold text-amber-300">100% Res</p>
+              <p class="text-[11px] text-amber-100/70">Adobo casero</p>
+            </div>
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
+              <p class="font-bold text-amber-300">Al Comal</p>
+              <p class="text-[11px] text-amber-100/70">Dorado al momento</p>
+            </div>
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
+              <p class="font-bold text-amber-300">Para Llevar</p>
+              <p class="text-[11px] text-amber-100/70">WhatsApp o local</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Menús Dinámicos Expandibles -->
+    <section id="menus" class="mx-auto max-w-6xl px-4 py-16 space-y-8">
+      <div class="space-y-2">
+        <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Carta actualizada en tiempo real</p>
+        <h2 class="text-3xl font-black text-amber-50">Nuestros Menús</h2>
+        <p class="text-sm text-amber-100/75">
+          Expande cada menú para ver sus horarios y platillos. Haz clic en cualquier producto para ver su descripción completa y galería de fotos.
+        </p>
+      </div>
+
+      <div v-if="loading" class="rounded-2xl border border-stone-800 bg-stone-900/60 p-8 text-center text-sm text-stone-400">
+        Cargando menús vigentes...
+      </div>
+      <div v-else-if="error" class="rounded-2xl border border-amber-700/60 bg-amber-950/40 p-6 text-sm text-amber-200">
+        {{ error }}
+      </div>
+
+      <div v-else class="space-y-4">
+        <div
+          v-for="menu in catalogo.menus"
+          :key="menu.id"
+          class="overflow-hidden rounded-2xl border border-amber-500/25 bg-stone-950/80"
+        >
+          <button
+            type="button"
+            class="flex w-full flex-wrap items-center justify-between gap-4 px-5 py-4 text-left hover:bg-birria-guinda/30 transition cursor-pointer"
+            @click="toggleMenu(menu.id)"
+          >
+            <div class="space-y-1">
+              <div class="flex items-center gap-2.5">
+                <h3 class="text-lg font-extrabold text-amber-50">{{ menu.nombre }}</h3>
+                <span class="rounded-full bg-birria-guinda px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
+                  {{ menu.productos.length }} platillos
+                </span>
+              </div>
+              <p v-if="menu.descripcion" class="text-xs text-amber-100/75">{{ menu.descripcion }}</p>
+              <div v-if="menu.horarios.length" class="flex flex-wrap gap-2 pt-1">
+                <span
+                  v-for="h in menu.horarios"
+                  :key="h.id"
+                  class="rounded-lg border border-amber-500/30 bg-stone-900 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300"
+                >
+                  {{ formatearDias(h.dias) }} · {{ h.hora_inicio }}–{{ h.hora_fin }}
+                </span>
+              </div>
+            </div>
+            <span class="text-sm font-bold text-amber-400">
+              {{ menusAbiertos[menu.id] ? 'Ocultar ▲' : 'Explorar ▼' }}
+            </span>
+          </button>
+
+          <div v-if="menusAbiertos[menu.id]" class="border-t border-amber-500/15 p-5">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <article
+                v-for="prod in menu.productos"
+                :key="prod.id"
+                class="group flex flex-col overflow-hidden rounded-2xl border border-stone-800 bg-stone-900/90 hover:border-amber-400/60 transition cursor-pointer"
+                @click="abrirDetalle(prod)"
+              >
+                <div class="relative h-44 w-full overflow-hidden bg-stone-950">
+                  <img
+                    :src="imagenFallbackProducto(prod)"
+                    :alt="prod.imagen_principal?.texto_alternativo || prod.nombre"
+                    loading="lazy"
+                    class="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                  <span
+                    v-if="prod.imagenes.length > 1"
+                    class="absolute bottom-2 right-2 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-bold text-amber-200"
+                  >
+                    {{ prod.imagenes.length }} fotos
+                  </span>
+                </div>
+                <div class="flex flex-1 flex-col justify-between p-4 space-y-2">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="text-sm font-extrabold text-amber-50">{{ prod.nombre }}</h4>
+                      <span class="shrink-0 text-base font-black tabular-nums text-amber-400">${{ prod.precio_mxn }}</span>
+                    </div>
+                    <p v-if="prod.descripcion" class="mt-1 line-clamp-2 text-xs text-stone-300">
+                      {{ prod.descripcion }}
+                    </p>
+                  </div>
+                  <p class="text-[11px] font-semibold text-amber-300/90">Ver detalle y galería →</p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección de Promociones -->
+    <section v-if="catalogo.promociones.length > 0" id="promociones" class="border-y border-amber-500/20 bg-birria-guinda-dark/50">
+      <div class="mx-auto max-w-6xl px-4 py-16 space-y-6">
+        <div class="space-y-1">
+          <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Paquetes y Combos</p>
+          <h2 class="text-3xl font-black text-amber-50">Promociones Vigentes</h2>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article
+            v-for="promo in catalogo.promociones"
+            :key="promo.id"
+            class="flex flex-col justify-between rounded-2xl border border-amber-400/40 bg-stone-950/90 p-5 hover:border-amber-300 transition cursor-pointer"
+            @click="abrirDetalle(promo)"
+          >
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">
+                  Promoción
+                </span>
+                <span class="text-xl font-black tabular-nums text-amber-400">${{ promo.precio_mxn }}</span>
+              </div>
+              <h3 class="text-base font-extrabold text-amber-50">{{ promo.nombre }}</h3>
+              <p v-if="promo.descripcion" class="text-xs text-stone-300">{{ promo.descripcion }}</p>
+              <ul v-if="promo.combo_items.length" class="space-y-0.5 pt-1 text-xs text-amber-100/80">
+                <li v-for="ci in promo.combo_items" :key="ci.nombre">· {{ ci.cantidad }}x {{ ci.nombre }}</li>
+              </ul>
+              <ul v-if="promo.combo_grupos.length" class="space-y-0.5 pt-1 text-xs text-amber-100/80">
+                <li v-for="cg in promo.combo_grupos" :key="cg.nombre">· {{ cg.nombre }}</li>
+              </ul>
+            </div>
+            <div class="mt-4 flex items-center justify-between border-t border-stone-800 pt-3 text-[11px] text-amber-300">
+              <span>{{ promo.menus?.join(' · ') }}</span>
+              <span class="font-bold">Ver detalle →</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- El Ritual / Nuestra Birria -->
+    <section id="ritual" class="mx-auto max-w-6xl px-4 py-16">
+      <div class="grid gap-8 md:grid-cols-2 items-center">
+        <div class="space-y-4">
+          <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Nuestra Birria</p>
+          <h2 class="text-3xl font-black text-amber-50">Sabor casero que se sirve bien caliente</h2>
+          <p class="text-sm leading-relaxed text-amber-100/80">
+            Cada olla se prepara a fuego lento con chiles secos tatemados y especias tradicionales. Ya sea en taco suave, quesabirria dorada al comal o consomé recién servido, cuidamos cada porción para que disfrutes el auténtico sazón de Birriería El Muñeco.
+          </p>
+        </div>
+        <img src="/img/quesabirria.jpg" alt="Quesabirrias doradas al comal" class="h-72 w-full rounded-2xl object-cover ring-1 ring-amber-400/30" />
+      </div>
+    </section>
+
+    <!-- Ubicación y Contacto -->
+    <section id="ubicacion" class="border-t border-amber-500/20 bg-stone-950/90">
+      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:grid-cols-2 items-center">
+        <div class="space-y-4">
+          <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Visítanos o pide para llevar</p>
+          <h2 class="text-3xl font-black text-amber-50">Ubicación y Pedidos</h2>
+          <p class="text-sm text-stone-300">
+            Haz tu pedido anticipado por WhatsApp para recoger sin filas o ven a disfrutar en el local.
+          </p>
+          <div class="space-y-2 text-sm">
+            <p><strong class="text-amber-300">Teléfono / WhatsApp:</strong> <a href="tel:+527352782306" class="underline">+52 735 278 2306</a></p>
+            <p><strong class="text-amber-300">Correo:</strong> ordenes@birriaelmuneco.mx</p>
+          </div>
+          <a
+            :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido para recoger.')"
+            target="_blank"
+            rel="noopener"
+            class="inline-block rounded-xl bg-[#25D366] px-6 py-3 text-sm font-extrabold text-stone-950 hover:brightness-110 transition"
+          >
+            Enviar WhatsApp
+          </a>
+        </div>
+
+        <iframe
+          title="Ubicación Birriería El Muñeco"
+          src="https://maps.google.com/maps?q=18.81823603166285,-98.96914471124853&z=16&output=embed"
+          class="h-72 w-full rounded-2xl border border-amber-500/30"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        />
+      </div>
+    </section>
+
+    <footer class="border-t border-stone-900 py-6 text-center text-xs text-stone-500">
+      © {{ new Date().getFullYear() }} Birriería El Muñeco · Todos los derechos reservados.
+    </footer>
+
+    <!-- Modal de Detalle y Galería de Producto -->
+    <div
+      v-if="productoDetalle"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      @click.self="productoDetalle = null"
+    >
+      <div class="w-full max-w-2xl overflow-hidden rounded-2xl border border-amber-500/40 bg-stone-950 shadow-2xl">
+        <div class="relative h-72 w-full bg-stone-900">
+          <img
+            :src="imagenActivaUrl"
+            :alt="productoDetalle.nombre"
+            class="h-full w-full object-cover"
+          />
+          <button
+            type="button"
+            class="absolute right-3 top-3 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-black cursor-pointer"
+            @click="productoDetalle = null"
+          >
+            ✕ Cerrar
+          </button>
+        </div>
+
+        <!-- Miniaturas de galería cuando el producto tiene múltiples imágenes -->
+        <div v-if="productoDetalle.imagenes.length > 1" class="flex gap-2 overflow-x-auto border-b border-stone-800 bg-stone-900/70 p-3">
+          <button
+            v-for="img in productoDetalle.imagenes"
+            :key="img.id"
+            type="button"
+            class="h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 cursor-pointer transition"
+            :class="imagenActivaUrl === img.url ? 'border-amber-400' : 'border-transparent opacity-70 hover:opacity-100'"
+            @click="imagenActivaUrl = img.url"
+          >
+            <img :src="img.url" :alt="img.texto_alternativo || productoDetalle.nombre" class="h-full w-full object-cover" />
+          </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h3 class="text-xl font-black text-amber-50">{{ productoDetalle.nombre }}</h3>
+              <p v-if="productoDetalle.categorias.length" class="text-xs text-amber-300/80">
+                {{ productoDetalle.categorias.map((c) => c.nombre).join(' · ') }}
+              </p>
+            </div>
+            <span class="text-2xl font-black tabular-nums text-amber-400">${{ productoDetalle.precio_mxn }} MXN</span>
+          </div>
+
+          <p class="text-sm leading-relaxed text-stone-300">
+            {{ productoDetalle.descripcion || 'Preparado al momento con ingredientes frescos y el sazón tradicional de Birriería El Muñeco.' }}
+          </p>
+
+          <div v-if="productoDetalle.combo_items.length || productoDetalle.combo_grupos.length" class="rounded-xl border border-stone-800 bg-stone-900/70 p-3 text-xs text-amber-100/90 space-y-1">
+            <p class="font-bold text-amber-300">Incluye:</p>
+            <p v-for="ci in productoDetalle.combo_items" :key="ci.nombre">· {{ ci.cantidad }}x {{ ci.nombre }}</p>
+            <p v-for="cg in productoDetalle.combo_grupos" :key="cg.nombre">· {{ cg.nombre }}</p>
+          </div>
+
+          <div v-if="productoDetalle.modificadores.length" class="text-xs text-stone-400">
+            Extras disponibles: {{ productoDetalle.modificadores.map((m) => `${m.nombre} (+$${m.precio_extra_mxn})`).join(', ') }}
+          </div>
+
+          <div class="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              class="rounded-xl border border-stone-700 px-4 py-2.5 text-xs font-semibold text-stone-300 cursor-pointer"
+              @click="productoDetalle = null"
+            >
+              Volver al menú
+            </button>
+            <a
+              :href="whatsappUrl(`Hola, quiero pedir: ${productoDetalle.nombre} ($${productoDetalle.precio_mxn} MXN)`)"
+              target="_blank"
+              rel="noopener"
+              class="rounded-xl bg-[#25D366] px-5 py-2.5 text-xs font-extrabold text-stone-950 hover:brightness-110"
+            >
+              Pedir por WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

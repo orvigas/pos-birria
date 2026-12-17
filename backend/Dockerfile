@@ -16,7 +16,8 @@ RUN apk add --no-cache \
       pdo_pgsql \
       pgsql \
       redis \
-      zip
+      zip \
+    && printf 'upload_max_filesize=8M\npost_max_size=10M\n' > /usr/local/etc/php/conf.d/uploads.ini
 
 WORKDIR /app
 
@@ -48,7 +49,8 @@ COPY . .
 RUN rm -f bootstrap/cache/*.php \
     && setcap -r /usr/local/bin/frankenphp \
     && cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php \
-    && mkdir -p storage/framework/cache/data \
+    && mkdir -p storage/app/public \
+                storage/framework/cache/data \
                 storage/framework/sessions \
                 storage/framework/views \
                 storage/logs \

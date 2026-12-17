@@ -31,8 +31,9 @@ jobs:
         env:
           POS_API_IMAGE: ghcr.io/orvigas/pos-birria-api:ci
           POS_FRONTEND_IMAGE: ghcr.io/orvigas/pos-birria-frontend:ci
+          POS_LANDING_IMAGE: ghcr.io/orvigas/pos-birria-landing:ci
+          LANDING_DOMAIN: birria.example.com
           POS_APP_DOMAIN: pos.example.com
-          POS_API_DOMAIN: api-pos.example.com
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           DB_DATABASE: pos_birria
           DB_USERNAME: pos_birria
@@ -141,6 +142,32 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_BASE_URL: https://api-pos.example.com/api/v1
+        run: |
+          npm run typecheck
+          npm run build
+          npm test
+
+  landing:
+    name: Landing Pública (Vue 3 + TypeScript + Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: landing/package-lock.json
+
+      - name: Instalar dependencias npm
+        working-directory: landing
+        run: npm ci
+
+      - name: Typecheck, build y tests
+        working-directory: landing
+        env:
+          VITE_API_BASE_URL: /api/v1
         run: |
           npm run typecheck
           npm run build

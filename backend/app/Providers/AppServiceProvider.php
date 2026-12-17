@@ -40,5 +40,9 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(10)->by($email.'|'.$request->ip());
         });
+
+        RateLimiter::for('publico', static function (Request $request): Limit {
+            return Limit::perMinute(60)->by((string) $request->ip());
+        });
     }
 }

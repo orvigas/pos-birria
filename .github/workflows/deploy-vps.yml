@@ -24,6 +24,7 @@ jobs:
       sha: ${{ steps.meta.outputs.sha }}
       api_digest: ${{ steps.build-api.outputs.digest }}
       frontend_digest: ${{ steps.build-frontend.outputs.digest }}
+      landing_digest: ${{ steps.build-landing.outputs.digest }}
       deploy_sum: ${{ steps.deploy-sum.outputs.sum }}
     steps:
       - name: Resolver SHA objetivo
@@ -66,7 +67,7 @@ jobs:
           cache-from: type=gha,scope=pos-birria-api
           cache-to: type=gha,mode=max,scope=pos-birria-api
 
-      - name: Build & Push pos-birria-frontend (dominio único /api/v1)
+      - name: Build & Push pos-birria-frontend (POS PWA /api/v1)
         id: build-frontend
         uses: docker/build-push-action@v6
         with:
@@ -81,6 +82,21 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/pos-birria-frontend:latest
           cache-from: type=gha,scope=pos-birria-frontend
           cache-to: type=gha,mode=max,scope=pos-birria-frontend
+
+      - name: Build & Push pos-birria-landing (Landing Pública /api/v1)
+        id: build-landing
+        uses: docker/build-push-action@v6
+        with:
+          context: ./landing
+          file: ./landing/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/pos-birria-landing:${{ steps.meta.outputs.sha }}
+            ghcr.io/${{ github.repository_owner }}/pos-birria-landing:latest
+          cache-from: type=gha,scope=pos-birria-landing
+          cache-to: type=gha,mode=max,scope=pos-birria-landing
 
   deploy:
     name: Desplegar en VPS
@@ -111,4 +127,4 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
           ssh -p "$VPS_PORT" -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "${VPS_USER}@${VPS_HOST}" \
-            "deploy ${{ needs.build-and-push.outputs.sha }} ${{ needs.build-and-push.outputs.api_digest }} ${{ needs.build-and-push.outputs.frontend_digest }} ${{ needs.build-and-push.outputs.deploy_sum }}"
+            "deploy ${{ needs.build-and-push.outputs.sha }} ${{ needs.build-and-push.outputs.api_digest }} ${{ needs.build-and-push.outputs.frontend_digest }} ${{ needs.build-and-push.outputs.landing_digest }} ${{ needs.build-and-push.outputs.deploy_sum }}"
