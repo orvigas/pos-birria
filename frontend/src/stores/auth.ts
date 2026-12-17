@@ -36,7 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => Boolean(token.value && usuario.value && terminal.value))
 
   function hasPermission(permiso: string): boolean {
-    return usuario.value?.permisos.includes(permiso) ?? false
+    return Array.isArray(usuario.value?.permisos) && usuario.value.permisos.includes(permiso)
   }
 
   function hydrateFromStorage(): void {

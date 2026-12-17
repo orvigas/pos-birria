@@ -45,6 +45,10 @@ final class AuthApiTest extends TestCase
             ->assertJsonPath('data.usuario.roles.0', 'cajero')
             ->assertJsonPath('data.terminal.codigo', 'CAJA-01');
 
+        $permisos = $response->json('data.usuario.permisos');
+        $this->assertIsArray($permisos);
+        $this->assertContains('pos.ordenes.crear', $permisos);
+
         $token = $response->json('data.token');
         $this->assertIsString($token);
         $this->assertNotEmpty($token);
