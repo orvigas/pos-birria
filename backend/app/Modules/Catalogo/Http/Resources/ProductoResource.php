@@ -7,7 +7,9 @@ namespace App\Modules\Catalogo\Http\Resources;
 use App\Modules\Catalogo\Models\ComboGrupo;
 use App\Modules\Catalogo\Models\ComboGrupoOpcion;
 use App\Modules\Catalogo\Models\ComboItem;
+use App\Modules\Catalogo\Models\Imagen;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Models\ProductoImagen;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -63,6 +65,31 @@ class ProductoResource extends JsonResource
                     ];
                 })->values()->all(),
             ])->values()->all()),
+            'menu_ids' => $this->whenLoaded('menus', fn (): array => $this->menus->pluck('id')->values()->all()),
+            'imagen_principal' => $this->whenLoaded('imagenes', function (): ?array {
+                $principal = $this->imagenes->first();
+                if ($principal === null) {
+                    return null;
+                }
+
+                return [
+                    'id' => $principal->id,
+                    'url' => $principal->urlPublica(),
+                    'texto_alternativo' => $principal->texto_alternativo,
+                ];
+            }),
+            'imagenes' => $this->whenLoaded('imagenes', fn (): array => $this->imagenes->map(static function (Imagen $img): array {
+                /** @var ProductoImagen $pivot */
+                $pivot = $img->pivot;
+
+                return [
+                    'id' => $img->id,
+                    'url' => $img->urlPublica(),
+                    'texto_alternativo' => $img->texto_alternativo,
+                    'es_principal' => $pivot->es_principal,
+                    'orden_display' => $pivot->orden_display,
+                ];
+            })->values()->all()),
             'links' => [
                 'self' => route('api.v1.catalogo.productos.show', ['producto' => $this->id]),
             ],

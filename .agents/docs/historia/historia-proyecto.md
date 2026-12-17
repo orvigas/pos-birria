@@ -60,3 +60,7 @@
 
 ### 2026-12-16 — Hardening de Infraestructura VPS para Reemplazo de `restaurante` (`TKT-009`)
 - Tras auditar `/opt/restaurante` y `pos-birria/deploy/`, se corrigieron 10 brechas críticas/altas de producción: `pos:bootstrap-admin` + seeders automáticos, dominio único con `navigateFallbackDenylist` en Workbox, herencia de cabeceras de seguridad/HSTS en Nginx, `route:cache` + `read_only: true` en `pos-api`, tuning de PG16/Redis7 con `mem_limit` para 1 vCPU/4 GB RAM, `pos-worker` en perfil `worker`, `deploy.sh` con verificación `/api/v1/health` + pie `pg_dump` + logs/rollback verificado, `deploy/backup.sh` (R2 + `age`) y `deploy-vps.yml` condicionado a CI en verde.
+
+### 2026-12-16 — Dual Frontend (`birriaelmuneco.com` + `pos.birriaelmuneco.com`), Galería 5FN y Landing Dinámica (`TKT-010`, `TKT-011`, `TKT-012`)
+- Se separó la infraestructura en 2 contenedores Nginx aislados (`pos-landing` en `birriaelmuneco.com` con `sw.js` kill-switch y `www` 301 → apex, y `pos-frontend` PWA en `pos.birriaelmuneco.com` con `noindex`) compartiendo `pos-api` (`/api/v1`) sin CORS y volumen `pos-media`.
+- Se añadió el modelo 5FN `catalogo.imagenes` + `catalogo.producto_imagenes` (con imagen principal única por producto y promoción automática en soft delete), CRUD de galería en `AdminView.vue` (corrigiendo también `menu_ids` y añadiendo `descripcion`), el endpoint público `GET /api/v1/publico/catalogo` (Redis + Weak `ETag`/`304`) y la Landing Page dinámica en Vue 3 + Tailwind v4 con menús expandibles, promociones y modal con galería de fotos.

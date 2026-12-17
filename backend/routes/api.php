@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\HealthController;
+use App\Modules\Catalogo\Http\Controllers\CatalogoPublicoController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoSyncController;
 use App\Modules\Catalogo\Http\Controllers\HorarioController;
+use App\Modules\Catalogo\Http\Controllers\ImagenController;
 use App\Modules\Catalogo\Http\Controllers\ModificadorController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
+use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
 use App\Modules\Pos\Http\Controllers\OrdenController;
 use App\Modules\Pos\Http\Controllers\PosCatalogosController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
@@ -16,6 +19,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class)->name('api.v1.health');
+    Route::get('/publico/catalogo', CatalogoPublicoController::class)
+        ->middleware('throttle:publico')
+        ->name('api.v1.publico.catalogo');
 
     Route::prefix('auth')->group(function (): void {
         Route::post('/login', [AuthController::class, 'login'])
@@ -40,6 +46,13 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');
             Route::put('/productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
             Route::delete('/productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
+            Route::get('/productos/{producto}/imagenes', [ProductoImagenController::class, 'index'])->name('productos.imagenes.index');
+            Route::post('/productos/{producto}/imagenes', [ProductoImagenController::class, 'store'])->name('productos.imagenes.store');
+            Route::patch('/productos/{producto}/imagenes/{imagen}', [ProductoImagenController::class, 'update'])->name('productos.imagenes.update');
+            Route::delete('/productos/{producto}/imagenes/{imagen}', [ProductoImagenController::class, 'destroy'])->name('productos.imagenes.destroy');
+            Route::get('/imagenes', [ImagenController::class, 'index'])->name('imagenes.index');
+            Route::post('/imagenes', [ImagenController::class, 'store'])->name('imagenes.store');
+            Route::delete('/imagenes/{imagen}', [ImagenController::class, 'destroy'])->name('imagenes.destroy');
             Route::get('/modificadores', [ModificadorController::class, 'index'])->name('modificadores.index');
             Route::post('/modificadores', [ModificadorController::class, 'store'])->name('modificadores.store');
             Route::put('/modificadores/{modificador}', [ModificadorController::class, 'update'])->name('modificadores.update');

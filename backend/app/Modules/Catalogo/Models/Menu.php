@@ -31,6 +31,7 @@ class Menu extends Model
     protected $fillable = [
         'nombre',
         'descripcion',
+        'orden_display',
         'activo',
     ];
 
@@ -38,6 +39,7 @@ class Menu extends Model
     protected function casts(): array
     {
         return [
+            'orden_display' => 'integer',
             'activo' => 'boolean',
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',

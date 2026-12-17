@@ -30,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        navigateFallbackDenylist: [/^\/api\//, /^\/up$/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/up$/, /^\/media\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

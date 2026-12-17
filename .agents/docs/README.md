@@ -13,6 +13,7 @@ Bienvenido al centro de documentación técnica, funcional y operativa de **Birr
 | **Modularidad** | [modulos-e-independencia.md](./arquitectura/modulos-e-independencia.md) | Grafo acíclico de módulos, patrón *Transactional Outbox* y arquitectura *Offline-First*. |
 | **Base de Datos** | [modelo-5fn.md](./base-de-datos/modelo-5fn.md) | Diseño relacional completo hasta **Quinta Forma Normal (5FN)** con DDL de Fases 1, 2 y 3. |
 | **DevOps y CI/CD** | [github-y-cicd.md](./devops/github-y-cicd.md) | Flujo GitHub (`feat/* → develop → main`), GitHub Actions hacia VPS y protocolo de Release. |
+| **Producción VPS** | [despliegue-produccion.md](./devops/despliegue-produccion.md) | Guía completa de desmantelamiento de `restaurante`, instalación de `/opt/pos-birria`, CI/CD, respaldos R2 y rollback. |
 | **Historia** | [historia-proyecto.md](./historia/historia-proyecto.md) | Evolución del sistema, decisiones de arquitectura e hitos. |
 | **Releases** | [CHANGELOG.md](./historia/CHANGELOG.md) | Registro oficial de cambios por versión (SemVer). |
 | **Tickets** | [tickets/README.md](./tickets/README.md) | Plantilla e índice de tickets aprobados tras refinamiento del *Business Analyst*. |
