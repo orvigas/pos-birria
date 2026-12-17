@@ -12,6 +12,7 @@ Thumbs.db
 !deploy/env.production.example
 !backend/.env.example
 !frontend/.env.example
+CREDENCIALES-PRODUCCION.txt
 
 # Docker / Local runtime
 docker/traefik/acme.json

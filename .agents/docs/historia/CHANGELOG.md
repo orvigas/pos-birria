@@ -4,6 +4,12 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-17
+
+### Fixed
+- `UsuarioResource` ahora incluye `permisos` (desde `roles.permissions` y `permissions` precargados, sin lazy loading) en `/api/v1/auth/login` y `/api/v1/auth/me`, corrigiendo el error `Cannot read properties of undefined (reading 'includes')` en `useAuthStore.hasPermission` al entrar al POS.
+- Guardia defensiva `Array.isArray(usuario.value?.permisos)` en `frontend/src/stores/auth.ts` para sesiones previas en `localStorage`.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
