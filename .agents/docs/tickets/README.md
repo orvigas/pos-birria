@@ -22,6 +22,8 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-010](./TKT-010-dual-frontend-landing-pos.md) | Topología Dual Frontend (`birriaelmuneco.com` + `pos.`) | Fase 1 | Publicado (`v0.2.0`) |
 | [TKT-011](./TKT-011-modelo-5fn-imagenes-y-admin-galeria.md) | Modelo 5FN de Imágenes y Galería en Admin | Fase 1 | Publicado (`v0.2.0`) |
 | [TKT-012](./TKT-012-landing-page-dinamica-menus-promociones.md) | Endpoint Público de Catálogo y Landing Dinámica | Fase 1 | Publicado (`v0.2.0`) |
+| [TKT-014](./TKT-014-whatsapp-bot-meta-cloud-api.md) | Bot WhatsApp Meta Cloud API (FSM Interactivo 6 Estados) | Fase 1.5 | Documentado (`develop`) |
+| [TKT-015](./TKT-015-notificaciones-tiempo-real-y-web-push-cajero.md) | Alertas en Tiempo Real + Web Push VAPID para Cajero | Fase 1.5 | Documentado (`develop`) |
 | [TKT-F2-01](./TKT-F2-01-capa-datos-inventario.md) | Capa de Datos `inventario` en 5FN (10 tablas) | Fase 2 | Documentado (`develop`) |
 | [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Aprobado (Planificado) |
 | [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Capa de Datos `finanzas` (Mermas y Gastos) | Fase 3 | Aprobado (Planificado) |

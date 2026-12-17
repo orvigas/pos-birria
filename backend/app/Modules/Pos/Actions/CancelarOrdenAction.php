@@ -13,6 +13,7 @@ use App\Modules\Pos\Models\MotivoCancelacion;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenCancelacion;
 use App\Modules\Pos\Models\OutboxEvent;
+use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
@@ -111,7 +112,13 @@ final readonly class CancelarOrdenAction
                 'motivo' => $detalle ?? $motivo->nombre,
             ]);
 
-            return $lockedOrden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo']);
+            $ordenActualizada = $lockedOrden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo']);
+
+            if ($ordenActualizada->canalVenta?->codigo === 'WHATSAPP') {
+                PosAlertVersion::bump($ordenActualizada->turno_caja_id);
+            }
+
+            return $ordenActualizada;
         });
     }
 }

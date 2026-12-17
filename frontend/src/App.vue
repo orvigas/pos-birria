@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import AdminView from './components/AdminView.vue'
 import CajaView from './components/CajaView.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
 import OrdenesView from './components/OrdenesView.vue'
+import {
+  fetchOrderAlerts,
+  isWebPushSupported,
+  playNewOrderChime,
+  subscribeToWebPush,
+  type AlertaOrdenResumen,
+} from './services/notifications'
 import { useAuthStore } from './stores/auth'
 import { useOrdenesStore } from './stores/ordenes'
 import { useSystemStore } from './stores/system'
@@ -14,21 +21,127 @@ const auth = useAuthStore()
 const ordenes = useOrdenesStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'admin'>('caja')
 
+const waPendientesCount = ref(0)
+const waBannerOrden = ref<AlertaOrdenResumen | null>(null)
+const pushSupported = ref(isWebPushSupported())
+const pushActive = ref(
+  typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted',
+)
+const pushBusy = ref(false)
+const pushFeedback = ref<string | null>(null)
+
+let alertsEtag: string | null = null
+let lastSeenWaOrderId: number | null = null
+let alertsInterval: ReturnType<typeof setInterval> | null = null
+
+async function pollWhatsappAlerts(): Promise<void> {
+  if (!auth.isAuthenticated || !auth.token || !system.isOnline) {
+    return
+  }
+
+  try {
+    const res = await fetchOrderAlerts(auth.token, auth.terminal?.id ?? null, alertsEtag)
+    if (res.etag) {
+      alertsEtag = res.etag
+    }
+    if (res.notModified || !res.data) {
+      return
+    }
+
+    const payload = res.data.data
+    waPendientesCount.value = payload.pendientes_whatsapp
+    const newest = payload.ultimas[0] ?? null
+
+    if (newest && lastSeenWaOrderId !== null && newest.id > lastSeenWaOrderId) {
+      waBannerOrden.value = newest
+      playNewOrderChime()
+    } else if (newest && lastSeenWaOrderId === null && payload.pendientes_whatsapp > 0) {
+      waBannerOrden.value = newest
+    } else if (payload.pendientes_whatsapp === 0) {
+      waBannerOrden.value = null
+    }
+
+    lastSeenWaOrderId = newest ? newest.id : 0
+  } catch {
+    // Polling silencioso; el indicador de red y siguientes ciclos recuperan automáticamente.
+  }
+}
+
+function startAlertsPolling(): void {
+  stopAlertsPolling()
+  if (!auth.isAuthenticated) return
+  void pollWhatsappAlerts()
+  alertsInterval = setInterval(() => {
+    void pollWhatsappAlerts()
+  }, 8000)
+}
+
+function stopAlertsPolling(): void {
+  if (alertsInterval !== null) {
+    clearInterval(alertsInterval)
+    alertsInterval = null
+  }
+}
+
+async function activarAlertasPush(): Promise<void> {
+  if (!auth.token || pushBusy.value) return
+  pushBusy.value = true
+  pushFeedback.value = null
+  try {
+    const result = await subscribeToWebPush(auth.token, auth.terminal?.id ?? null)
+    pushActive.value = result.ok
+    pushFeedback.value = result.message
+    if (result.ok) {
+      playNewOrderChime()
+    }
+    setTimeout(() => {
+      pushFeedback.value = null
+    }, 5000)
+  } finally {
+    pushBusy.value = false
+  }
+}
+
+function irAOrdenesDesdeBanner(): void {
+  activeTab.value = 'ordenes'
+  waBannerOrden.value = null
+}
+
 function onOnline(): void {
   system.syncOnlineState()
   if (auth.isAuthenticated) {
     void ordenes.sincronizarPendientes()
+    void pollWhatsappAlerts()
   }
 }
+
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) {
+      alertsEtag = null
+      lastSeenWaOrderId = null
+      startAlertsPolling()
+    } else {
+      stopAlertsPolling()
+      waPendientesCount.value = 0
+      waBannerOrden.value = null
+    }
+  },
+)
 
 onMounted(() => {
   auth.hydrateFromStorage()
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', system.syncOnlineState)
   void system.checkHealth()
+  if (auth.isAuthenticated) {
+    startAlertsPolling()
+  }
 })
 
 onUnmounted(() => {
+  stopAlertsPolling()
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', system.syncOnlineState)
 })
@@ -65,11 +178,18 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
-              class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="relative min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
               :class="activeTab === 'ordenes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'ordenes'"
             >
               Órdenes{{ ordenes.pendientesCount > 0 ? ` (${ordenes.pendientesCount})` : '' }}
+              <span
+                v-if="waPendientesCount > 0"
+                class="ml-1.5 inline-flex items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-stone-950 animate-pulse"
+                title="Pedidos pendientes de WhatsApp"
+              >
+                WA {{ waPendientesCount }}
+              </span>
             </button>
             <button
               v-if="auth.hasPermission('catalogo.gestionar') || auth.hasPermission('seguridad.usuarios.gestionar')"
@@ -91,6 +211,17 @@ onUnmounted(() => {
           </span>
 
           <template v-if="auth.isAuthenticated">
+            <button
+              v-if="pushSupported"
+              type="button"
+              :disabled="pushBusy"
+              class="min-h-11 rounded-xl border px-3 text-xs font-semibold cursor-pointer"
+              :class="pushActive ? 'border-emerald-700/60 bg-emerald-950/80 text-emerald-300' : 'border-amber-600/60 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60'"
+              :title="pushActive ? 'Notificaciones Push activas' : 'Activar alertas Web Push para pedidos WhatsApp'"
+              @click="activarAlertasPush"
+            >
+              {{ pushActive ? '🔔 Activas' : '🔔 Alertas' }}
+            </button>
             <span class="hidden text-xs text-stone-300 md:inline">
               {{ auth.usuario?.nombre }} · {{ auth.terminal?.codigo }}
             </span>
@@ -106,6 +237,47 @@ onUnmounted(() => {
         </div>
       </div>
     </header>
+
+    <div
+      v-if="pushFeedback"
+      class="mx-auto mt-3 max-w-5xl px-4"
+    >
+      <div class="rounded-xl border border-birria-ambar/40 bg-stone-900/90 px-4 py-2 text-xs text-amber-200">
+        {{ pushFeedback }}
+      </div>
+    </div>
+
+    <div
+      v-if="auth.isAuthenticated && waBannerOrden"
+      class="mx-auto mt-3 max-w-5xl px-4"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/50 bg-emerald-950/90 px-4 py-3 text-sm text-emerald-100 shadow-lg">
+        <div>
+          <p class="font-bold text-emerald-300">
+            🔔 Nuevo pedido de WhatsApp ({{ waPendientesCount }} pendiente{{ waPendientesCount === 1 ? '' : 's' }})
+          </p>
+          <p class="text-xs text-emerald-100/90">
+            {{ waBannerOrden.folio }} · {{ waBannerOrden.referencia_cliente || 'Cliente WhatsApp' }} · ${{ waBannerOrden.total_mxn }} MXN
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="min-h-10 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-stone-950 hover:bg-emerald-400 cursor-pointer"
+            @click="irAOrdenesDesdeBanner"
+          >
+            Ver órdenes
+          </button>
+          <button
+            type="button"
+            class="min-h-10 rounded-xl border border-emerald-700 px-3 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/60 cursor-pointer"
+            @click="waBannerOrden = null"
+          >
+            Ocultar
+          </button>
+        </div>
+      </div>
+    </div>
 
     <main class="mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
       <LoginView v-if="!auth.isAuthenticated" />

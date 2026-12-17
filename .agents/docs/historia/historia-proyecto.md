@@ -3,7 +3,7 @@
 ## Origen y Evolución
 
 - **Etapa Previa (`finanzas-birria`):** MVP inicial en Vanilla JS + Supabase + GitHub Pages que validó la operación real en caja, comandas, impresión térmica ESC/POS (58 mm Bluetooth/USB/Sistema) y control de gastos/mermas.
-- **Decisión de Nueva Arquitectura (`pos-birria`):** Se decidió evolucionar hacia una arquitectura propia más robusta sobre **VPS + Docker + Traefik**, **Laravel 11/12 + FrankenPHP (Octane)**, **PostgreSQL 16**, **Redis 7** y **Vue 3 + Pinia + Workbox + Dexie.js** con verdadero soporte *Offline-First* e idempotencia por `client_uuid`.
+- **Decisión de Nueva Arquitectura (`pos-birria`):** Se decidió evolucionar hacia una arquitectura propia más robusta sobre **VPS + Docker + Traefik**, **Laravel 13 + PHP 8.4 + FrankenPHP (Octane)**, **PostgreSQL 16**, **Redis 7** y **Vue 3 + Pinia + Workbox + Dexie.js** con verdadero soporte *Offline-First* e idempotencia por `client_uuid`.
 
 ---
 
@@ -67,3 +67,8 @@
 
 ### 2026-12-16 — Fase 2: Capa de Datos `inventario` en 5FN (`TKT-F2-01`)
 - Se implementó el esquema enchufable `inventario` (10 tablas en PostgreSQL 16) con categorías, unidades/conversiones SI, insumos con Soft Delete/Blameable/`Auditable`, presentaciones, proveedores, saldos transaccionales, ledger inmutable `movimientos` y puente `movimiento_origen_pos` idempotente para ventas y reversos de cancelación POS, junto con `RegistrarMovimientoInventarioAction` (`bcmath` + `lockForUpdate`) y `InventarioBaseSeeder`.
+
+### 2026-12-17 — Sincronización Documental, Bot WhatsApp Meta Cloud API y Alertas Web Push VAPID (`TKT-013`, `TKT-014`, `TKT-015`)
+- Se sincronizó la documentación oficial en `.agents/docs/` al estado productivo `v0.2.0` (`TKT-013`).
+- Se migró, simplificó y optimizó el bot legado de Meta WhatsApp Cloud API al módulo `App\Modules\WhatsApp` (`TKT-014`): máquina de estados interactiva de 6 pasos (Reply Buttons y List Messages), sesión JSON en Redis (TTL 2 h), `Cache::lock` FIFO, verificación HMAC-SHA256, deduplicación `wa:seen:{wamid}`, soporte de combos/opciones, validación de turno abierto en `CAJA-01` (respondiendo horarios dinámicos si está cerrado) y creación idempotente de orden `ABIERTA` vía `CrearOrdenAction` (`canal = WHATSAPP`, UUID v5) sin plantillas pagadas de Meta.
+- Se implementó el sistema de alertas en tiempo real 100% Open Source para cajeros (`TKT-015`): Capa 1 con polling condicional `GET /api/v1/pos/ordenes/alertas` (Weak `ETag`/`304` vía Redis), Web Audio chime, banner clicable y badge animado en la PWA; Capa 2 con Web Push nativo VAPID (`minishlink/web-push`), `seguridad.push_subscriptions`, `php artisan pos:vapid-keys`, Service Worker `injectManifest` (`frontend/src/sw.ts`) y `EnviarPushOrdenNuevaJob` con auto-limpieza `404`/`410`.
