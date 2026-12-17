@@ -43,9 +43,10 @@ final class CatalogoDataLayerTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        // Solo SYS-CUSTOM debe existir en productos al arrancar producción limpia
-        $this->assertSame(1, Producto::query()->count());
+        // Solo productos de sistema (SYS-CUSTOM y SYS-DELIVERY) existen al arrancar producción limpia
+        $this->assertSame(2, Producto::query()->count());
         $this->assertDatabaseHas('catalogo.productos', ['sku' => 'SYS-CUSTOM']);
+        $this->assertDatabaseHas('catalogo.productos', ['sku' => 'SYS-DELIVERY']);
     }
 
     public function test_scopes_de_producto_por_categoria_y_menu_vigente_sin_duplicar_bebidas(): void

@@ -1,11 +1,25 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { imprimirTicketHtml, imprimirWebSerial } from '../services/printer'
+import {
+  extractMapsUrl,
+  imprimirTicketHtml,
+  imprimirWebSerial,
+  loadPrinterSettings,
+  savePrinterSettings,
+  type PrinterSettings,
+} from '../services/printer'
 import { useCajaStore } from '../stores/caja'
 import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
 
 const ordenesStore = useOrdenesStore()
 const cajaStore = useCajaStore()
+
+const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
+const showPrinterConfig = ref(false)
+
+function updatePrinterSettings(): void {
+  savePrinterSettings(printerSettings.value)
+}
 
 const mensaje = ref<string | null>(null)
 const ordenCancelando = ref<OrdenDetalle | null>(null)
@@ -81,12 +95,12 @@ async function confirmarCobro(): Promise<void> {
 
 async function imprimirEscPos(orden: OrdenDetalle): Promise<void> {
   try {
-    const ok = await imprimirWebSerial(orden)
+    const ok = await imprimirWebSerial(orden, printerSettings.value)
     if (!ok) {
-      imprimirTicketHtml(orden)
+      imprimirTicketHtml(orden, printerSettings.value)
     }
   } catch {
-    imprimirTicketHtml(orden)
+    imprimirTicketHtml(orden, printerSettings.value)
   }
 }
 
@@ -116,12 +130,89 @@ async function sincronizarAhora(): Promise<void> {
         </button>
         <button
           type="button"
+          class="min-h-11 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-amber-200 cursor-pointer"
+          @click="showPrinterConfig = !showPrinterConfig"
+        >
+          🖨️ {{ printerSettings.paperWidth }}
+        </button>
+        <button
+          type="button"
           :disabled="ordenesStore.loading"
           class="min-h-11 rounded-xl border border-stone-700 bg-stone-800 px-3.5 text-xs font-semibold text-stone-200 cursor-pointer"
           @click="ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)"
         >
           Actualizar
         </button>
+      </div>
+    </div>
+
+    <div
+      v-if="showPrinterConfig"
+      class="rounded-2xl border border-birria-ambar/40 bg-stone-900/95 p-4 text-xs text-stone-200 space-y-3"
+    >
+      <div class="flex items-center justify-between">
+        <strong class="text-birria-dorado">Configuración de Impresora Térmica</strong>
+        <button type="button" class="text-stone-400 hover:text-stone-200 cursor-pointer" @click="showPrinterConfig = false">
+          Cerrar
+        </button>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
+        <label class="block space-y-1">
+          <span class="text-stone-400">Ancho rollo</span>
+          <select
+            v-model="printerSettings.paperWidth"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
+            @change="updatePrinterSettings"
+          >
+            <option value="58mm">58mm (32 cols)</option>
+            <option value="80mm">80mm (48 cols)</option>
+          </select>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-stone-400">Método al cobrar</span>
+          <select
+            v-model="printerSettings.printMethod"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
+            @change="updatePrinterSettings"
+          >
+            <option value="html">Navegador / Bluetooth</option>
+            <option value="webserial">ESC/POS USB (WebSerial)</option>
+          </select>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-stone-400">Fuente ESC/POS</span>
+          <select
+            v-model="printerSettings.escPosFont"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
+            @change="updatePrinterSettings"
+          >
+            <option value="A">Font A (Normal)</option>
+            <option value="B">Font B (Compacta)</option>
+          </select>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-stone-400">Baud rate USB</span>
+          <select
+            v-model.number="printerSettings.baudRate"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
+            @change="updatePrinterSettings"
+          >
+            <option :value="9600">9600</option>
+            <option :value="19200">19200</option>
+            <option :value="38400">38400</option>
+            <option :value="115200">115200</option>
+          </select>
+        </label>
+        <div class="flex flex-col justify-center gap-2 pt-3">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input v-model="printerSettings.autoCut" type="checkbox" @change="updatePrinterSettings" />
+            <span>Corte automático</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input v-model="printerSettings.autoPrintOnCharge" type="checkbox" @change="updatePrinterSettings" />
+            <span>Imprimir al cobrar</span>
+          </label>
+        </div>
       </div>
     </div>
 
@@ -174,6 +265,22 @@ async function sincronizarAhora(): Promise<void> {
           </li>
         </ul>
 
+        <div
+          v-if="orden.notas"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-800 bg-stone-950/70 px-3 py-2 text-xs text-stone-300"
+        >
+          <span class="break-words">{{ orden.notas }}</span>
+          <a
+            v-if="extractMapsUrl(orden.notas)"
+            :href="extractMapsUrl(orden.notas) ?? '#'"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex min-h-8 items-center rounded-lg border border-emerald-700/60 bg-emerald-950/70 px-2.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-900/70"
+          >
+            📍 Abrir en Maps
+          </a>
+        </div>
+
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-800">
           <button
             v-if="orden.estado?.codigo === 'ABIERTA' || orden.estado?.codigo === 'EN_COCINA'"
@@ -186,9 +293,9 @@ async function sincronizarAhora(): Promise<void> {
           <button
             type="button"
             class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
-            @click="imprimirTicketHtml(orden)"
+            @click="imprimirTicketHtml(orden, printerSettings)"
           >
-            Ticket 80mm
+            Ticket {{ printerSettings.paperWidth }}
           </button>
           <button
             type="button"

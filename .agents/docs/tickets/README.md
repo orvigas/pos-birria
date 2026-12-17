@@ -24,6 +24,9 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-012](./TKT-012-landing-page-dinamica-menus-promociones.md) | Endpoint Público de Catálogo y Landing Dinámica | Fase 1 | Publicado (`v0.2.0`) |
 | [TKT-014](./TKT-014-whatsapp-bot-meta-cloud-api.md) | Bot WhatsApp Meta Cloud API (FSM Interactivo 6 Estados) | Fase 1.5 | Publicado (`v0.3.0`) |
 | [TKT-015](./TKT-015-notificaciones-tiempo-real-y-web-push-cajero.md) | Alertas en Tiempo Real + Web Push VAPID para Cajero | Fase 1.5 | Publicado (`v0.3.0`) |
+| [TKT-016](./TKT-016-impresion-58mm-y-notas-pos.md) | Impresión Térmica 58mm/80mm Configurable + Notas y Maps en POS | Fase 1.5 | Publicado (`v0.4.0`) |
+| [TKT-017](./TKT-017-bot-whatsapp-flujo-rapido-y-mini-carrito-landing.md) | Bot WhatsApp Rápido (3–5 Pasos) + Mini-Carrito en Landing | Fase 1.5 | Publicado (`v0.4.0`) |
+| [TKT-018](./TKT-018-envio-domicilio-ubicacion-distancia-cuautla.md) | Domicilio con Ubicación GPS/Dirección, Distancia y Tarifas Cuautla | Fase 1.5 | Publicado (`v0.4.0`) |
 | [TKT-F2-01](./TKT-F2-01-capa-datos-inventario.md) | Capa de Datos `inventario` en 5FN (10 tablas) | Fase 2 | Publicado (`v0.3.0`) |
 | [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Aprobado (Planificado) |
 | [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Capa de Datos `finanzas` (Mermas y Gastos) | Fase 3 | Aprobado (Planificado) |

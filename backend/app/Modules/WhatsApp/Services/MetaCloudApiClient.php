@@ -39,6 +39,25 @@ final readonly class MetaCloudApiClient
         ]);
     }
 
+    public function sendLocationRequest(string $to, string $body): bool
+    {
+        return $this->send([
+            'messaging_product' => 'whatsapp',
+            'recipient_type' => 'individual',
+            'to' => $this->normalizeOutboundPhone($to),
+            'type' => 'interactive',
+            'interactive' => [
+                'type' => 'location_request_message',
+                'body' => [
+                    'text' => mb_substr($body, 0, 1024),
+                ],
+                'action' => [
+                    'name' => 'send_location',
+                ],
+            ],
+        ]);
+    }
+
     /**
      * @param  list<array{id: string, title: string}>  $buttons
      */

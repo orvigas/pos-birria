@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generarEscPosTicket, type TicketOrden } from '../services/printer'
+import { escapeHtml, extractMapsUrl, generarEscPosTicket, type TicketOrden } from '../services/printer'
 import { calcularTotalCarritoCentavos, centavosAPesos, type CartItem } from './ordenes'
 
 describe('ordenes store & thermal printer helpers', () => {
@@ -35,7 +35,7 @@ describe('ordenes store & thermal printer helpers', () => {
     expect(centavosAPesos(res.totalCentavos)).toBe('218.50')
   })
 
-  it('genera stream ESC/POS válido con encabezado, folio, ítems y corte de papel', () => {
+  it('genera stream ESC/POS 58mm sin cuchilla (por defecto) y 80mm con corte automático', () => {
     const orden: TicketOrden = {
       folio: 'ORD-20261216-000001',
       creado_en: '2026-12-16T14:30:00Z',
@@ -46,6 +46,7 @@ describe('ordenes store & thermal printer helpers', () => {
       subtotal_mxn: '95.00',
       descuento_mxn: '0.00',
       total_mxn: '95.00',
+      notas: 'Envío a domicilio | https://maps.google.com/?q=18.8182,-98.9691',
       estado: { codigo: 'COBRADA', nombre: 'Cobrada' },
       items: [
         {
@@ -67,13 +68,28 @@ describe('ordenes store & thermal printer helpers', () => {
       ],
     }
 
-    const bytes = generarEscPosTicket(orden)
-    expect(bytes[0]).toBe(0x1b)
-    expect(bytes[1]).toBe(0x40)
-    const text = new TextDecoder().decode(bytes)
-    expect(text).toContain('BIRRIERIA EL MUNECO')
-    expect(text).toContain('ORD-20261216-000001')
-    expect(text).toContain('TOTAL:    $95.00 MXN')
-    expect(text).toContain('Cambio: $5.00')
+    const bytes58 = generarEscPosTicket(orden)
+    expect(bytes58[0]).toBe(0x1b)
+    expect(bytes58[1]).toBe(0x40)
+    // Termina en ESC d 4 (rasgado manual sin cuchilla)
+    expect(bytes58.slice(-3)).toEqual(new Uint8Array([0x1b, 0x64, 0x04]))
+    const text58 = new TextDecoder().decode(bytes58)
+    expect(text58).toContain('BIRRIERIA EL MUNECO')
+    expect(text58).toContain('ORD-20261216-000001')
+    expect(text58).toContain('$95.00 MXN')
+    expect(text58).toContain('Cambio:')
+    expect(text58).toContain('Notas:')
+
+    const bytes80 = generarEscPosTicket(orden, { paperWidth: '80mm', autoCut: true })
+    // Termina en GS V 66 0 (corte parcial)
+    expect(bytes80.slice(-4)).toEqual(new Uint8Array([0x1d, 0x56, 0x42, 0x00]))
+  })
+
+  it('escapa HTML y extrae enlace de Google Maps desde notas', () => {
+    expect(escapeHtml('<script>alert("x")</script>')).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;')
+    expect(extractMapsUrl('Domicilio | https://maps.google.com/?q=18.8182,-98.9691')).toBe(
+      'https://maps.google.com/?q=18.8182,-98.9691',
+    )
+    expect(extractMapsUrl('Sin mapa')).toBeNull()
   })
 })

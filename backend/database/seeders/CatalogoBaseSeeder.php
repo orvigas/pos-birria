@@ -13,6 +13,8 @@ class CatalogoBaseSeeder extends Seeder
 {
     public const SKU_PEDIDO_ESPECIAL = 'SYS-CUSTOM';
 
+    public const SKU_ENVIO_DOMICILIO = 'SYS-DELIVERY';
+
     /** @var list<array{nombre: string, orden_display: int}> */
     public const CATEGORIAS_BASE = [
         ['nombre' => 'Alimentos', 'orden_display' => 1],
@@ -52,6 +54,23 @@ class CatalogoBaseSeeder extends Seeder
             }
 
             $pedidoEspecial->categorias()->syncWithoutDetaching([$categorias['Extras']->id]);
+
+            $envioDomicilio = Producto::withTrashed()->updateOrCreate(
+                ['sku' => self::SKU_ENVIO_DOMICILIO],
+                [
+                    'nombre' => 'Envío a domicilio',
+                    'descripcion' => 'Tarifa de envío calculada por distancia (Cuautla, Morelos).',
+                    'tipo' => TipoProducto::Especial,
+                    'precio_base_mxn' => '0.00',
+                    'tasa_iva' => '0.0000',
+                    'activo' => true,
+                ],
+            );
+            if ($envioDomicilio->trashed()) {
+                $envioDomicilio->restore();
+            }
+
+            $envioDomicilio->categorias()->syncWithoutDetaching([$categorias['Extras']->id]);
         });
     }
 }

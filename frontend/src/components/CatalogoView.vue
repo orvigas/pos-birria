@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { imprimirTicketHtml } from '../services/printer'
+import { imprimirTicket, loadPrinterSettings } from '../services/printer'
 import { useCatalogoStore, type SyncProducto } from '../stores/catalogo'
 import { centavosAPesos, pesosACentavos, useOrdenesStore, type PagoInput } from '../stores/ordenes'
 
@@ -188,7 +188,10 @@ async function confirmarCobroInmediato(): Promise<void> {
       aviso.value = 'Sin conexión: venta cobrada encolada en Dexie para sincronización automática.'
     } else if (res.orden) {
       aviso.value = `Venta ${res.orden.folio} cobrada ($${res.orden.total_mxn}).`
-      imprimirTicketHtml(res.orden)
+      const settings = loadPrinterSettings()
+      if (settings.autoPrintOnCharge) {
+        void imprimirTicket(res.orden, settings)
+      }
     }
   } catch {
     // Error visible en ordenes.error
