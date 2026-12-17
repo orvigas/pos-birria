@@ -1,12 +1,13 @@
 # ==============================================================================
-# pos-birria — Docker Compose de Producción (VPS con Traefik existente)
+# pos-birria — Docker Compose de Producción (VPS Dedicado con Traefik)
 #
-# Convive con el Traefik compartido del VPS en la red externa `traefik-public`
-# (misma convención que /opt/restaurante/deploy/compose.prod.yaml).
+# Reemplaza /opt/restaurante en el VPS Hostinger (1 vCPU / 4 GB RAM).
+# Usa el Traefik compartido del VPS en la red externa `traefik-public`.
 # Ningún servicio publica puertos en el host.
 #
-# Uso en VPS (desde /opt/pos-birria, gestionado por deploy/deploy.sh):
-#   docker compose -f deploy/compose.prod.yaml --env-file .env --env-file state/release.env ps
+# Enrutamiento en dominio único (POS_APP_DOMAIN):
+#   - /api/* y /up  -> pos-api:8000 (priority=200)
+#   - resto         -> pos-frontend:8080 (PWA)
 # ==============================================================================
 name: pos-birria
 
@@ -21,33 +22,50 @@ x-api-env: &api-env
   APP_ENV: production
   APP_DEBUG: "false"
   APP_KEY: ${APP_KEY:?Falta APP_KEY en .env}
-  APP_URL: https://${POS_API_DOMAIN:?Falta POS_API_DOMAIN en .env}
+  APP_URL: https://${POS_APP_DOMAIN:?Falta POS_APP_DOMAIN en .env}
   APP_TIMEZONE: ${APP_TIMEZONE:-America/Mexico_City}
   APP_LOCALE: ${APP_LOCALE:-es}
-  FRONTEND_URL: https://${POS_APP_DOMAIN:?Falta POS_APP_DOMAIN en .env}
+  FRONTEND_URL: https://${POS_APP_DOMAIN}
   CORS_ALLOWED_ORIGINS: https://${POS_APP_DOMAIN}
   SANCTUM_STATEFUL_DOMAINS: ${POS_APP_DOMAIN}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
   LOG_CHANNEL: stderr
   LOG_LEVEL: ${LOG_LEVEL:-warning}
   DB_CONNECTION: pgsql
-  DB_HOST: pos-db
+  DB_HOST: ${COMPOSE_PROJECT_NAME:-pos-birria}-pos-db-1
   DB_PORT: "5432"
   DB_DATABASE: ${DB_DATABASE:?Falta DB_DATABASE en .env}
   DB_USERNAME: ${DB_USERNAME:?Falta DB_USERNAME en .env}
   DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
   REDIS_CLIENT: phpredis
-  REDIS_HOST: pos-redis
+  REDIS_HOST: ${COMPOSE_PROJECT_NAME:-pos-birria}-pos-redis-1
   REDIS_PORT: "6379"
   REDIS_PASSWORD: ${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}
   CACHE_STORE: redis
   QUEUE_CONNECTION: redis
   SESSION_DRIVER: redis
   OCTANE_SERVER: frankenphp
+  POS_SEED_BIRRIA_CATALOGO: ${POS_SEED_BIRRIA_CATALOGO:-false}
+  POS_BOOTSTRAP_ADMIN_EMAIL: ${POS_BOOTSTRAP_ADMIN_EMAIL:-}
+  POS_BOOTSTRAP_ADMIN_PASSWORD: ${POS_BOOTSTRAP_ADMIN_PASSWORD:-}
+  POS_BOOTSTRAP_ADMIN_PIN: ${POS_BOOTSTRAP_ADMIN_PIN:-}
+  POS_BOOTSTRAP_ADMIN_NAME: ${POS_BOOTSTRAP_ADMIN_NAME:-Administrador POS}
 
 services:
   pos-db:
-    image: postgres:16-alpine
+    image: postgres:16.8-alpine
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=40
     environment:
       POSTGRES_DB: ${DB_DATABASE:?Falta DB_DATABASE en .env}
       POSTGRES_USER: ${DB_USERNAME:?Falta DB_USERNAME en .env}
@@ -55,9 +73,9 @@ services:
       TZ: ${APP_TIMEZONE:-America/Mexico_City}
     volumes:
       - pos-db-data:/var/lib/postgresql/data
-      - ../docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     networks:
       - internal
+    mem_limit: 1024m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
@@ -68,14 +86,26 @@ services:
     logging: *logging
 
   pos-redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}"]
+    image: redis:7.4-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 96mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --requirepass
+      - ${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}
     volumes:
       - pos-redis-data:/data
     networks:
       - internal
+    mem_limit: 128m
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -86,7 +116,17 @@ services:
     image: ${POS_API_IMAGE:?Falta POS_API_IMAGE (la pone deploy.sh)}
     profiles:
       - migrate
-    command: ["php", "artisan", "migrate", "--force"]
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        php artisan migrate --force
+        php artisan db:seed --force
+        if [ "$${POS_SEED_BIRRIA_CATALOGO:-false}" = "true" ]; then
+          php artisan db:seed --class=BirriaCatalogoSeeder --force
+        fi
+        php artisan pos:bootstrap-admin
     environment:
       <<: *api-env
     networks:
@@ -94,6 +134,15 @@ services:
     depends_on:
       pos-db:
         condition: service_healthy
+      pos-redis:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/storage/framework/cache/data
+      - /app/storage/framework/sessions
+      - /app/storage/framework/views
+      - /app/storage/logs
     cap_drop:
       - ALL
     security_opt:
@@ -112,13 +161,21 @@ services:
         condition: service_healthy
       pos-redis:
         condition: service_healthy
+    mem_limit: 768m
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/storage/framework/cache/data
+      - /app/storage/framework/sessions
+      - /app/storage/framework/views
+      - /app/storage/logs
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 15s
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -130,22 +187,26 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}"
       - "traefik.http.services.pos-birria-api.loadbalancer.server.port=8000"
-      # HTTPS
-      - "traefik.http.routers.pos-birria-api.rule=Host(`${POS_API_DOMAIN:?Falta POS_API_DOMAIN en .env}`)"
+      # HTTPS (/api/* y /up en dominio único con prioridad 200)
+      - "traefik.http.routers.pos-birria-api.rule=Host(`${POS_APP_DOMAIN:?Falta POS_APP_DOMAIN en .env}`) && (PathPrefix(`/api`) || Path(`/up`))"
+      - "traefik.http.routers.pos-birria-api.priority=200"
       - "traefik.http.routers.pos-birria-api.entrypoints=${TRAEFIK_ENTRYPOINT_HTTPS:-websecure}"
       - "traefik.http.routers.pos-birria-api.tls=true"
       - "traefik.http.routers.pos-birria-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
       - "traefik.http.routers.pos-birria-api.service=pos-birria-api"
-      # HTTP -> 301 HTTPS
-      - "traefik.http.routers.pos-birria-api-http.rule=Host(`${POS_API_DOMAIN}`)"
+      # HTTP -> 301 HTTPS (middleware propio desacoplado)
+      - "traefik.http.routers.pos-birria-api-http.rule=Host(`${POS_APP_DOMAIN}`) && (PathPrefix(`/api`) || Path(`/up`))"
+      - "traefik.http.routers.pos-birria-api-http.priority=200"
       - "traefik.http.routers.pos-birria-api-http.entrypoints=${TRAEFIK_ENTRYPOINT_HTTP:-web}"
-      - "traefik.http.routers.pos-birria-api-http.middlewares=pos-birria-https"
+      - "traefik.http.routers.pos-birria-api-http.middlewares=pos-birria-api-https"
       - "traefik.http.routers.pos-birria-api-http.service=pos-birria-api"
-      - "traefik.http.middlewares.pos-birria-https.redirectscheme.scheme=https"
-      - "traefik.http.middlewares.pos-birria-https.redirectscheme.permanent=true"
+      - "traefik.http.middlewares.pos-birria-api-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.pos-birria-api-https.redirectscheme.permanent=true"
 
   pos-worker:
     image: ${POS_API_IMAGE:?Falta POS_API_IMAGE (la pone deploy.sh)}
+    profiles:
+      - worker
     command: ["php", "artisan", "queue:work", "redis", "--queue=outbox,default", "--sleep=3", "--tries=3", "--max-time=3600"]
     environment:
       <<: *api-env
@@ -156,17 +217,19 @@ services:
         condition: service_healthy
       pos-redis:
         condition: service_healthy
+    mem_limit: 384m
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/storage/framework/cache/data
+      - /app/storage/framework/sessions
+      - /app/storage/framework/views
+      - /app/storage/logs
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
-    healthcheck:
-      test: ["CMD-SHELL", "php artisan queue:monitor redis:default,redis:outbox --max=1000 >/dev/null 2>&1 || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
     restart: unless-stopped
     logging: *logging
 
@@ -174,6 +237,7 @@ services:
     image: ${POS_FRONTEND_IMAGE:?Falta POS_FRONTEND_IMAGE (la pone deploy.sh)}
     networks:
       - traefik
+    mem_limit: 64m
     read_only: true
     tmpfs:
       - /tmp
@@ -203,11 +267,13 @@ services:
       - "traefik.http.routers.pos-birria-frontend.tls=true"
       - "traefik.http.routers.pos-birria-frontend.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
       - "traefik.http.routers.pos-birria-frontend.service=pos-birria-frontend"
-      # HTTP -> 301 HTTPS
+      # HTTP -> 301 HTTPS (middleware propio desacoplado)
       - "traefik.http.routers.pos-birria-frontend-http.rule=Host(`${POS_APP_DOMAIN}`)"
       - "traefik.http.routers.pos-birria-frontend-http.entrypoints=${TRAEFIK_ENTRYPOINT_HTTP:-web}"
-      - "traefik.http.routers.pos-birria-frontend-http.middlewares=pos-birria-https"
+      - "traefik.http.routers.pos-birria-frontend-http.middlewares=pos-birria-frontend-https"
       - "traefik.http.routers.pos-birria-frontend-http.service=pos-birria-frontend"
+      - "traefik.http.middlewares.pos-birria-frontend-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.pos-birria-frontend-https.redirectscheme.permanent=true"
 
 networks:
   internal:

@@ -4,6 +4,11 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
+### Added
+- (`TKT-009`) Hardening de infraestructura VPS para reemplazo limpio de `restaurante`: `navigateFallbackDenylist` en Workbox, cabeceras de seguridad + HSTS en todos los `location` de `frontend/nginx.conf`, `php artisan route:cache` + `/api/v1/health` en `backend/Dockerfile`, comando idempotente `pos:bootstrap-admin` + `config/pos.php`, `deploy/compose.prod.yaml` endurecido (dominio único sin CORS, tuning PG16/Redis7 + `mem_limit`, `read_only: true` en `pos-api`, `REDISCLI_AUTH`, `pos-worker` en perfil `worker`, middlewares HTTPS desacoplados, sin mount roto `initdb`), `deploy/deploy.sh` mejorado, `deploy/backup.sh` (`pg_dump` + `age` + R2 + Healthchecks.io), runbook `despliegue-vps-reemplazo.md` y `.github/workflows/deploy-vps.yml` condicionado a CI en verde.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

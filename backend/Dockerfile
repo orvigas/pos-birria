@@ -54,6 +54,7 @@ RUN rm -f bootstrap/cache/*.php \
                 storage/logs \
                 bootstrap/cache \
     && php artisan package:discover --ansi \
+    && php artisan route:cache --ansi \
     && chown -R www-data:www-data storage bootstrap/cache
 
 USER www-data
@@ -61,6 +62,6 @@ USER www-data
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1
+  CMD curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null || exit 1
 
 CMD ["php", "artisan", "octane:frankenphp", "--host=0.0.0.0", "--port=8000", "--workers=2", "--max-requests=500"]
