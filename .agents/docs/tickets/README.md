@@ -33,7 +33,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-022](./TKT-022-validacion-manual-comprobante-pos-y-eta.md) | Validación Manual en POS, Tiempo Dinámico y Notificación WhatsApp | Fase 1.5 | Publicado (`v0.5.0`) |
 | [TKT-023](./TKT-023-hardening-config-pos-y-purga-comprobantes.md) | Hardening POS Dinámico, Aviso de Cierre y Purga de Comprobantes | Fase 1.5 | Publicado (`v0.5.1`) |
 | [TKT-F2-01](./TKT-F2-01-capa-datos-inventario.md) | Capa de Datos `inventario` en 5FN (10 tablas) | Fase 2 | Publicado (`v0.3.0`) |
-| [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Aprobado (Planificado) |
+| [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Documentado (en `develop`) |
 | [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Capa de Datos `finanzas` (Mermas y Gastos) | Fase 3 | Aprobado (Planificado) |
 
 ---
