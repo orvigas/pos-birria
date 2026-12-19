@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  agruparProductosPorMenu,
   filtrarProductosCatalogo,
+  resolverMenusPorHorario,
   resolverMenuVigente,
   type CatalogoSnapshot,
 } from './catalogo'
@@ -29,26 +31,30 @@ const snapshotFixture: CatalogoSnapshot = {
   ],
   menus: [
     {
-      id: 10,
-      nombre: 'Menú Birria',
-      descripcion: null,
+      id: 20,
+      nombre: 'Menú Molotes',
+      descripcion: 'Entre semana',
+      orden_display: 2,
       productos: [
-        { producto_id: 100, precio_menu_mxn: null, orden_display: 1, activo: true },
-        { producto_id: 200, precio_menu_mxn: '35.00', orden_display: 2, activo: true },
+        { producto_id: 200, precio_menu_mxn: '38.00', orden_display: 1, activo: true },
+        { producto_id: 300, precio_menu_mxn: null, orden_display: 2, activo: true },
       ],
     },
     {
-      id: 20,
-      nombre: 'Menú Molotes',
-      descripcion: null,
+      id: 10,
+      nombre: 'Menú Birria',
+      descripcion: 'Fin de semana',
+      orden_display: 1,
       productos: [
-        { producto_id: 200, precio_menu_mxn: '38.00', orden_display: 1, activo: true },
+        { producto_id: 100, precio_menu_mxn: null, orden_display: 1, activo: true },
+        { producto_id: 200, precio_menu_mxn: '35.00', orden_display: 2, activo: true },
       ],
     },
   ],
   categorias: [
     { id: 1, nombre: 'Alimentos', orden_display: 1 },
     { id: 2, nombre: 'Bebidas', orden_display: 2 },
+    { id: 3, nombre: 'Extras', orden_display: 3 },
   ],
   productos: [
     {
@@ -77,6 +83,45 @@ const snapshotFixture: CatalogoSnapshot = {
       combo_items: [],
       combo_grupos: [],
     },
+    {
+      id: 300,
+      sku: 'MOL-01',
+      nombre: 'Molote de Papa',
+      descripcion: null,
+      tipo: 'simple',
+      precio_base_mxn: '25.00',
+      tasa_iva: '0.0000',
+      categoria_ids: [1],
+      modificador_ids: [],
+      combo_items: [],
+      combo_grupos: [],
+    },
+    {
+      id: 400,
+      sku: 'SIN-01',
+      nombre: 'Postre sin menú',
+      descripcion: null,
+      tipo: 'simple',
+      precio_base_mxn: '40.00',
+      tasa_iva: '0.0000',
+      categoria_ids: [1],
+      modificador_ids: [],
+      combo_items: [],
+      combo_grupos: [],
+    },
+    {
+      id: 500,
+      sku: 'SYS-CUSTOM',
+      nombre: 'Pedido Especial',
+      descripcion: null,
+      tipo: 'especial',
+      precio_base_mxn: '0.00',
+      tasa_iva: '0.0000',
+      categoria_ids: [3],
+      modificador_ids: [],
+      combo_items: [],
+      combo_grupos: [],
+    },
   ],
   modificadores: [],
 }
@@ -90,10 +135,52 @@ describe('catalogo offline helpers', () => {
     expect(resolverMenuVigente(snapshotFixture, miercoles3pm)).toEqual([20])
   })
 
+  it('resuelve menús por horario de turno abierto', () => {
+    expect(resolverMenusPorHorario(snapshotFixture, 2)).toEqual([20])
+    expect(resolverMenusPorHorario(snapshotFixture, 999)).toEqual([])
+    expect(resolverMenusPorHorario(snapshotFixture, null)).toEqual([])
+  })
+
   it('aplica precio_menu_mxn override y filtra por categoría', () => {
     const enMolotes = filtrarProductosCatalogo(snapshotFixture, [20], 2, '')
     expect(enMolotes).toHaveLength(1)
     expect(enMolotes[0].nombre).toBe('Agua 1L')
     expect(enMolotes[0].precio_efectivo_mxn).toBe('38.00')
+  })
+
+  it('agrupa por menú conservando productos compartidos en cada menú con su precio y menu_id', () => {
+    // Vigente: Menú Molotes (id 20), vista Todos los menús (menuSeleccionadoId = null)
+    const grupos = agruparProductosPorMenu(snapshotFixture, [20], null, null, '')
+
+    // Orden: Menú vigente primero (Molotes), luego Birria (orden_display 1), luego Sin menú, luego Especiales
+    expect(grupos.map((g) => g.nombre)).toEqual([
+      'Menú Molotes',
+      'Menú Birria',
+      'Sin menú asignado',
+      'Especiales / Sistema',
+    ])
+    expect(grupos[0].es_vigente).toBe(true)
+    expect(grupos[1].es_vigente).toBe(false)
+
+    // Agua 1L aparece en AMBOS menús con su precio_menu_mxn y menu_id propios
+    const aguaMolotes = grupos[0].productos.find((p) => p.id === 200)
+    const aguaBirria = grupos[1].productos.find((p) => p.id === 200)
+    expect(aguaMolotes?.menu_id).toBe(20)
+    expect(aguaMolotes?.precio_efectivo_mxn).toBe('38.00')
+    expect(aguaBirria?.menu_id).toBe(10)
+    expect(aguaBirria?.precio_efectivo_mxn).toBe('35.00')
+
+    // Especiales llevan menu_id null
+    expect(grupos[3].productos[0].sku).toBe('SYS-CUSTOM')
+    expect(grupos[3].productos[0].menu_id).toBeNull()
+  })
+
+  it('combina filtro de menú específico con categoría y búsqueda', () => {
+    const soloBirriaBebidas = agruparProductosPorMenu(snapshotFixture, [10], 10, 2, 'agua')
+    expect(soloBirriaBebidas).toHaveLength(1)
+    expect(soloBirriaBebidas[0].menu_id).toBe(10)
+    expect(soloBirriaBebidas[0].productos).toHaveLength(1)
+    expect(soloBirriaBebidas[0].productos[0].nombre).toBe('Agua 1L')
+    expect(soloBirriaBebidas[0].productos[0].precio_efectivo_mxn).toBe('35.00')
   })
 })

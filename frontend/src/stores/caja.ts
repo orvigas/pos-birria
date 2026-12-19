@@ -64,6 +64,7 @@ export const useCajaStore = defineStore('caja', () => {
         await posDb.active_shift.put({
           id: turno.id,
           terminalId: String(turno.terminal_id),
+          horarioId: turno.horario_id ?? null,
           openedAt: turno.abierto_en ?? new Date().toISOString(),
           openingAmountCents: Math.round(Number(turno.fondo_inicial_mxn) * 100),
         })
@@ -194,6 +195,18 @@ export const useCajaStore = defineStore('caja', () => {
     }
   }
 
+  async function obtenerHorarioIdOffline(): Promise<number | null> {
+    if (turnoActivo.value?.horario_id) {
+      return turnoActivo.value.horario_id
+    }
+    try {
+      const shift = await posDb.active_shift.toCollection().first()
+      return shift?.horarioId ?? null
+    } catch {
+      return null
+    }
+  }
+
   return {
     turnoActivo,
     ultimoCierre,
@@ -202,6 +215,7 @@ export const useCajaStore = defineStore('caja', () => {
     error,
     cargarHorarios,
     cargarTurnoActivo,
+    obtenerHorarioIdOffline,
     abrirTurno,
     registrarMovimiento,
     cerrarTurno,

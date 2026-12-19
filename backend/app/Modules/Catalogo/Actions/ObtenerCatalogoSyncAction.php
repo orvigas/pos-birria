@@ -41,7 +41,11 @@ final readonly class ObtenerCatalogoSyncAction
     private function buildPayload(int $version, ?CarbonInterface $since): array
     {
         $horariosQuery = Horario::query()->activos()->with(['dias', 'menus:id'])->orderBy('nombre');
-        $menusQuery = Menu::query()->activos()->with(['productos' => fn ($q) => $q->select('catalogo.productos.id')])->orderBy('nombre');
+        $menusQuery = Menu::query()
+            ->activos()
+            ->with(['productos' => fn ($q) => $q->select('catalogo.productos.id')])
+            ->orderBy('orden_display')
+            ->orderBy('nombre');
         $categoriasQuery = Categoria::query()->activas()->ordenados();
         $modificadoresQuery = Modificador::query()->activos()->orderBy('nombre');
         $productosQuery = Producto::query()
@@ -77,6 +81,7 @@ final readonly class ObtenerCatalogoSyncAction
             'id' => $m->id,
             'nombre' => $m->nombre,
             'descripcion' => $m->descripcion,
+            'orden_display' => (int) $m->orden_display,
             'productos' => $m->productos->map(static function (Producto $p): array {
                 /** @var MenuProducto $pivot */
                 $pivot = $p->pivot;
