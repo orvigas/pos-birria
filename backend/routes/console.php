@@ -14,3 +14,7 @@ Schedule::command('pos:purgar-comprobantes --dias=90')
     ->weekly()
     ->sundays()
     ->at('04:00');
+
+Schedule::command('pos:procesar-outbox-inventario --limit=100')
+    ->everyMinute()
+    ->withoutOverlapping();

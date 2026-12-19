@@ -18,6 +18,7 @@ export interface PendingSaleRecord {
 export interface ActiveShiftRecord {
   id: number
   terminalId: string
+  horarioId?: number | null
   openedAt: string
   openingAmountCents: number
 }

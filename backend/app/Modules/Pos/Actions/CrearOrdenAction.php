@@ -190,6 +190,7 @@ final readonly class CrearOrdenAction
                         $menuProd = MenuProducto::query()
                             ->where('menu_id', $menuId)
                             ->where('producto_id', $producto->id)
+                            ->where('activo', true)
                             ->first();
                         if ($menuProd !== null && $menuProd->precio_menu_mxn !== null) {
                             /** @var numeric-string $precioBase */

@@ -53,7 +53,12 @@ final class CatalogoApiTest extends TestCase
         $this->assertIsString($etag);
         $this->assertStringStartsWith('W/"', $etag);
 
-        // Validar que el snapshot incluye combos fijos y grupos elegibles
+        // Validar que el snapshot incluye orden_display en menús y combos fijos/grupos elegibles
+        /** @var list<array<string, mixed>> $menus */
+        $menus = $primera->json('data.menus');
+        $this->assertNotEmpty($menus);
+        $this->assertArrayHasKey('orden_display', $menus[0]);
+
         /** @var list<array<string, mixed>> $productos */
         $productos = $primera->json('data.productos');
         $comboSemana = collect($productos)->firstWhere('nombre', 'Combo Entre Semana');

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { posDb } from '../db/dexie'
 import { apiFetchConditional, ApiError } from '../services/api'
 import { useAuthStore } from './auth'
+import { useCajaStore } from './caja'
 
 export interface SyncHorario {
   id: number
@@ -24,6 +25,7 @@ export interface SyncMenu {
   id: number
   nombre: string
   descripcion: string | null
+  orden_display?: number
   productos: SyncMenuProducto[]
 }
 
@@ -90,7 +92,41 @@ export interface ProductoConPrecio extends SyncProducto {
   orden_display: number
 }
 
+export interface ProductoEnMenu extends ProductoConPrecio {
+  menu_id: number | null
+  menu_nombre: string | null
+}
+
+export interface GrupoMenuCatalogo {
+  key: string
+  menu_id: number | null
+  nombre: string
+  descripcion: string | null
+  es_vigente: boolean
+  es_especial: boolean
+  productos: ProductoEnMenu[]
+}
+
+export interface MenuChipResumen {
+  id: number
+  nombre: string
+  es_vigente: boolean
+  total_productos: number
+}
+
 const CACHE_KEY = 'catalogo_snapshot_v1'
+
+/**
+ * Resuelve los IDs de menús asociados a un horario específico (p. ej. turno abierto en caja).
+ */
+export function resolverMenusPorHorario(
+  snapshot: CatalogoSnapshot,
+  horarioId: number | null | undefined,
+): number[] {
+  if (!horarioId) return []
+  const horario = snapshot.horarios.find((h) => h.id === horarioId)
+  return horario ? [...horario.menu_ids] : []
+}
 
 /**
  * Resuelve los IDs de menús vigentes localmente según día ISO (1=Lun..7=Dom) y hora HH:MM:SS.
@@ -118,6 +154,156 @@ export function resolverMenuVigente(snapshot: CatalogoSnapshot, fecha: Date): nu
   }
 
   return Array.from(menuIds)
+}
+
+function coincideCategoriaYBusqueda(
+  p: SyncProducto,
+  categoriaId: number | null,
+  term: string,
+): boolean {
+  if (categoriaId !== null && !p.categoria_ids.includes(categoriaId)) {
+    return false
+  }
+  if (term !== '' && !p.nombre.toLowerCase().includes(term)) {
+    return false
+  }
+  return true
+}
+
+function ordenarMenus(menus: SyncMenu[], vigentesSet: Set<number>): SyncMenu[] {
+  return [...menus].sort((a, b) => {
+    const aVig = vigentesSet.has(a.id) ? 0 : 1
+    const bVig = vigentesSet.has(b.id) ? 0 : 1
+    if (aVig !== bVig) return aVig - bVig
+    const aOrd = a.orden_display ?? 100
+    const bOrd = b.orden_display ?? 100
+    if (aOrd !== bOrd) return aOrd - bOrd
+    return a.nombre.localeCompare(b.nombre)
+  })
+}
+
+/**
+ * Agrupa productos por menú respetando pertenencia M:N (productos compartidos como agua/refresco
+ * aparecen dentro de cada menú al que pertenecen con su precio_menu_mxn y menu_id propios).
+ */
+export function agruparProductosPorMenu(
+  snapshot: CatalogoSnapshot,
+  menuIdsVigentes: number[],
+  menuSeleccionadoId: number | null,
+  categoriaId: number | null,
+  busqueda: string,
+): GrupoMenuCatalogo[] {
+  const term = busqueda.trim().toLowerCase()
+  const vigentesSet = new Set<number>(menuIdsVigentes)
+  const productoPorId = new Map<number, SyncProducto>(snapshot.productos.map((p) => [p.id, p]))
+  const productosAsignadosAlgunMenu = new Set<number>()
+
+  for (const menu of snapshot.menus) {
+    for (const mp of menu.productos) {
+      if (mp.activo) {
+        productosAsignadosAlgunMenu.add(mp.producto_id)
+      }
+    }
+  }
+
+  const menusFiltrados =
+    menuSeleccionadoId !== null
+      ? snapshot.menus.filter((m) => m.id === menuSeleccionadoId)
+      : ordenarMenus(snapshot.menus, vigentesSet)
+
+  const grupos: GrupoMenuCatalogo[] = []
+
+  for (const menu of menusFiltrados) {
+    const productosDelMenu: ProductoEnMenu[] = []
+
+    for (const mp of menu.productos) {
+      if (!mp.activo) continue
+      const prod = productoPorId.get(mp.producto_id)
+      if (!prod || prod.tipo === 'especial') continue
+      if (!coincideCategoriaYBusqueda(prod, categoriaId, term)) continue
+
+      productosDelMenu.push({
+        ...prod,
+        precio_efectivo_mxn: mp.precio_menu_mxn ?? prod.precio_base_mxn,
+        orden_display: mp.orden_display,
+        menu_id: menu.id,
+        menu_nombre: menu.nombre,
+      })
+    }
+
+    productosDelMenu.sort(
+      (a, b) => a.orden_display - b.orden_display || a.nombre.localeCompare(b.nombre),
+    )
+
+    if (productosDelMenu.length > 0) {
+      grupos.push({
+        key: `menu-${menu.id}`,
+        menu_id: menu.id,
+        nombre: menu.nombre,
+        descripcion: menu.descripcion,
+        es_vigente: vigentesSet.has(menu.id),
+        es_especial: false,
+        productos: productosDelMenu,
+      })
+    }
+  }
+
+  // Productos simple/combo sin menú asignado: visibles bajo "Todos los menús" para evitar que queden ocultos
+  if (menuSeleccionadoId === null) {
+    const sinMenu: ProductoEnMenu[] = snapshot.productos
+      .filter(
+        (p) =>
+          p.tipo !== 'especial' &&
+          !productosAsignadosAlgunMenu.has(p.id) &&
+          coincideCategoriaYBusqueda(p, categoriaId, term),
+      )
+      .map((p) => ({
+        ...p,
+        precio_efectivo_mxn: p.precio_base_mxn,
+        orden_display: 999,
+        menu_id: null,
+        menu_nombre: null,
+      }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre))
+
+    if (sinMenu.length > 0) {
+      grupos.push({
+        key: 'sin-menu',
+        menu_id: null,
+        nombre: 'Sin menú asignado',
+        descripcion: null,
+        es_vigente: false,
+        es_especial: false,
+        productos: sinMenu,
+      })
+    }
+  }
+
+  // Productos especiales del sistema (SYS-CUSTOM, SYS-DELIVERY) siempre accesibles
+  const especiales: ProductoEnMenu[] = snapshot.productos
+    .filter((p) => p.tipo === 'especial' && coincideCategoriaYBusqueda(p, categoriaId, term))
+    .map((p) => ({
+      ...p,
+      precio_efectivo_mxn: p.precio_base_mxn,
+      orden_display: 999,
+      menu_id: null,
+      menu_nombre: null,
+    }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+
+  if (especiales.length > 0) {
+    grupos.push({
+      key: 'especiales-sistema',
+      menu_id: null,
+      nombre: 'Especiales / Sistema',
+      descripcion: null,
+      es_vigente: false,
+      es_especial: true,
+      productos: especiales,
+    })
+  }
+
+  return grupos
 }
 
 export function filtrarProductosCatalogo(
@@ -149,22 +335,13 @@ export function filtrarProductosCatalogo(
 
   return snapshot.productos
     .filter((p) => {
-      // SYS-CUSTOM (especial) siempre disponible; los demás si están en el menú activo (o todos si no hay menú asignado)
       const enMenu =
         p.tipo === 'especial' ||
         precioPorProducto.size === 0 ||
         precioPorProducto.has(p.id)
       if (!enMenu) return false
 
-      if (categoriaId !== null && !p.categoria_ids.includes(categoriaId)) {
-        return false
-      }
-
-      if (term !== '' && !p.nombre.toLowerCase().includes(term)) {
-        return false
-      }
-
-      return true
+      return coincideCategoriaYBusqueda(p, categoriaId, term)
     })
     .map((p) => {
       const meta = precioPorProducto.get(p.id)
@@ -181,6 +358,9 @@ export const useCatalogoStore = defineStore('catalogo', () => {
   const snapshot = ref<CatalogoSnapshot | null>(null)
   const etag = ref<string | null>(null)
   const lastSyncedAt = ref<string | null>(null)
+  const menuSeleccionadoId = ref<number | null>(null)
+  const menuInicializado = ref(false)
+  const horarioIdOffline = ref<number | null>(null)
   const categoriaSeleccionadaId = ref<number | null>(null)
   const busqueda = ref('')
   const loading = ref(false)
@@ -188,9 +368,52 @@ export const useCatalogoStore = defineStore('catalogo', () => {
 
   const categorias = computed(() => snapshot.value?.categorias ?? [])
 
-  const menuIdsVigentes = computed(() =>
-    snapshot.value ? resolverMenuVigente(snapshot.value, new Date()) : [],
-  )
+  const menuIdsVigentes = computed(() => {
+    if (!snapshot.value) return []
+    const caja = useCajaStore()
+    const horarioId = caja.turnoActivo?.horario_id ?? horarioIdOffline.value
+    const porTurno = resolverMenusPorHorario(snapshot.value, horarioId)
+    if (porTurno.length > 0) return porTurno
+    return resolverMenuVigente(snapshot.value, new Date())
+  })
+
+  const menusDisponibles = computed<MenuChipResumen[]>(() => {
+    if (!snapshot.value) return []
+    const term = busqueda.value.trim().toLowerCase()
+    const vigentesSet = new Set<number>(menuIdsVigentes.value)
+    const productoPorId = new Map<number, SyncProducto>(
+      snapshot.value.productos.map((p) => [p.id, p]),
+    )
+
+    return ordenarMenus(snapshot.value.menus, vigentesSet).map((menu) => {
+      let count = 0
+      for (const mp of menu.productos) {
+        if (!mp.activo) continue
+        const prod = productoPorId.get(mp.producto_id)
+        if (!prod || prod.tipo === 'especial') continue
+        if (coincideCategoriaYBusqueda(prod, categoriaSeleccionadaId.value, term)) {
+          count++
+        }
+      }
+      return {
+        id: menu.id,
+        nombre: menu.nombre,
+        es_vigente: vigentesSet.has(menu.id),
+        total_productos: count,
+      }
+    })
+  })
+
+  const gruposPorMenu = computed<GrupoMenuCatalogo[]>(() => {
+    if (!snapshot.value) return []
+    return agruparProductosPorMenu(
+      snapshot.value,
+      menuIdsVigentes.value,
+      menuSeleccionadoId.value,
+      categoriaSeleccionadaId.value,
+      busqueda.value,
+    )
+  })
 
   const productosVisibles = computed(() => {
     if (!snapshot.value) return []
@@ -201,6 +424,30 @@ export const useCatalogoStore = defineStore('catalogo', () => {
       busqueda.value,
     )
   })
+
+  function seleccionarMenu(menuId: number | null): void {
+    menuSeleccionadoId.value = menuId
+    menuInicializado.value = true
+  }
+
+  async function inicializarMenuPorTurno(horarioId?: number | null): Promise<void> {
+    const caja = useCajaStore()
+    if (horarioId !== undefined) {
+      horarioIdOffline.value = horarioId
+    } else if (!caja.turnoActivo?.horario_id) {
+      horarioIdOffline.value = await caja.obtenerHorarioIdOffline()
+    }
+
+    if (!snapshot.value || menuInicializado.value) return
+
+    const vigentes = menuIdsVigentes.value
+    if (vigentes.length === 1 && snapshot.value.menus.some((m) => m.id === vigentes[0])) {
+      menuSeleccionadoId.value = vigentes[0] ?? null
+    } else {
+      menuSeleccionadoId.value = null
+    }
+    menuInicializado.value = true
+  }
 
   async function hidratarDesdeDexie(): Promise<void> {
     try {
@@ -242,6 +489,14 @@ export const useCatalogoStore = defineStore('catalogo', () => {
         etag.value = res.etag
         lastSyncedAt.value = res.data.data.synced_at
 
+        // Si el menú previamente seleccionado ya no existe tras sync, volver a Todos
+        if (
+          menuSeleccionadoId.value !== null &&
+          !res.data.data.menus.some((m) => m.id === menuSeleccionadoId.value)
+        ) {
+          menuSeleccionadoId.value = null
+        }
+
         try {
           await posDb.catalog.put({
             key: CACHE_KEY,
@@ -270,13 +525,18 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     snapshot,
     etag,
     lastSyncedAt,
+    menuSeleccionadoId,
     categoriaSeleccionadaId,
     busqueda,
     loading,
     error,
     categorias,
     menuIdsVigentes,
+    menusDisponibles,
+    gruposPorMenu,
     productosVisibles,
+    seleccionarMenu,
+    inicializarMenuPorTurno,
     hidratarDesdeDexie,
     sincronizarCatalogo,
   }
