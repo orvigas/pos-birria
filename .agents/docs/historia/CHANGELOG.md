@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
 ### Added
 - (`TKT-023`) Endurecimiento operativo de Fase 1.5: servicio offline-first `businessConfig.ts` (`/api/v1/publico/configuracion` con Weak `ETag`/`304` + `localStorage`) para nombre/dirección dinámicos en el header del POS (`App.vue`) y tickets 58mm/80mm (`printer.ts`); advertencia en `CajaView.vue` si hay comprobantes `PENDIENTE_PAGO` al cerrar turno; comando `php artisan pos:purgar-comprobantes --dias=90` (programado semanalmente en `routes/console.php`) y colas `whatsapp,push` + volumen `pos-private` en `compose.yaml` local.
 
