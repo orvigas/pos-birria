@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Added
 - (`TKT-019`) Módulo 5FN `configuracion` (`configuracion.secciones` + `configuracion.parametros` con Soft Delete/Blameable/Auditable), `ConfiguracionBaseSeeder` (`firstOrCreate` sin sobrescribir producción), permiso `configuracion.gestionar`, `ConfiguracionService` Octane-safe con caché versionada en Redis, endpoints Admin (`/configuracion/bloques`, `/parametros/lote`, CRUD secciones/parámetros) y públicos (`/publico/configuracion` + embebido en `/publico/catalogo`).
 - (`TKT-020`) Panel dinámico `ConfiguracionPanel.vue` en `AdminView.vue` (renderiza bloques solo para secciones con ≥ 1 parámetro activo, controles tipados y switches booleanos + alta de secciones/parámetros) y deshardcodeo de Landing (`landing/src/App.vue`), `DeliveryQuoteService` (coords, ciudad geocoding, tarifas y cache keys con origen) y `WhatsAppConversationService`.
