@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { fetchOrderAlerts } from '../services/notifications'
 import { useAuthStore } from '../stores/auth'
 import { calcularDiferenciaMxn, useCajaStore } from '../stores/caja'
 
 const auth = useAuthStore()
 const caja = useCajaStore()
+const pendientesPagoWhatsapp = ref(0)
 
 // Form Abrir Turno
 const horarioId = ref<number>(0)
@@ -32,6 +34,14 @@ onMounted(async () => {
   await Promise.all([caja.cargarHorarios(), caja.cargarTurnoActivo()])
   if (caja.horarios.length > 0 && horarioId.value === 0) {
     horarioId.value = caja.horarios[0].id
+  }
+  if (caja.turnoActivo && auth.token) {
+    try {
+      const res = await fetchOrderAlerts(auth.token, auth.terminal?.id ?? null, null)
+      pendientesPagoWhatsapp.value = res.data?.data.pendientes_pago_whatsapp ?? 0
+    } catch {
+      pendientesPagoWhatsapp.value = 0
+    }
   }
 })
 
@@ -235,6 +245,12 @@ async function handleCerrarTurno() {
         <!-- Cerrar Turno -->
         <div class="rounded-2xl border border-stone-800 bg-stone-900/95 p-5">
           <h3 class="text-base font-bold text-stone-100">Arqueo y Cierre de Turno</h3>
+          <p
+            v-if="pendientesPagoWhatsapp > 0"
+            class="mt-3 rounded-xl border border-amber-600/70 bg-amber-950/70 px-3 py-2 text-xs font-semibold text-amber-200"
+          >
+            ⚠️ Hay {{ pendientesPagoWhatsapp }} comprobante(s) de WhatsApp pendiente(s) de validar en este turno. Revísalo(s) en la pestaña Órdenes antes de cerrar caja.
+          </p>
           <form class="mt-4 space-y-3" @submit.prevent="handleCerrarTurno">
             <input
               v-model="efectivoContado"

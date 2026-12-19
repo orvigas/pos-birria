@@ -1,3 +1,5 @@
+import { loadBusinessConfig } from './businessConfig'
+
 export interface TicketItem {
   nombre_snapshot: string
   cantidad: number
@@ -178,6 +180,7 @@ export function generarEscPosTicket(
   overrideSettings?: Partial<PrinterSettings>,
 ): Uint8Array {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
+  const business = loadBusinessConfig()
   const cols = resolveColumns(settings)
   const divider = '-'.repeat(cols)
   const out: number[] = []
@@ -186,8 +189,15 @@ export function generarEscPosTicket(
   out.push(ESC, 0x40, ESC, 0x4d, settings.escPosFont === 'B' ? 0x01 : 0x00)
   // Center + Bold
   out.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01)
-  out.push(...toAsciiBytes('BIRRIERIA EL MUNECO\n'))
+  for (const line of wrapText(business.nombre.toUpperCase(), cols)) {
+    out.push(...toAsciiBytes(`${line}\n`))
+  }
   out.push(ESC, 0x45, 0x00)
+  if (business.direccion !== '') {
+    for (const line of wrapText(business.direccion, cols)) {
+      out.push(...toAsciiBytes(`${line}\n`))
+    }
+  }
   out.push(...toAsciiBytes(`Folio: ${orden.folio}\n`))
   out.push(...toAsciiBytes(`Fecha: ${new Date(orden.creado_en).toLocaleString('es-MX')}\n`))
   if (orden.canal_venta) {
@@ -291,6 +301,7 @@ export function imprimirTicketHtml(
   overrideSettings?: Partial<PrinterSettings>,
 ): void {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
+  const business = loadBusinessConfig()
   const is58 = settings.paperWidth === '58mm'
   const winWidth = is58 ? 240 : 340
   const pageSize = is58 ? '58mm auto' : '80mm auto'
@@ -343,7 +354,8 @@ export function imprimirTicketHtml(
     hr { border: 0; border-top: 1px dashed #000; margin: 5px 0; }
   </style></head><body>
     <div style="text-align:center;">
-      <strong>BIRRIERÍA EL MUÑECO</strong><br/>
+      <strong>${escapeHtml(business.nombre.toUpperCase())}</strong><br/>
+      ${business.direccion ? `<span style="font-size:${subFontSize};">${escapeHtml(business.direccion)}</span><br/>` : ''}
       Folio: ${escapeHtml(orden.folio)}<br/>
       ${escapeHtml(new Date(orden.creado_en).toLocaleString('es-MX'))}<br/>
       ${escapeHtml(orden.canal_venta?.nombre ?? '')}${orden.mesa ? ` · ${escapeHtml(orden.mesa.nombre)}` : ''}
