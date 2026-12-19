@@ -101,6 +101,8 @@ services:
       target: production
     environment:
       <<: *api-env
+    volumes:
+      - pos-private:/app/storage/app/private
     networks:
       - pwa-network
       - internal-network
@@ -134,9 +136,11 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: production
-    command: ["php", "artisan", "queue:work", "redis", "--queue=outbox,default", "--sleep=3", "--tries=3", "--max-time=3600"]
+    command: ["php", "artisan", "queue:work", "redis", "--queue=whatsapp,push,outbox,default", "--sleep=1", "--tries=1", "--max-time=3600"]
     environment:
       <<: *api-env
+    volumes:
+      - pos-private:/app/storage/app/private
     networks:
       - internal-network
     depends_on:
@@ -202,3 +206,4 @@ networks:
 volumes:
   pos-db-data:
   pos-redis-data:
+  pos-private:
