@@ -13,31 +13,38 @@ Construir un **Sistema de Punto de Venta (POS) PWA** robusto, modular e independ
 
 ## 2. Alcance por Fases
 
-### Fase 1 — Núcleo Operativo Obligatorio (MVP de Producción)
-Únicamente **4 módulos activos e independientes** para salir a operar ventas lo antes posible:
+### Fase 1 — Núcleo Operativo Obligatorio (MVP en Producción `v0.1.0`–`v0.2.0`)
+Únicamente **4 módulos activos e independientes** para operar ventas sin interrupciones:
 
 1. **Catálogo de Productos (`catalogo`):**
    - **Horarios** (`horarios`, `horario_dias`): ej. *Fin de semana (8:00–15:00)*, *Martes a Viernes*.
-   - **Menús** (`menus`, `horario_menus`): menús asociados a uno o varios horarios sin duplicar productos.
+   - **Menús** (`menus`, `horario_menus`): menús asociados a uno o varios horarios sin duplicar productos (productos compartidos como agua/refresco aparecen en cada menú con su `precio_menu_mxn` y `menu_id` propios).
    - **Categorías** (`categorias`, `producto_categorias`): ej. *Alimentos, Bebidas, Promociones, Extras*.
    - **Productos** (`productos`, `menu_productos`, `combo_items`, `combo_grupos`, `modificadores`, `imagenes`, `producto_imagenes`): precios base o por menú, combos fijos/elegibles, modificadores, galería multi-imagen con default y Landing Pública Dinámica (`birriaelmuneco.com`).
 2. **Usuarios y Seguridad (`seguridad`):**
-   - Roles granulares (**Administrador**, **Gerente/Supervisor**, **Cajero/Operador**), permisos, autenticación por token (Sanctum) y **PIN de autorización hasheado** para cancelaciones y acciones sensibles.
+   - Roles granulares (**Administrador**, **Gerente/Supervisor**, **Cajero/Operador**), permisos, autenticación por token (Sanctum), suscripciones Web Push VAPID (`push_subscriptions`) y **PIN de autorización hasheado** para cancelaciones y acciones sensibles.
 3. **Terminal POS y Caja (`pos`):**
-   - Apertura/cierre de turno por terminal, movimientos de efectivo (entradas/retiros), arqueo.
-   - Generación de comandas/órdenes (`MESA`, `PARA_LLEVAR`, `WHATSAPP`), soporte de **pagos mixtos** (efectivo con cálculo de cambio, tarjeta, transferencia), **cancelaciones totales o parciales** auditadas con motivo y PIN, e impresión térmica (Bluetooth BLE, WebSerial y `@media print`).
+   - Apertura/cierre de turno por terminal, movimientos de efectivo (entradas/retiros), arqueo con aviso de pagos pendientes.
+   - Catálogo POS táctil agrupado y filtrable por **Menú** (con preselección por turno/horario vigente) + Categoría + Búsqueda.
+   - Generación de comandas/órdenes (`MESA`, `PARA_LLEVAR`, `WHATSAPP`), soporte de **pagos mixtos**, **cancelaciones totales o parciales** auditadas con motivo y PIN, e impresión térmica configurable **58mm** (rasgado manual `ESC d 4`) y **80mm** (WebSerial ESC/POS y `@media print`).
 4. **Logs y Auditoría (`auditoria`):**
-   - Trazabilidad completa por `correlation_id` de inicio a fin (usuario, rol, módulo, acción, paso, estado y payload JSONB).
-
-> **Nota de arranque:** La Fase 1 inicia con base limpia (solo catálogos mínimos de sistema: roles, permisos, métodos de pago, canales, estados de orden y motivos de cancelación). Los seeders de productos se cargarán posteriormente.
+   - Trazabilidad completa inmutable por `correlation_id` de inicio a fin (usuario, rol, módulo, acción, paso, estado, diffs JSONB y payload).
 
 ---
 
-### Fase 2 — Recetas e Inventario de Materia Prima (Enchufable)
-Se acopla al núcleo de Fase 1 escuchando el evento `pos.orden.cobrada` sin modificar la lógica del POS:
+### Fase 1.5 — Canal Digital WhatsApp, Prepago y Configuración Dinámica (En Producción `v0.3.0`–`v0.6.0`)
+- **Bot WhatsApp Meta Cloud API (`whatsapp`):** flujo rápido de 3–5 pasos sin IA (`QuickOrderParser`), menú numerado del turno abierto en `CAJA-01`, ubicación GPS nativa (`location_request_message`) o dirección escrita, cálculo de distancia y tarifa de envío en Cuautla (0–8 km en tramos de 2 km: \$20 / \$35 / \$50 / \$70 MXN, 100% gratuito sin tarjeta), toggle `bot.envios_activos`, prepago obligatorio por depósito/transferencia con comprobante privado (`pos-private`, detección SHA-256 de duplicados), validación manual en `OrdenesView.vue`, ETA dinámico (15–20 min base) y notificación automática al cliente.
+- **Alertas 100% Open Source para Cajeros:** polling condicional (`ETag`/`304`), timbre Web Audio y Web Push nativo VAPID (`minishlink/web-push` + `sw.ts`).
+- **Configuración Dinámica 5FN (`configuracion`):** secciones y parámetros tipados en BD con caché Redis Octane-safe y panel dinámico por bloques en `Admin → ⚙️ Configuración` que alimenta Landing, POS, tickets, envíos y Bot sin valores hardcodeados.
 
-- **Inventario (`inventario`):** Materia prima e insumos agrupados por categorías (*Ingrediente, Topping, Aditivo, Embalaje, Bebida*), unidades de medida, conversiones globales (SI) y presentaciones específicas por insumo (`Bolsa 500 g`, `Caja 24 pzas`), proveedores, costos y ledger de movimientos (`saldos` + `movimientos` + puente 5FN `movimiento_origen_pos`).
-- **Recetas (`recetas`):** Composición exacta de cada producto (`receta_items` con ingredientes y cantidades), empaque condicional por canal de venta (`receta_empaque_canal`) y delta de insumos para modificadores (`modificador_insumos`).
+---
+
+### Fase 2 — Recetas e Inventario de Materia Prima (Enchufable — Capa de Datos y Outbox en Producción `v0.6.0`)
+Se acopla al núcleo de Fase 1 consumiendo `pos.outbox_events` (`pos.orden.cobrada`, `pos.orden.cancelada`, `pos.orden_item.cancelado`) sin modificar la lógica del POS:
+
+- **Inventario (`inventario` — `TKT-F2-01`):** Materia prima e insumos agrupados por categorías (*Ingrediente, Topping, Aditivo, Embalaje, Bebida*), unidades de medida, conversiones globales (SI) y presentaciones específicas por insumo (`Bolsa 500 g`, `Caja 24 pzas`), proveedores, costos y ledger inmutable de movimientos (`saldos` + `movimientos` + puente idempotente 5FN `movimiento_origen_pos`).
+- **Recetas (`recetas` — `TKT-F2-02`):** Composición exacta de cada producto `simple` (`recetas`, `receta_items`), empaque condicional por canal de venta (`receta_empaque_canal` con precedencia de empaque para combos), delta de insumos para modificadores (`modificador_insumos`) y consumidor programado `pos:procesar-outbox-inventario` (`FOR UPDATE SKIP LOCKED`, `bcmath`, reversos solo cuando `reingresa_stock = true`).
+- **Pendiente (`TKT-F2-03`):** API y UI administrativa de Inventario y Recetas en el POS.
 
 ---
 

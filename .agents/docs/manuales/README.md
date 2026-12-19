@@ -1,14 +1,21 @@
 # Manuales de Usuario y Operación — `pos-birria`
 
-Guías operativas activas de **Birriería El Muñeco POS PWA** (`v0.2.0` en producción):
+Guías operativas activas de **Birriería El Muñeco POS PWA** (`v0.6.0` en producción):
 
 ## Guías Disponibles
 - **Operación y Despliegue en Producción (VPS):** [despliegue-produccion.md](../devops/despliegue-produccion.md) — desmantelamiento, configuración `/opt/pos-birria`, CI/CD, respaldos offsite (`age` + R2) y rollback.
+- **Checkpoint y Continuidad:** [CHECKPOINT.md](../historia/CHECKPOINT.md) — estado actual de servicios, volúmenes y siguientes fases.
 - **Acceso a Producción:**
-  - **Landing Pública (clientes):** `https://birriaelmuneco.com` (menús expandibles en tiempo real, galería de fotos por platillo, promociones y pedidos por WhatsApp).
-  - **Terminal POS (personal):** `https://pos.birriaelmuneco.com` (`noindex, nofollow`, instalable como PWA Offline-First).
+  - **Landing Pública (clientes):** `https://birriaelmuneco.com` (menús expandibles en tiempo real, galería de fotos por platillo, promociones y mini-carrito hacia WhatsApp).
+  - **Terminal POS (personal):** `https://pos.birriaelmuneco.com` (`noindex, nofollow`, instalable como PWA Offline-First con Web Push VAPID).
+  - **Bot WhatsApp:** `+52 1 735 278 2306` (flujo rápido 3–5 pasos, envío a domicilio con GPS/distancia y prepago por depósito/transferencia).
 
 ## Flujo Operativo Rápido por Rol
-- **Cajero (`cajero`):** Iniciar sesión en `CAJA-01` → **Caja** (abrir turno con fondo inicial) → **Catálogo** (armar comanda con productos, modificadores, combos o `SYS-CUSTOM`; cobrar ahora con pagos mixtos o guardar comanda abierta; funciona offline en Dexie) → **Órdenes** (cobrar comandas abiertas, imprimir ticket 80mm / ESC-POS, solicitar cancelación con PIN de supervisor) → **Caja** (arqueo y cierre de turno).
+- **Cajero (`cajero`):**
+  1. Iniciar sesión en `CAJA-01` y activar **`🔔 Alertas`** (sonido + notificaciones Push).
+  2. **Caja:** abrir turno seleccionando el horario vigente y el fondo inicial.
+  3. **Catálogo:** el POS preselecciona automáticamente el menú vigente del turno (puedes cambiar a **Todos los menús** o a otro menú con 1 toque, y combinar con **Alimentos / Bebidas / Promociones / Extras** y búsqueda; bebidas compartidas como agua/refresco aparecen en cada menú al que pertenecen). Armar comanda con productos, modificadores, combos o `SYS-CUSTOM`; cobrar con pagos mixtos o guardar comanda abierta (opera 100% offline en Dexie).
+  4. **Órdenes:** revisar pedidos de WhatsApp (`PENDIENTE_PAGO` → abrir visor de comprobante → validar en app bancaria → confirmar pago con tiempo de espera sugerido de 15–20 min y aviso automático por WhatsApp, o rechazar con motivo), abrir ubicación de entrega en **"📍 Abrir en Maps"**, imprimir tickets térmicos **58mm** (perfil por defecto) u **80mm** (configurable en el panel de impresora) y solicitar cancelaciones con PIN de supervisor.
+  5. **Caja:** verificar aviso de pagos pendientes, realizar arqueo y cerrar turno.
 - **Gerente (`gerente`):** Todo lo anterior + autorizar cancelaciones/movimientos de caja con su PIN + pestaña **Admin → Productos y Precios** (alta/edición de precios, descripciones, menús y galería de fotos con marca `★ Default`).
-- **Administrador (`administrador`):** Todo lo anterior + pestaña **Admin → Usuarios y PIN** (alta/edición de usuarios, roles y rotación de contraseñas/PINs).
+- **Administrador (`administrador`):** Todo lo anterior + pestaña **Admin → Usuarios y PIN** (alta/edición de usuarios, roles y rotación de contraseñas/PINs) + **Admin → ⚙️ Configuración** (datos del negocio, coordenadas GPS, tarifas de envío, toggle `Ofrecer envíos a domicilio` y cuenta bancaria para depósitos/transferencias).
