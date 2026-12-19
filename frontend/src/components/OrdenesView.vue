@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import ComprobanteViewer from './ComprobanteViewer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
   extractMapsUrl,
@@ -435,24 +436,11 @@ async function sincronizarAhora(): Promise<void> {
           ⚠️ ALERTA: Este mismo archivo de comprobante ya fue utilizado anteriormente en otra orden. Verifica con cuidado en tu app bancaria.
         </p>
 
-        <div class="rounded-xl border border-stone-800 bg-stone-950 p-3 text-center">
-          <p v-if="cargandoComprobante" class="py-8 text-xs text-stone-400">Cargando comprobante seguro...</p>
-          <template v-else-if="comprobanteBlobUrl">
-            <img
-              v-if="comprobanteMime.startsWith('image/')"
-              :src="comprobanteBlobUrl"
-              alt="Comprobante de pago"
-              class="mx-auto max-h-72 rounded-lg object-contain"
-            />
-            <iframe
-              v-else
-              :src="comprobanteBlobUrl"
-              title="Comprobante PDF"
-              class="h-72 w-full rounded-lg bg-white"
-            />
-          </template>
-          <p v-else class="py-6 text-xs text-stone-500">No se pudo previsualizar el comprobante.</p>
-        </div>
+        <ComprobanteViewer
+          :blob-url="comprobanteBlobUrl"
+          :mime-type="comprobanteMime"
+          :loading="cargandoComprobante"
+        />
 
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="block text-xs text-stone-300">

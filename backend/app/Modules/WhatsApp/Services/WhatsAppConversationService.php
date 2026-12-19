@@ -57,6 +57,7 @@ final readonly class WhatsAppConversationService
         private QuickOrderParser $quickOrderParser,
         private DeliveryQuoteService $deliveryQuote,
         private ConfiguracionService $configuracion,
+        private OptimizarComprobanteImagenService $optimizadorComprobantes,
     ) {}
 
     /**
@@ -717,9 +718,16 @@ final readonly class WhatsAppConversationService
             return;
         }
 
-        $ruta = sprintf('comprobantes/%s/%s.%s', now()->format('Y/m'), (string) Str::uuid(), $downloaded['extension']);
-        Storage::disk('local')->put($ruta, $downloaded['bytes']);
+        // Hash sobre bytes originales para mantener detección exacta de archivos duplicados
         $hashSha256 = hash('sha256', $downloaded['bytes']);
+        $archivoFinal = $this->optimizadorComprobantes->optimizar(
+            $downloaded['bytes'],
+            $downloaded['mime_type'],
+            $downloaded['extension'],
+        );
+
+        $ruta = sprintf('comprobantes/%s/%s.%s', now()->format('Y/m'), (string) Str::uuid(), $archivoFinal['extension']);
+        Storage::disk('local')->put($ruta, $archivoFinal['bytes']);
 
         $pendingOrdenId = is_int($session['pending_orden_id'] ?? null) ? $session['pending_orden_id'] : null;
 
@@ -732,8 +740,8 @@ final readonly class WhatsAppConversationService
                     'orden_id' => $existingOrden->id,
                     'disco' => 'local',
                     'ruta' => $ruta,
-                    'mime_type' => $downloaded['mime_type'],
-                    'tamano_bytes' => $downloaded['size'],
+                    'mime_type' => $archivoFinal['mime_type'],
+                    'tamano_bytes' => $archivoFinal['size'],
                     'hash_sha256' => $hashSha256,
                     'wa_media_id' => $media['id'],
                     'estado' => 'pendiente',
@@ -874,8 +882,8 @@ final readonly class WhatsAppConversationService
             'orden_id' => $orden->id,
             'disco' => 'local',
             'ruta' => $ruta,
-            'mime_type' => $downloaded['mime_type'],
-            'tamano_bytes' => $downloaded['size'],
+            'mime_type' => $archivoFinal['mime_type'],
+            'tamano_bytes' => $archivoFinal['size'],
             'hash_sha256' => $hashSha256,
             'wa_media_id' => $media['id'],
             'estado' => 'pendiente',

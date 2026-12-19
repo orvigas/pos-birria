@@ -10,7 +10,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('pos:purgar-comprobantes --dias=90')
+Schedule::command('pos:purgar-comprobantes')
     ->weekly()
     ->sundays()
     ->at('04:00');
