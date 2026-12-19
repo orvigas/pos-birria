@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
 ### Added
 - (`TKT-024`) Filtrado y agrupación por menú en el POS (`CatalogoView.vue` y `catalogo.ts`): barra de chips de menús (`Todos los menús` + cada menú ordenado por `orden_display` con badge `Vigente` y conteo) combinada con categorías y búsqueda; preselección automática según el horario del turno abierto (persistido en Dexie `active_shift.horarioId`) con fallback por reloj offline; soporte completo para productos compartidos en múltiples menús (Agua, Refresco, Café de Olla) conservando su `precio_menu_mxn`, `menu_id` y etiqueta `menu_nombre` en carrito; secciones dedicadas para `Especiales / Sistema` y `Sin menú asignado`; `orden_display` en `/api/v1/catalogo/sync` y filtro `activo = true` en `CrearOrdenAction`.
 - (`TKT-F2-02`) Fase 2 — Capa de datos 5FN `recetas` (`recetas.recetas` Categoría A con índice único parcial de receta activa, `recetas.receta_items`, `recetas.receta_empaque_canal` con precedencia de empaque en combos y `recetas.modificador_insumos`), `GuardarRecetaAction` (restringida a productos `simple`), consumidor transaccional `ProcesarOutboxInventarioAction` (`FOR UPDATE SKIP LOCKED`, `bcmath`, idempotencia por `inventario.movimiento_origen_pos`, reversos condicionados a `reingresa_stock`) y comando programado `php artisan pos:procesar-outbox-inventario` cada minuto en `routes/console.php`.

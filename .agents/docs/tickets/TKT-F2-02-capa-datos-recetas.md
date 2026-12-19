@@ -1,6 +1,6 @@
 # TKT-F2-02: Capa de Datos `recetas` en 5FN (Fase 2 — Enchufable)
 
-- **Estado:** Documentado (en `develop`, listo para release `v0.6.0`)
+- **Estado:** Publicado (`v0.6.0`)
 - **Fase:** Fase 2
 - **Módulos afectados:** `recetas`, `inventario` (consumidor `pos.outbox_events`)
 - **Solicitado / Validado:** 2026-12-16

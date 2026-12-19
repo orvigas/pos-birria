@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-18
-- **Versión en producción (`main`):** `v0.5.1` (`4fca697`)
-- **Rama de desarrollo (`develop`):** incluye `TKT-F2-02` y `TKT-024` documentados y validados por QA (pendiente autorización de release `v0.6.0`)
+- **Versión en producción (`main`):** `v0.6.0`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v0.6.0`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---

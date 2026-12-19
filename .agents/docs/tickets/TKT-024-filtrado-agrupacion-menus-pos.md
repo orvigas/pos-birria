@@ -1,6 +1,6 @@
 # TKT-024: Filtrado y Agrupación por Menú en el POS (con Soporte para Productos Compartidos)
 
-- **Estado:** Documentado (en `develop`, listo para release `v0.6.0`)
+- **Estado:** Publicado (`v0.6.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** `catalogo`, `pos`, `frontend`
 - **Solicitado / Validado:** 2026-12-18
