@@ -4,6 +4,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-025`) Visor interactivo de comprobantes (`ComprobanteViewer.vue` en `OrdenesView.vue`) con zoom `50%`–`400%`, rueda del mouse, doble clic/toque, arrastre (pan), rotación `90°`, pantalla completa y apertura en nueva pestaña; optimización automática de imágenes de comprobantes en backend (`OptimizarComprobanteImagenService` con PHP `gd` + `exif` en `backend/Dockerfile`: WebP calidad 82, máx. `1600 px`, preservando PDFs y `hash_sha256` original); y rotación mensual/bimestral configurable desde `Admin → ⚙️ Configuración` (`pagos.retencion_comprobantes_dias`, default `60` días) con limpieza de carpetas mensuales vacías en `pos:purgar-comprobantes`.
+
 ## [0.6.0] - 2026-12-18
 
 ### Added
