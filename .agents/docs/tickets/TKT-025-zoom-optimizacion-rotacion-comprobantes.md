@@ -1,6 +1,6 @@
 # TKT-025: Visor Interactivo con Zoom, Optimización WebP y Rotación Configurable de Comprobantes
 
-- **Estado:** Documentado (en `develop`, listo para release `v0.6.1`)
+- **Estado:** Publicado (`v0.6.1`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** `whatsapp`, `configuracion`, `pos`, `frontend`, `infra`
 - **Solicitado / Validado:** 2026-12-18

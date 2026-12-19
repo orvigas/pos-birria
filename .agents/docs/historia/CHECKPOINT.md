@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-18
-- **Versión en producción (`main`):** `v0.6.0`
-- **Rama de desarrollo (`develop`):** incluye `TKT-025` (zoom/optimización WebP/rotación de comprobantes) listo para release `v0.6.1`
+- **Versión en producción (`main`):** `v0.6.1`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v0.6.1`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---
