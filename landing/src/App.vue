@@ -15,11 +15,22 @@ interface MiniCartItem {
   cantidad: number
 }
 
-const WHATSAPP_NUMBER = '527352782306'
+const DEFAULT_WHATSAPP_NUMBER = '527352782306'
 const catalogo = ref<PublicCatalogoData>({ menus: [], promociones: [] })
 const loading = ref(true)
 const error = ref<string | null>(null)
 const menusAbiertos = ref<Record<number, boolean>>({})
+
+const cfgNegocio = computed(() => catalogo.value.configuracion ?? {})
+const negocioNombre = computed(() => cfgNegocio.value['negocio.nombre'] || 'Birriería El Muñeco')
+const whatsappNumber = computed(() => cfgNegocio.value['negocio.telefono_whatsapp'] || DEFAULT_WHATSAPP_NUMBER)
+const telefonoDisplay = computed(() => cfgNegocio.value['negocio.telefono_display'] || '+52 735 278 2306')
+const correoDisplay = computed(() => cfgNegocio.value['negocio.correo'] || 'ordenes@birriaelmuneco.mx')
+const mapsEmbedUrl = computed(() => {
+  const lat = cfgNegocio.value['negocio.latitud'] || '18.81823603166285'
+  const lng = cfgNegocio.value['negocio.longitud'] || '-98.96914471124853'
+  return `https://maps.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}&z=16&output=embed`
+})
 
 // Mini-carrito hacia WhatsApp (compatible con QuickOrderParser)
 const carrito = ref<MiniCartItem[]>([])
@@ -67,7 +78,7 @@ const productoDetalle = ref<PublicProducto | null>(null)
 const imagenActivaUrl = ref<string>('')
 
 function whatsappUrl(mensaje: string): string {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(mensaje)}`
+  return `https://wa.me/${whatsappNumber.value}?text=${encodeURIComponent(mensaje)}`
 }
 
 function toggleMenu(menuId: number): void {
@@ -339,11 +350,11 @@ onMounted(async () => {
             Haz tu pedido anticipado por WhatsApp para recoger sin filas o ven a disfrutar en el local.
           </p>
           <div class="space-y-2 text-sm">
-            <p><strong class="text-amber-300">Teléfono / WhatsApp:</strong> <a href="tel:+527352782306" class="underline">+52 735 278 2306</a></p>
-            <p><strong class="text-amber-300">Correo:</strong> ordenes@birriaelmuneco.mx</p>
+            <p><strong class="text-amber-300">Teléfono / WhatsApp:</strong> <a :href="`tel:+${whatsappNumber}`" class="underline">{{ telefonoDisplay }}</a></p>
+            <p><strong class="text-amber-300">Correo:</strong> {{ correoDisplay }}</p>
           </div>
           <a
-            :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido para recoger.')"
+            :href="whatsappUrl(`Hola ${negocioNombre}, quiero hacer un pedido.`)"
             target="_blank"
             rel="noopener"
             class="inline-block rounded-xl bg-[#25D366] px-6 py-3 text-sm font-extrabold text-stone-950 hover:brightness-110 transition"
@@ -353,8 +364,8 @@ onMounted(async () => {
         </div>
 
         <iframe
-          title="Ubicación Birriería El Muñeco"
-          src="https://maps.google.com/maps?q=18.81823603166285,-98.96914471124853&z=16&output=embed"
+          :title="`Ubicación ${negocioNombre}`"
+          :src="mapsEmbedUrl"
           class="h-72 w-full rounded-2xl border border-amber-500/30"
           loading="lazy"
           referrerpolicy="no-referrer-when-downgrade"

@@ -46,6 +46,7 @@ export interface PublicMenu {
 export interface PublicCatalogoData {
   menus: PublicMenu[]
   promociones: PublicProducto[]
+  configuracion?: Record<string, string>
 }
 
 const DIAS_CORTO: Record<number, string> = {

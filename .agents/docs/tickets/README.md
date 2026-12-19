@@ -27,6 +27,10 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-016](./TKT-016-impresion-58mm-y-notas-pos.md) | Impresión Térmica 58mm/80mm Configurable + Notas y Maps en POS | Fase 1.5 | Publicado (`v0.4.0`) |
 | [TKT-017](./TKT-017-bot-whatsapp-flujo-rapido-y-mini-carrito-landing.md) | Bot WhatsApp Rápido (3–5 Pasos) + Mini-Carrito en Landing | Fase 1.5 | Publicado (`v0.4.0`) |
 | [TKT-018](./TKT-018-envio-domicilio-ubicacion-distancia-cuautla.md) | Domicilio con Ubicación GPS/Dirección, Distancia y Tarifas Cuautla | Fase 1.5 | Publicado (`v0.4.0`) |
+| [TKT-019](./TKT-019-configuracion-dinamica-5fn-api.md) | Módulo 5FN `configuracion`, `ConfiguracionService` y API REST | Fase 1.5 | Publicado (`v0.5.0`) |
+| [TKT-020](./TKT-020-ui-dinamica-configuracion-y-deshardcodeo.md) | UI Dinámica por Bloques en Admin + Deshardcodeo Total | Fase 1.5 | Publicado (`v0.5.0`) |
+| [TKT-021](./TKT-021-prepago-whatsapp-toggle-envios-y-comprobantes.md) | Toggle de Envíos, Prepago Obligatorio y Comprobantes Privados | Fase 1.5 | Publicado (`v0.5.0`) |
+| [TKT-022](./TKT-022-validacion-manual-comprobante-pos-y-eta.md) | Validación Manual en POS, Tiempo Dinámico y Notificación WhatsApp | Fase 1.5 | Publicado (`v0.5.0`) |
 | [TKT-F2-01](./TKT-F2-01-capa-datos-inventario.md) | Capa de Datos `inventario` en 5FN (10 tablas) | Fase 2 | Publicado (`v0.3.0`) |
 | [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Aprobado (Planificado) |
 | [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Capa de Datos `finanzas` (Mermas y Gastos) | Fase 3 | Aprobado (Planificado) |

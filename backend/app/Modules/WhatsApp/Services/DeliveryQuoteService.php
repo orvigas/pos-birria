@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\WhatsApp\Services;
 
+use App\Modules\Configuracion\Services\ConfiguracionService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -12,6 +13,10 @@ use Throwable;
 final readonly class DeliveryQuoteService
 {
     private const CACHE_TTL_SECONDS = 604800; // 7 días
+
+    public function __construct(
+        private ConfiguracionService $configuracion,
+    ) {}
 
     /**
      * @return array{
@@ -28,11 +33,12 @@ final readonly class DeliveryQuoteService
      */
     public function quoteFromCoordinates(float $lat, float $lng, ?string $addressLabel = null): array
     {
-        $originLat = (float) config('delivery.origin_lat', 18.81823603166285);
-        $originLng = (float) config('delivery.origin_lng', -98.96914471124853);
-        $maxKm = (float) config('delivery.max_km', 8.0);
+        $cfg = $this->configuracion->getDeliveryConfig();
+        $originLat = $cfg['origin_lat'];
+        $originLng = $cfg['origin_lng'];
+        $maxKm = $cfg['max_km'];
 
-        $cacheKey = sprintf('wa:dist:%.4f,%.4f', $lat, $lng);
+        $cacheKey = sprintf('wa:dist:%.4f,%.4f:%.4f,%.4f', $originLat, $originLng, $lat, $lng);
         $cached = Cache::get($cacheKey);
 
         $distanceKm = null;
@@ -52,7 +58,7 @@ final readonly class DeliveryQuoteService
                 $distanceKm = $orsKm;
                 $source = 'ors';
             } else {
-                $factor = (float) config('delivery.haversine_factor', 1.30);
+                $factor = $cfg['haversine_factor'];
                 $distanceKm = round($this->haversineKm($originLat, $originLng, $lat, $lng) * $factor, 2);
                 $source = 'haversine';
             }
@@ -65,7 +71,7 @@ final readonly class DeliveryQuoteService
         }
 
         $withinRange = $distanceKm <= $maxKm;
-        $feeMxn = $withinRange ? $this->resolveTierFee($distanceKm) : '0.00';
+        $feeMxn = $withinRange ? $this->resolveTierFee($distanceKm, $cfg['tiers']) : '0.00';
         $mapsUrl = sprintf('https://maps.google.com/?q=%.6f,%.6f', $lat, $lng);
 
         return [
@@ -101,10 +107,12 @@ final readonly class DeliveryQuoteService
             return $this->emptyFailure();
         }
 
-        $originLat = (float) config('delivery.origin_lat', 18.81823603166285);
-        $originLng = (float) config('delivery.origin_lng', -98.96914471124853);
+        $cfg = $this->configuracion->getDeliveryConfig();
+        $originLat = $cfg['origin_lat'];
+        $originLng = $cfg['origin_lng'];
+        $ciudad = $cfg['ciudad_geocoding'];
 
-        $cacheKey = 'wa:geo:'.sha1(mb_strtolower($clean));
+        $cacheKey = 'wa:geo:'.sha1(mb_strtolower($ciudad.'|'.$clean));
         $coords = null;
         $cached = Cache::get($cacheKey);
         if (is_string($cached)) {
@@ -115,9 +123,10 @@ final readonly class DeliveryQuoteService
         }
 
         if ($coords === null) {
-            $queryWithCity = str_contains(mb_strtolower($clean), 'cuautla')
+            $firstCityWord = mb_strtolower(trim(explode(',', $ciudad)[0]));
+            $queryWithCity = $firstCityWord !== '' && str_contains(mb_strtolower($clean), $firstCityWord)
                 ? $clean
-                : "{$clean}, Cuautla, Morelos, Mexico";
+                : "{$clean}, {$ciudad}";
 
             $coords = $this->geocodeViaOrs($queryWithCity, $originLat, $originLng)
                 ?? $this->geocodeViaPhoton($queryWithCity, $originLat, $originLng)
@@ -140,15 +149,12 @@ final readonly class DeliveryQuoteService
         return $this->quoteFromCoordinates($coords['lat'], $coords['lng'], $clean);
     }
 
-    public function resolveTierFee(float $distanceKm): string
+    /**
+     * @param  ?list<array{max_km: float, fee_mxn: string}>  $overrideTiers
+     */
+    public function resolveTierFee(float $distanceKm, ?array $overrideTiers = null): string
     {
-        /** @var list<array{max_km: float, fee_mxn: string}> $tiers */
-        $tiers = config('delivery.tiers', [
-            ['max_km' => 2.0, 'fee_mxn' => '20.00'],
-            ['max_km' => 4.0, 'fee_mxn' => '35.00'],
-            ['max_km' => 6.0, 'fee_mxn' => '50.00'],
-            ['max_km' => 8.0, 'fee_mxn' => '70.00'],
-        ]);
+        $tiers = $overrideTiers ?? $this->configuracion->getDeliveryConfig()['tiers'];
 
         foreach ($tiers as $tier) {
             if ($distanceKm <= (float) $tier['max_km']) {

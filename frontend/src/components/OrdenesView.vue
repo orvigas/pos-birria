@@ -1,21 +1,107 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
   extractMapsUrl,
+  imprimirTicket,
   imprimirTicketHtml,
   imprimirWebSerial,
   loadPrinterSettings,
   savePrinterSettings,
   type PrinterSettings,
 } from '../services/printer'
+import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
 
+const authStore = useAuthStore()
 const ordenesStore = useOrdenesStore()
 const cajaStore = useCajaStore()
 
 const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
+
+// Modal Validación de Comprobante WhatsApp
+const ordenValidando = ref<OrdenDetalle | null>(null)
+const comprobanteBlobUrl = ref<string | null>(null)
+const comprobanteMime = ref<string>('')
+const cargandoComprobante = ref(false)
+const claveRastreo = ref('')
+const tiempoEstimadoMin = ref<number>(15)
+const motivoRechazo = ref('')
+const cancelarAlRechazar = ref(false)
+
+function cerrarValidacion(): void {
+  if (comprobanteBlobUrl.value) {
+    URL.revokeObjectURL(comprobanteBlobUrl.value)
+    comprobanteBlobUrl.value = null
+  }
+  ordenValidando.value = null
+}
+
+async function abrirValidacion(orden: OrdenDetalle): Promise<void> {
+  cerrarValidacion()
+  ordenValidando.value = orden
+  claveRastreo.value = ''
+  motivoRechazo.value = ''
+  cancelarAlRechazar.value = false
+  tiempoEstimadoMin.value = orden.tiempo_espera_sugerido?.min_minutos ?? 15
+  comprobanteMime.value = orden.comprobante_pago?.mime_type ?? ''
+
+  if (!authStore.token || !orden.comprobante_pago) return
+  cargandoComprobante.value = true
+  try {
+    const resp = await fetch(`${API_BASE_URL}/pos/ordenes/${orden.id}/comprobante`, {
+      headers: buildHeaders({ token: authStore.token, terminalId: authStore.terminal?.id ?? null }),
+    })
+    if (resp.ok) {
+      const blob = await resp.blob()
+      comprobanteMime.value = blob.type || orden.comprobante_pago.mime_type
+      comprobanteBlobUrl.value = URL.createObjectURL(blob)
+    }
+  } finally {
+    cargandoComprobante.value = false
+  }
+}
+
+async function aprobarPago(): Promise<void> {
+  if (!ordenValidando.value) return
+  try {
+    const aprobada = await ordenesStore.validarPagoWhatsapp(
+      ordenValidando.value.id,
+      claveRastreo.value,
+      tiempoEstimadoMin.value,
+    )
+    mensaje.value = `Pago validado para ${aprobada.folio}. Cliente notificado por WhatsApp.`
+    cerrarValidacion()
+    if (printerSettings.value.autoPrintOnCharge) {
+      void imprimirTicket(aprobada, printerSettings.value)
+    }
+  } catch {
+    // Error visible en ordenesStore.error
+  }
+}
+
+async function rechazarPago(): Promise<void> {
+  if (!ordenValidando.value || !motivoRechazo.value.trim()) return
+  try {
+    const res = await ordenesStore.rechazarPagoWhatsapp(
+      ordenValidando.value.id,
+      motivoRechazo.value,
+      cancelarAlRechazar.value,
+    )
+    mensaje.value = cancelarAlRechazar.value
+      ? `Orden ${res.folio} cancelada y cliente notificado.`
+      : `Comprobante rechazado en ${res.folio}; se solicitó reenvío al cliente.`
+    cerrarValidacion()
+  } catch {
+    // Error visible en ordenesStore.error
+  }
+}
+
+onUnmounted(() => {
+  cerrarValidacion()
+})
 
 function updatePrinterSettings(): void {
   savePrinterSettings(printerSettings.value)
@@ -283,6 +369,14 @@ async function sincronizarAhora(): Promise<void> {
 
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-800">
           <button
+            v-if="orden.estado?.codigo === 'PENDIENTE_PAGO'"
+            type="button"
+            class="min-h-10 rounded-xl bg-amber-500 px-3.5 text-xs font-extrabold text-stone-950 hover:bg-amber-400 cursor-pointer"
+            @click="abrirValidacion(orden)"
+          >
+            🧾 Validar comprobante
+          </button>
+          <button
             v-if="orden.estado?.codigo === 'ABIERTA' || orden.estado?.codigo === 'EN_COCINA'"
             type="button"
             class="min-h-10 rounded-xl bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
@@ -314,6 +408,113 @@ async function sincronizarAhora(): Promise<void> {
           </button>
         </div>
       </article>
+    </div>
+
+    <!-- Modal Validación Manual de Comprobante WhatsApp -->
+    <div v-if="ordenValidando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-500/50 bg-stone-900 p-5 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-amber-200">Validar Comprobante · {{ ordenValidando.folio }}</h3>
+            <p class="text-xs text-stone-300">
+              Monto esperado: <strong class="text-emerald-300">${{ ordenValidando.total_mxn }} MXN</strong>
+              <span v-if="ordenValidando.contacto_whatsapp?.referencia_pago_esperada">
+                · Ref: <strong class="font-mono text-amber-300">{{ ordenValidando.contacto_whatsapp.referencia_pago_esperada }}</strong>
+              </span>
+            </p>
+          </div>
+          <button type="button" class="text-xs text-stone-400 hover:text-stone-200 cursor-pointer" @click="cerrarValidacion">
+            ✕ Cerrar
+          </button>
+        </div>
+
+        <p
+          v-if="ordenValidando.comprobante_pago?.hash_duplicado"
+          class="rounded-xl border border-red-600/80 bg-red-950/80 px-3.5 py-2.5 text-xs font-bold text-red-200"
+        >
+          ⚠️ ALERTA: Este mismo archivo de comprobante ya fue utilizado anteriormente en otra orden. Verifica con cuidado en tu app bancaria.
+        </p>
+
+        <div class="rounded-xl border border-stone-800 bg-stone-950 p-3 text-center">
+          <p v-if="cargandoComprobante" class="py-8 text-xs text-stone-400">Cargando comprobante seguro...</p>
+          <template v-else-if="comprobanteBlobUrl">
+            <img
+              v-if="comprobanteMime.startsWith('image/')"
+              :src="comprobanteBlobUrl"
+              alt="Comprobante de pago"
+              class="mx-auto max-h-72 rounded-lg object-contain"
+            />
+            <iframe
+              v-else
+              :src="comprobanteBlobUrl"
+              title="Comprobante PDF"
+              class="h-72 w-full rounded-lg bg-white"
+            />
+          </template>
+          <p v-else class="py-6 text-xs text-stone-500">No se pudo previsualizar el comprobante.</p>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="block text-xs text-stone-300">
+            Tiempo de espera aproximado (min)
+            <input
+              v-model.number="tiempoEstimadoMin"
+              type="number"
+              min="5"
+              max="120"
+              class="mt-1 min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100"
+            />
+            <span class="mt-0.5 block text-[11px] text-stone-400">
+              Se avisará al cliente: {{ tiempoEstimadoMin }} a {{ tiempoEstimadoMin + 5 }} min.
+            </span>
+          </label>
+
+          <label class="block text-xs text-stone-300">
+            Clave de rastreo bancaria (opcional)
+            <input
+              v-model="claveRastreo"
+              type="text"
+              placeholder="Ej. SPEI-123456"
+              class="mt-1 min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100"
+            />
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            :disabled="ordenesStore.loading"
+            class="min-h-11 rounded-xl bg-emerald-600 px-5 text-xs font-extrabold text-white hover:bg-emerald-500 cursor-pointer"
+            @click="aprobarPago"
+          >
+            ✅ Aprobar pago y avisar cliente
+          </button>
+        </div>
+
+        <div class="border-t border-stone-800 pt-3 space-y-2">
+          <p class="text-xs font-semibold text-red-300">¿El pago no aparece en tu app bancaria?</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="motivoRechazo"
+              type="text"
+              placeholder="Motivo (ej. No se refleja el depósito / monto incompleto)"
+              class="min-h-10 flex-1 rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
+            />
+            <label class="inline-flex items-center gap-1.5 text-xs text-stone-300">
+              <input v-model="cancelarAlRechazar" type="checkbox" />
+              Cancelar orden
+            </label>
+            <button
+              type="button"
+              :disabled="ordenesStore.loading || !motivoRechazo.trim()"
+              class="min-h-10 rounded-xl border border-red-700 bg-red-950 px-3.5 text-xs font-bold text-red-200 hover:bg-red-900 cursor-pointer disabled:opacity-50"
+              @click="rechazarPago"
+            >
+              Rechazar comprobante
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Modal Cobro Orden Abierta -->

@@ -109,4 +109,16 @@ class Orden extends Model
     {
         return $this->hasOne(OrdenCancelacion::class, 'orden_id');
     }
+
+    /** @return HasOne<OrdenContactoWhatsapp, $this> */
+    public function contactoWhatsapp(): HasOne
+    {
+        return $this->hasOne(OrdenContactoWhatsapp::class, 'orden_id');
+    }
+
+    /** @return HasMany<OrdenComprobantePago, $this> */
+    public function comprobantesPago(): HasMany
+    {
+        return $this->hasMany(OrdenComprobantePago::class, 'orden_id');
+    }
 }

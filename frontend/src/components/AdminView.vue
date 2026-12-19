@@ -3,12 +3,19 @@ import { onMounted, ref } from 'vue'
 import { useAdminStore, type AdminProducto, type AdminUsuario } from '../stores/admin'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
+import ConfiguracionPanel from './ConfiguracionPanel.vue'
 
 const auth = useAuthStore()
 const admin = useAdminStore()
 const catalogo = useCatalogoStore()
 
-const subTab = ref<'productos' | 'usuarios'>(auth.hasPermission('catalogo.gestionar') ? 'productos' : 'usuarios')
+const subTab = ref<'productos' | 'usuarios' | 'configuracion'>(
+  auth.hasPermission('catalogo.gestionar')
+    ? 'productos'
+    : auth.hasPermission('configuracion.gestionar')
+      ? 'configuracion'
+      : 'usuarios',
+)
 const aviso = ref<string | null>(null)
 
 // Form Producto
@@ -170,11 +177,22 @@ async function submitUsuario(): Promise<void> {
         >
           Usuarios y PIN
         </button>
+        <button
+          v-if="auth.hasPermission('configuracion.gestionar')"
+          type="button"
+          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'configuracion' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'configuracion'"
+        >
+          ⚙️ Configuración
+        </button>
       </div>
     </div>
 
     <p v-if="aviso" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">{{ aviso }}</p>
     <p v-if="admin.error" class="rounded-xl border border-red-700/60 bg-red-950/50 px-4 py-2.5 text-xs text-red-200">{{ admin.error }}</p>
+
+    <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
 
     <!-- Sub-vista Productos -->
     <div v-if="subTab === 'productos'" class="grid gap-4 lg:grid-cols-3">

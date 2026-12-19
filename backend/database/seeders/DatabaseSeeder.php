@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             SeguridadBaseSeeder::class,
             CatalogoBaseSeeder::class,
             PosBaseSeeder::class,
+            ConfiguracionBaseSeeder::class,
         ]);
     }
 }

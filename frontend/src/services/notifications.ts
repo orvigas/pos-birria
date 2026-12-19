@@ -13,6 +13,8 @@ export interface AlertasOrdenesPayload {
   data: {
     turno_caja_id: number | null
     pendientes_whatsapp: number
+    pendientes_pago_whatsapp?: number
+    ultimo_comprobante_id?: number
     ultimas: AlertaOrdenResumen[]
   }
 }

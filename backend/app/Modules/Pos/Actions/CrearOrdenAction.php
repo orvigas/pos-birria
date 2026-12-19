@@ -42,6 +42,7 @@ final readonly class CrearOrdenAction
      *     referencia_cliente?: ?string,
      *     descuento_mxn?: ?string,
      *     notas?: ?string,
+     *     estado_inicial_codigo?: 'ABIERTA'|'PENDIENTE_PAGO',
      *     items: list<array{
      *         producto_id: int,
      *         menu_id?: ?int,
@@ -115,7 +116,8 @@ final readonly class CrearOrdenAction
                 throw new DomainProblemException(422, 'MESA_INVALIDA', 'La mesa seleccionada no existe o está inactiva.');
             }
 
-            $estadoAbierta = EstadoOrden::query()->where('codigo', 'ABIERTA')->firstOrFail();
+            $estadoCodigo = $data['estado_inicial_codigo'] ?? 'ABIERTA';
+            $estadoInicial = EstadoOrden::query()->where('codigo', $estadoCodigo)->firstOrFail();
 
             $orden = Orden::query()->create([
                 'client_uuid' => $data['client_uuid'],
@@ -125,7 +127,7 @@ final readonly class CrearOrdenAction
                 'canal_venta_id' => $canal->id,
                 'mesa_id' => $mesaId,
                 'referencia_cliente' => $data['referencia_cliente'] ?? null,
-                'estado_id' => $estadoAbierta->id,
+                'estado_id' => $estadoInicial->id,
                 'subtotal_mxn' => '0.00',
                 'impuestos_mxn' => '0.00',
                 'descuento_mxn' => '0.00',

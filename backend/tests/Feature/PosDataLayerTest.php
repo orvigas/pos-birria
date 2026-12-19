@@ -46,7 +46,7 @@ final class PosDataLayerTest extends TestCase
 
         $this->assertSame(['MESA', 'PARA_LLEVAR', 'WHATSAPP'], CanalVenta::query()->orderBy('codigo')->pluck('codigo')->all());
         $this->assertSame(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'], MetodoPago::query()->orderBy('codigo')->pluck('codigo')->all());
-        $this->assertSame(['ABIERTA', 'CANCELADA', 'COBRADA', 'EN_COCINA'], EstadoOrden::query()->orderBy('codigo')->pluck('codigo')->all());
+        $this->assertSame(['ABIERTA', 'CANCELADA', 'COBRADA', 'EN_COCINA', 'PENDIENTE_PAGO'], EstadoOrden::query()->orderBy('codigo')->pluck('codigo')->all());
         $this->assertGreaterThanOrEqual(3, MotivoCancelacion::query()->count());
         $this->assertSame(0, Mesa::query()->count());
 
@@ -61,7 +61,7 @@ final class PosDataLayerTest extends TestCase
 
         $this->assertSame(3, CanalVenta::query()->count());
         $this->assertSame(3, MetodoPago::query()->count());
-        $this->assertSame(4, EstadoOrden::query()->count());
+        $this->assertSame(5, EstadoOrden::query()->count());
         $this->assertSame(0, Mesa::query()->count());
     }
 

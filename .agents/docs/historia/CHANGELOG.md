@@ -4,6 +4,14 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+### Added
+- (`TKT-019`) Módulo 5FN `configuracion` (`configuracion.secciones` + `configuracion.parametros` con Soft Delete/Blameable/Auditable), `ConfiguracionBaseSeeder` (`firstOrCreate` sin sobrescribir producción), permiso `configuracion.gestionar`, `ConfiguracionService` Octane-safe con caché versionada en Redis, endpoints Admin (`/configuracion/bloques`, `/parametros/lote`, CRUD secciones/parámetros) y públicos (`/publico/configuracion` + embebido en `/publico/catalogo`).
+- (`TKT-020`) Panel dinámico `ConfiguracionPanel.vue` en `AdminView.vue` (renderiza bloques solo para secciones con ≥ 1 parámetro activo, controles tipados y switches booleanos + alta de secciones/parámetros) y deshardcodeo de Landing (`landing/src/App.vue`), `DeliveryQuoteService` (coords, ciudad geocoding, tarifas y cache keys con origen) y `WhatsAppConversationService`.
+- (`TKT-021`) Prepago obligatorio por depósito/transferencia en el bot de WhatsApp: tablas 5FN `pos.orden_contacto_whatsapp` + `pos.orden_comprobantes_pago` (índice único parcial `aprobado` + `hash_sha256`), estado `PENDIENTE_PAGO`, volumen privado `pos-private` (`/app/storage/app/private`), descarga segura `MetaCloudApiClient::downloadMedia()` (allowlist Meta, `<= 8 MiB`, `finfo`), toggle `bot.envios_activos`, prioridad de comprobantes sobre comandos globales y reenvío sobre la misma orden.
+- (`TKT-022`) Validación manual de comprobantes en POS (`OrdenesView.vue`): `TiempoEsperaService` (base 15–20 min + ajuste por cantidad de piezas y envío), `ValidarPagoOrdenAction` (`TRANSFERENCIA` + `NotificarWhatsAppOrdenJob`), `RechazarPagoOrdenAction`, visor seguro autenticado vía Blob (`GET /pos/ordenes/{orden}/comprobante`) con alerta de archivo duplicado `hash_sha256` y timbre en comprobantes reenviados (`ultimo_comprobante_id`).
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

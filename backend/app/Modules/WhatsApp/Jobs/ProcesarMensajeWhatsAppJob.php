@@ -19,6 +19,7 @@ class ProcesarMensajeWhatsAppJob implements ShouldQueue
 
     /**
      * @param  ?array{latitude: float, longitude: float, name?: string, address?: string}  $location
+     * @param  ?array{id: string, mime_type?: string, filename?: string}  $media
      */
     public function __construct(
         public readonly string $from,
@@ -28,6 +29,7 @@ class ProcesarMensajeWhatsAppJob implements ShouldQueue
         public readonly string $contactName,
         public readonly string $correlationId,
         public readonly ?array $location = null,
+        public readonly ?array $media = null,
     ) {
         $this->onQueue('whatsapp');
     }
@@ -43,6 +45,7 @@ class ProcesarMensajeWhatsAppJob implements ShouldQueue
             $this->interactiveId,
             $this->contactName,
             $this->location,
+            $this->media,
         );
     }
 }

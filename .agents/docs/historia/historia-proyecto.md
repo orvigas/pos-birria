@@ -77,3 +77,7 @@
 - Se adaptó la impresión térmica a rollos de **58mm** (con perfil configurable 58mm/80mm, rasgado manual vs corte automático, WebSerial/navegador y sanitización XSS) y se expuso `orden.notas` + enlace **"Abrir en Maps"** en `OrdenesView.vue` (`TKT-016`).
 - Se optimizó el bot de WhatsApp a **3–5 pasos** con catálogo filtrado al horario del turno abierto, menú numerado, `QuickOrderParser` determinista, botones de entrega fusionados y mini-carrito en `birriaelmuneco.com` (`TKT-017`).
 - Se integró `location_request_message` + `DeliveryQuoteService` (OpenRouteService + Photon/Nominatim + Haversine × 1.30, \$0 sin tarjeta) con tarifas escalonadas cada 2 km hasta 8 km (**\$20 / \$35 / \$50 / \$70 MXN**) y producto de sistema `SYS-DELIVERY` visible en POS (`TKT-018`).
+
+### 2026-12-17 — Configuración Dinámica en BD, Prepago con Comprobante WhatsApp y ETA Dinámico (`TKT-019`–`TKT-022`)
+- Se creó el esquema 5FN `configuracion` (`secciones` + `parametros`), `ConfiguracionService` Octane-safe con caché Redis y el panel dinámico por bloques en Admin (`TKT-019`, `TKT-020`), deshardcodeando negocio, coordenadas, tarifas, envíos y cuenta bancaria en Landing, POS y Bot.
+- Se implementó el flujo de prepago obligatorio en WhatsApp con toggle de envíos, almacenamiento privado de comprobantes (`pos-private`), validación manual en `OrdenesView.vue` (con detección de comprobantes duplicados SHA-256), cálculo dinámico de tiempo de espera (`TiempoEsperaService`) y notificación automática al cliente (`TKT-021`, `TKT-022`).
