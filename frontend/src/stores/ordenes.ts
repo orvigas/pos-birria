@@ -46,6 +46,7 @@ export interface CartItem {
   producto_id: number
   nombre: string
   menu_id: number | null
+  menu_nombre?: string | null
   cantidad: number
   precio_unitario_mxn: string
   nombre_custom?: string

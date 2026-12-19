@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
-import { useCatalogoStore, type SyncProducto } from '../stores/catalogo'
+import { useCajaStore } from '../stores/caja'
+import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
 import { centavosAPesos, pesosACentavos, useOrdenesStore, type PagoInput } from '../stores/ordenes'
 
+const caja = useCajaStore()
 const catalogo = useCatalogoStore()
 const ordenes = useOrdenesStore()
 
 const aviso = ref<string | null>(null)
-const productoConfig = ref<(SyncProducto & { precio_efectivo_mxn: string }) | null>(null)
+const productoConfig = ref<ProductoEnMenu | null>(null)
 const customNombre = ref('')
 const customPrecio = ref('')
 const modsSeleccionados = ref<number[]>([])
@@ -26,14 +28,25 @@ const pagoRef2 = ref('')
 
 onMounted(async () => {
   await Promise.all([catalogo.hidratarDesdeDexie(), ordenes.hidratarCatalogosPos()])
+  await catalogo.inicializarMenuPorTurno(caja.turnoActivo?.horario_id)
   await Promise.all([catalogo.sincronizarCatalogo(), ordenes.sincronizarCatalogosPos()])
+  await catalogo.inicializarMenuPorTurno(caja.turnoActivo?.horario_id)
 })
+
+watch(
+  () => caja.turnoActivo?.horario_id,
+  (nuevoHorarioId) => {
+    if (nuevoHorarioId) {
+      void catalogo.inicializarMenuPorTurno(nuevoHorarioId)
+    }
+  },
+)
 
 const totalTexto = computed(() => centavosAPesos(ordenes.totalesCarrito.totalCentavos))
 
 const modificadoresDisponibles = computed(() => catalogo.snapshot?.modificadores ?? [])
 
-function seleccionarProducto(prod: SyncProducto & { precio_efectivo_mxn: string }): void {
+function seleccionarProducto(prod: ProductoEnMenu): void {
   aviso.value = null
   const necesitaModal =
     prod.tipo === 'especial' || prod.combo_grupos.length > 0 || prod.modificador_ids.length > 0
@@ -42,7 +55,8 @@ function seleccionarProducto(prod: SyncProducto & { precio_efectivo_mxn: string 
     ordenes.agregarAlCarrito({
       producto_id: prod.id,
       nombre: prod.nombre,
-      menu_id: catalogo.menuIdsVigentes[0] ?? null,
+      menu_id: prod.menu_id,
+      menu_nombre: prod.menu_nombre,
       cantidad: 1,
       precio_unitario_mxn: prod.precio_efectivo_mxn,
       modificador_ids: [],
@@ -128,7 +142,8 @@ function confirmarConfigProducto(): void {
   ordenes.agregarAlCarrito({
     producto_id: prod.id,
     nombre: prod.nombre,
-    menu_id: catalogo.menuIdsVigentes[0] ?? null,
+    menu_id: prod.menu_id,
+    menu_nombre: prod.menu_nombre,
     cantidad: 1,
     precio_unitario_mxn: centavosAPesos(precioUnitCents),
     modificador_ids: [...modsSeleccionados.value],
@@ -229,6 +244,38 @@ async function confirmarCobroInmediato(): Promise<void> {
         {{ ordenes.error || catalogo.error }}
       </p>
 
+      <!-- Selector de Menús -->
+      <nav v-if="catalogo.menusDisponibles.length > 0" class="flex flex-wrap gap-2" aria-label="Menús del catálogo">
+        <button
+          type="button"
+          class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer transition"
+          :class="catalogo.menuSeleccionadoId === null ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300 hover:border-stone-500'"
+          @click="catalogo.seleccionarMenu(null)"
+        >
+          Todos los menús
+        </button>
+        <button
+          v-for="menu in catalogo.menusDisponibles"
+          :key="menu.id"
+          type="button"
+          class="flex min-h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold cursor-pointer transition"
+          :class="catalogo.menuSeleccionadoId === menu.id ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300 hover:border-stone-500'"
+          @click="catalogo.seleccionarMenu(menu.id)"
+        >
+          <span>{{ menu.nombre }}</span>
+          <span
+            v-if="menu.es_vigente"
+            class="rounded-full bg-emerald-950/90 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300 border border-emerald-700/60"
+          >
+            Vigente
+          </span>
+          <span class="rounded bg-stone-800 px-1.5 py-0.5 text-[10px] tabular-nums text-stone-400">
+            {{ menu.total_productos }}
+          </span>
+        </button>
+      </nav>
+
+      <!-- Selector de Categorías -->
       <nav class="flex flex-wrap gap-2" aria-label="Categorías del catálogo">
         <button
           type="button"
@@ -250,29 +297,54 @@ async function confirmarCobroInmediato(): Promise<void> {
         </button>
       </nav>
 
-      <div v-if="catalogo.productosVisibles.length === 0" class="rounded-2xl border border-stone-800 bg-stone-900/60 p-8 text-center text-sm text-stone-400">
-        No hay productos disponibles.
+      <div v-if="catalogo.gruposPorMenu.length === 0" class="rounded-2xl border border-stone-800 bg-stone-900/60 p-8 text-center text-sm text-stone-400">
+        No hay productos disponibles para los filtros seleccionados.
       </div>
 
-      <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <button
-          v-for="prod in catalogo.productosVisibles"
-          :key="prod.id"
-          type="button"
-          class="flex min-h-28 flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/95 p-3.5 text-left hover:border-birria-ambar/60 active:scale-[0.98] transition cursor-pointer"
-          @click="seleccionarProducto(prod)"
+      <div v-else class="space-y-5">
+        <section
+          v-for="grupo in catalogo.gruposPorMenu"
+          :key="grupo.key"
+          class="space-y-2.5"
         >
-          <div>
-            <div class="flex items-start justify-between gap-1.5">
-              <span class="text-sm font-bold leading-snug text-stone-100">{{ prod.nombre }}</span>
-              <span v-if="prod.tipo === 'combo'" class="shrink-0 rounded bg-amber-950 px-1.5 py-0.5 text-[10px] font-bold uppercase text-birria-dorado">Combo</span>
-              <span v-else-if="prod.tipo === 'especial'" class="shrink-0 rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-300">Custom</span>
+          <header class="flex items-center justify-between gap-2 border-b border-stone-800 pb-1.5">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-200">
+                {{ grupo.nombre }}
+              </h3>
+              <span
+                v-if="grupo.es_vigente"
+                class="rounded-full border border-emerald-700/60 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300"
+              >
+                Vigente
+              </span>
             </div>
+            <span class="text-[11px] tabular-nums text-stone-400">
+              {{ grupo.productos.length }} {{ grupo.productos.length === 1 ? 'producto' : 'productos' }}
+            </span>
+          </header>
+
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <button
+              v-for="prod in grupo.productos"
+              :key="`${grupo.key}-${prod.id}`"
+              type="button"
+              class="flex min-h-28 flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/95 p-3.5 text-left hover:border-birria-ambar/60 active:scale-[0.98] transition cursor-pointer"
+              @click="seleccionarProducto(prod)"
+            >
+              <div>
+                <div class="flex items-start justify-between gap-1.5">
+                  <span class="text-sm font-bold leading-snug text-stone-100">{{ prod.nombre }}</span>
+                  <span v-if="prod.tipo === 'combo'" class="shrink-0 rounded bg-amber-950 px-1.5 py-0.5 text-[10px] font-bold uppercase text-birria-dorado">Combo</span>
+                  <span v-else-if="prod.tipo === 'especial'" class="shrink-0 rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-300">Custom</span>
+                </div>
+              </div>
+              <span class="mt-2 text-base font-extrabold tabular-nums text-birria-dorado">
+                {{ prod.tipo === 'especial' ? 'Precio libre' : `$${prod.precio_efectivo_mxn}` }}
+              </span>
+            </button>
           </div>
-          <span class="mt-2 text-base font-extrabold tabular-nums text-birria-dorado">
-            {{ prod.tipo === 'especial' ? 'Precio libre' : `$${prod.precio_efectivo_mxn}` }}
-          </span>
-        </button>
+        </section>
       </div>
     </div>
 
@@ -312,6 +384,7 @@ async function confirmarCobroInmediato(): Promise<void> {
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="font-bold text-stone-100">{{ item.nombre }}</p>
+                <p v-if="item.menu_nombre" class="text-[10px] font-medium text-stone-400">{{ item.menu_nombre }}</p>
                 <p v-if="item.modificadores_nombres.length" class="text-[11px] text-amber-300">+ {{ item.modificadores_nombres.join(', ') }}</p>
                 <p v-if="item.opciones_combo.length" class="text-[11px] text-stone-400">
                   {{ item.opciones_combo.map((o) => o.nombre).join(' · ') }}
