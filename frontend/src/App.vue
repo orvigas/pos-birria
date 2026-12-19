@@ -12,6 +12,7 @@ import {
   subscribeToWebPush,
   type AlertaOrdenResumen,
 } from './services/notifications'
+import { loadBusinessConfig, syncBusinessConfig } from './services/businessConfig'
 import { useAuthStore } from './stores/auth'
 import { useOrdenesStore } from './stores/ordenes'
 import { useSystemStore } from './stores/system'
@@ -20,6 +21,7 @@ const system = useSystemStore()
 const auth = useAuthStore()
 const ordenes = useOrdenesStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'admin'>('caja')
+const negocioNombre = ref(loadBusinessConfig().nombre)
 
 const waPendientesCount = ref(0)
 const waBannerOrden = ref<AlertaOrdenResumen | null>(null)
@@ -141,6 +143,9 @@ onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', system.syncOnlineState)
   void system.checkHealth()
+  void syncBusinessConfig().then((cfg) => {
+    negocioNombre.value = cfg.nombre
+  })
   if (auth.isAuthenticated) {
     startAlertsPolling()
   }
@@ -159,7 +164,7 @@ onUnmounted(() => {
       <div class="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <div>
           <p class="text-xs font-semibold uppercase tracking-widest text-birria-dorado">
-            Birriería El Muñeco
+            {{ negocioNombre }}
           </p>
           <p class="text-sm font-bold text-stone-100">POS PWA Offline-First</p>
         </div>
