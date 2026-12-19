@@ -4,6 +4,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-F2-02`) Fase 2 — Capa de datos 5FN `recetas` (`recetas.recetas` Categoría A con índice único parcial de receta activa, `recetas.receta_items`, `recetas.receta_empaque_canal` con precedencia de empaque en combos y `recetas.modificador_insumos`), `GuardarRecetaAction` (restringida a productos `simple`), consumidor transaccional `ProcesarOutboxInventarioAction` (`FOR UPDATE SKIP LOCKED`, `bcmath`, idempotencia por `inventario.movimiento_origen_pos`, reversos condicionados a `reingresa_stock`) y comando programado `php artisan pos:procesar-outbox-inventario` cada minuto en `routes/console.php`.
+
 ## [0.5.1] - 2026-12-18
 
 ### Added

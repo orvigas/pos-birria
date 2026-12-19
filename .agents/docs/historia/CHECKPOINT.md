@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-18
-- **Versión en producción (`main`):** `v0.5.0` (`ae40e8c`)
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`ae40e8c`)
+- **Versión en producción (`main`):** `v0.5.1` (`4fca697`)
+- **Rama de desarrollo (`develop`):** incluye `TKT-F2-02` documentado y validado por QA (pendiente autorización de release `v0.6.0`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---
@@ -53,12 +53,12 @@
 - [x] **Retención automática de comprobantes en `pos-private`:** comando `php artisan pos:purgar-comprobantes --dias=90` programado semanalmente en `routes/console.php`.
 - [x] **Advertencia al cerrar turno con pagos pendientes:** aviso visual en `CajaView.vue` cuando hay órdenes `PENDIENTE_PAGO`.
 - [x] **Desarrollo local (`compose.yaml`):** colas `whatsapp,push,outbox,default` y volumen `pos-private` agregados.
-- [ ] **Permisos de volumen `pos-private` en VPS:** verificar que `www-data` (UID 82) pueda escribir en `/app/storage/app/private` tras desplegar `v0.5.0`.
+- [x] **Permisos de volumen `pos-private` en VPS:** verificados (`82:82`, `750`) y desplegado en `v0.5.1`.
 
 ### Prioridad 2 — Fase 2: Recetas e Inventario Operativo
-- [ ] **`TKT-F2-02` — Capa de Datos `recetas` (5FN) + Descuento Automático vía Outbox:**
-  - Tablas `recetas.*` vinculadas a `catalogo.productos` (y componentes de combos/modificadores) e `inventario.insumos`.
-  - Worker/Listener consumiendo `pos.outbox_events` (`pos.orden.cobrada`, `pos.orden.cancelada`, `pos.orden_item.cancelado` con `reingresa_stock`) usando `RegistrarMovimientoInventarioAction` e idempotencia en `inventario.movimiento_origen_pos`.
+- [x] **`TKT-F2-02` — Capa de Datos `recetas` (5FN) + Descuento Automático vía Outbox (en `develop`):**
+  - 4 tablas `recetas.*` vinculadas a `catalogo.productos` (solo `simple`), combos (`pos.orden_item_componentes` con precedencia de empaque), modificadores e `inventario.insumos`.
+  - `ProcesarOutboxInventarioAction` + `php artisan pos:procesar-outbox-inventario` (cada minuto `withoutOverlapping`) con `FOR UPDATE SKIP LOCKED`, `bcmath`, idempotencia en `inventario.movimiento_origen_pos` y reversos condicionados a `reingresa_stock`.
 - [ ] **`TKT-F2-03` — UI de Inventario y Recetas en POS Admin:**
   - Pantallas para entradas/compras a proveedor, ajustes manuales, consulta de saldos/alertas de stock bajo y asignación de recetas por producto.
 
