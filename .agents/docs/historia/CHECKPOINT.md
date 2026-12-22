@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-21
 - **Versión en producción (`main`):** `v0.7.0`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v0.7.0`)
+- **Rama de desarrollo (`develop`):** incluye `TKT-F3-01` (Fase 3: Finanzas 5FN, API RESTful HATEOAS y UI de Mermas y Gastos) listo para release `v0.8.0`
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---
@@ -63,8 +63,8 @@
   - Pantallas `📦 Inventario` y `📖 Recetas` en `AdminView.vue`, entradas de compra con conversión SI + promedio ponderado `bcmath`, ajustes manuales, kardex, alertas de stock bajo y costeo/margen de recetas.
 
 ### Prioridad 3 — Fase 3: Finanzas (Mermas y Gastos) y Reportes
-- [ ] **`TKT-F3-01` — Capa de Datos `finanzas` (5FN):**
-  - Tablas de `mermas` (integradas con `inventario.movimientos`), `gastos_categorias`, `gastos_fijos` y `gastos_variables`.
+- [x] **`TKT-F3-01` — Finanzas 5FN, API RESTful HATEOAS y UI Admin (Mermas y Gastos) (en `develop`):**
+  - 9 tablas `finanzas.*`, descuento automático en `inventario.movimientos` (`salida_merma`), gastos fijos/variables con retiro atómico opcional de caja abierta y pestaña `Admin → 💸 Finanzas`.
 - [ ] **`TKT-F3-02` — Dashboard Financiero y Corte Consolidado:**
   - Reportes de ventas por canal (`MESA`, `PARA_LLEVAR`, `WHATSAPP`), utilidad estimada (ventas − costo de insumos − gastos − mermas) y exportación CSV.
 

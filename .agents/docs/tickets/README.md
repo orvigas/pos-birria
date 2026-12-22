@@ -37,7 +37,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-F2-01](./TKT-F2-01-capa-datos-inventario.md) | Capa de Datos `inventario` en 5FN (10 tablas) | Fase 2 | Publicado (`v0.3.0`) |
 | [TKT-F2-02](./TKT-F2-02-capa-datos-recetas.md) | Capa de Datos `recetas` + Descuento Outbox | Fase 2 | Publicado (`v0.6.0`) |
 | [TKT-F2-03](./TKT-F2-03-api-ui-inventario-y-recetas.md) | API RESTful (HATEOAS + Paginación) y UI Admin de Inventario y Recetas | Fase 2 | Publicado (`v0.7.0`) |
-| [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Capa de Datos `finanzas` (Mermas y Gastos) | Fase 3 | Aprobado (Planificado) |
+| [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Finanzas 5FN, API RESTful HATEOAS y UI Admin (Mermas y Gastos) | Fase 3 | Documentado (en `develop`) |
 
 ---
 

@@ -19,6 +19,8 @@ class DatabaseSeeder extends Seeder
             CatalogoBaseSeeder::class,
             PosBaseSeeder::class,
             ConfiguracionBaseSeeder::class,
+            InventarioBaseSeeder::class,
+            FinanzasBaseSeeder::class,
         ]);
     }
 }
