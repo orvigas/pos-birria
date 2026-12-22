@@ -61,9 +61,10 @@ describe('assistantGuides', () => {
     const byMail = searchAssistantGuides('webmail correo', 'caja', ['cajero'])
     expect(byMail.some((g) => g.id === 'correo-corporativo')).toBe(true)
 
-    const byBluetooth = searchAssistantGuides('bluetooth rawbt 58mm', 'ordenes', ['cajero'])
+    const byBluetooth = searchAssistantGuides('bluetooth auto rawbt 58mm', 'ordenes', ['cajero'])
     expect(byBluetooth.some((g) => g.id === 'impresion-bluetooth-android')).toBe(true)
     const btSteps = byBluetooth.find((g) => g.id === 'impresion-bluetooth-android')?.steps.join(' ')
+    expect(btSteps).toContain('Auto (Bluetooth en Android / Navegador)')
     expect(btSteps).toContain('RawBT')
     expect(btSteps).toContain('Bluetooth Directo (BLE)')
     expect(btSteps).toContain('Ticket de prueba')
