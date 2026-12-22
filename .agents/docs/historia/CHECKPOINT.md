@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
-- **Fecha:** 2026-12-18
+- **Fecha:** 2026-12-21
 - **Versión en producción (`main`):** `v0.6.1`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v0.6.1`)
+- **Rama de desarrollo (`develop`):** incluye `TKT-F2-03` (Cierre de Fase 2: API RESTful + UI de Inventario y Recetas) listo para release `v0.7.0`
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---
@@ -59,8 +59,8 @@
 - [x] **`TKT-F2-02` — Capa de Datos `recetas` (5FN) + Descuento Automático vía Outbox (en `develop`):**
   - 4 tablas `recetas.*` vinculadas a `catalogo.productos` (solo `simple`), combos (`pos.orden_item_componentes` con precedencia de empaque), modificadores e `inventario.insumos`.
   - `ProcesarOutboxInventarioAction` + `php artisan pos:procesar-outbox-inventario` (cada minuto `withoutOverlapping`) con `FOR UPDATE SKIP LOCKED`, `bcmath`, idempotencia en `inventario.movimiento_origen_pos` y reversos condicionados a `reingresa_stock`.
-- [ ] **`TKT-F2-03` — UI de Inventario y Recetas en POS Admin:**
-  - Pantallas para entradas/compras a proveedor, ajustes manuales, consulta de saldos/alertas de stock bajo y asignación de recetas por producto.
+- [x] **`TKT-F2-03` — API RESTful (HATEOAS + Paginación) y UI de Inventario y Recetas en POS Admin (en `develop`):**
+  - Pantallas `📦 Inventario` y `📖 Recetas` en `AdminView.vue`, entradas de compra con conversión SI + promedio ponderado `bcmath`, ajustes manuales, kardex, alertas de stock bajo y costeo/margen de recetas.
 
 ### Prioridad 3 — Fase 3: Finanzas (Mermas y Gastos) y Reportes
 - [ ] **`TKT-F3-01` — Capa de Datos `finanzas` (5FN):**

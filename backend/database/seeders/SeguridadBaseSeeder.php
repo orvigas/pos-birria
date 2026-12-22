@@ -34,6 +34,10 @@ class SeguridadBaseSeeder extends Seeder
         'auditoria.ver',
         // Configuración
         'configuracion.gestionar',
+        // Fase 2: Inventario y Recetas
+        'inventario.ver',
+        'inventario.gestionar',
+        'recetas.gestionar',
     ];
 
     public function run(): void
@@ -58,6 +62,9 @@ class SeguridadBaseSeeder extends Seeder
             'pos.ordenes.cobrar',
             'pos.ordenes.cancelar',
             'auditoria.ver',
+            'inventario.ver',
+            'inventario.gestionar',
+            'recetas.gestionar',
         ]);
 
         $cajero = Role::findOrCreate('cajero', self::GUARD);

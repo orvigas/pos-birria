@@ -4,17 +4,23 @@ import { useAdminStore, type AdminProducto, type AdminUsuario } from '../stores/
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
 import ConfiguracionPanel from './ConfiguracionPanel.vue'
+import InventarioPanel from './InventarioPanel.vue'
+import RecetasPanel from './RecetasPanel.vue'
 
 const auth = useAuthStore()
 const admin = useAdminStore()
 const catalogo = useCatalogoStore()
 
-const subTab = ref<'productos' | 'usuarios' | 'configuracion'>(
+const subTab = ref<'productos' | 'inventario' | 'recetas' | 'usuarios' | 'configuracion'>(
   auth.hasPermission('catalogo.gestionar')
     ? 'productos'
-    : auth.hasPermission('configuracion.gestionar')
-      ? 'configuracion'
-      : 'usuarios',
+    : auth.hasPermission('inventario.ver')
+      ? 'inventario'
+      : auth.hasPermission('recetas.gestionar')
+        ? 'recetas'
+        : auth.hasPermission('configuracion.gestionar')
+          ? 'configuracion'
+          : 'usuarios',
 )
 const aviso = ref<string | null>(null)
 
@@ -158,7 +164,7 @@ async function submitUsuario(): Promise<void> {
         <h2 class="text-base font-bold text-stone-100">Administración POS</h2>
         <p class="text-xs text-stone-400">Gestión de catálogo con invalidación automática de caché y control de usuarios/PIN.</p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <button
           v-if="auth.hasPermission('catalogo.gestionar')"
           type="button"
@@ -167,6 +173,24 @@ async function submitUsuario(): Promise<void> {
           @click="subTab = 'productos'"
         >
           Productos y Precios
+        </button>
+        <button
+          v-if="auth.hasPermission('inventario.ver')"
+          type="button"
+          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'inventario' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'inventario'"
+        >
+          📦 Inventario
+        </button>
+        <button
+          v-if="auth.hasPermission('recetas.gestionar')"
+          type="button"
+          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'recetas' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'recetas'"
+        >
+          📖 Recetas
         </button>
         <button
           v-if="auth.hasPermission('seguridad.usuarios.gestionar')"
@@ -192,6 +216,8 @@ async function submitUsuario(): Promise<void> {
     <p v-if="aviso" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">{{ aviso }}</p>
     <p v-if="admin.error" class="rounded-xl border border-red-700/60 bg-red-950/50 px-4 py-2.5 text-xs text-red-200">{{ admin.error }}</p>
 
+    <InventarioPanel v-if="subTab === 'inventario' && auth.hasPermission('inventario.ver')" />
+    <RecetasPanel v-if="subTab === 'recetas' && auth.hasPermission('recetas.gestionar')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
 
     <!-- Sub-vista Productos -->
