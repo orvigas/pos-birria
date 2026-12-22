@@ -34,7 +34,7 @@ class ImagenesYCatalogoPublicoTest extends TestCase
 
     public function test_galeria_producto_mantiene_unica_principal_y_promueve_al_borrar(): void
     {
-        $producto = Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail();
+        $producto = Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail();
 
         // 1. Primera imagen queda automáticamente como principal
         $img1 = $this->fakePng('qsa1.png');
@@ -86,7 +86,7 @@ class ImagenesYCatalogoPublicoTest extends TestCase
 
     public function test_endpoint_publico_devuelve_menus_promociones_galeria_weak_etag_304_y_excluye_sys_custom(): void
     {
-        $producto = Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail();
+        $producto = Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail();
         $producto->update(['descripcion' => 'Tres quesabirrias doradas al comal con queso fundido.']);
 
         $this->actingAs($this->gerente, 'sanctum')

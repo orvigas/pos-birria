@@ -17,7 +17,7 @@ Construir un **Sistema de Punto de Venta (POS) PWA** robusto, modular e independ
 Únicamente **4 módulos activos e independientes** para operar ventas sin interrupciones:
 
 1. **Catálogo de Productos (`catalogo`):**
-   - **Horarios** (`horarios`, `horario_dias`): ej. *Fin de semana (8:00–15:00)*, *Martes a Viernes*.
+   - **Horarios** (`horarios`, `horario_dias`): ej. *Fin de semana (8:30–15:00)*, *Martes a Viernes*.
    - **Menús** (`menus`, `horario_menus`): menús asociados a uno o varios horarios sin duplicar productos (productos compartidos como agua/refresco aparecen en cada menú con su `precio_menu_mxn` y `menu_id` propios).
    - **Categorías** (`categorias`, `producto_categorias`): ej. *Alimentos, Bebidas, Promociones, Extras*.
    - **Productos** (`productos`, `menu_productos`, `combo_items`, `combo_grupos`, `modificadores`, `imagenes`, `producto_imagenes`): precios base o por menú, combos fijos/elegibles, modificadores, galería multi-imagen con default y Landing Pública Dinámica (`birriaelmuneco.com`).

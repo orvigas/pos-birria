@@ -162,22 +162,18 @@ final class CatalogoDataLayerTest extends TestCase
         $this->seed(BirriaCatalogoSeeder::class);
         $this->seed(BirriaCatalogoSeeder::class);
 
-        // Queso extra es modificador ($5), NO producto
-        $queso = Modificador::query()->where('nombre', 'Queso extra')->firstOrFail();
+        // Extra de queso es modificador ($5), NO producto
+        $queso = Modificador::query()->where('nombre', 'Extra de queso')->firstOrFail();
         $this->assertSame('5.00', $queso->precio_extra_mxn);
 
-        // Consomé 1/2 Litro existe como producto simple para desglose de Paquete Familiar
-        $consomeMedio = Producto::query()->where('nombre', 'Consomé 1/2 Litro')->firstOrFail();
-        $this->assertSame(TipoProducto::Simple, $consomeMedio->tipo);
-
         // Orden de Quesabirrias es simple (decisión confirmada por el usuario)
-        $ordenQuesa = Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail();
+        $ordenQuesa = Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail();
         $this->assertSame(TipoProducto::Simple, $ordenQuesa->tipo);
 
         // Paquete Familiar tiene componentes fijos en combo_items
         $paqueteFamiliar = Producto::query()
             ->with('componentesCombo')
-            ->where('nombre', 'Paquete Familiar 6 Quesabirrias + 1/2L Consomé')
+            ->where('nombre', 'Festín Familiar: 6 Quesabirrias, 2 Consomés y 2 L de Agua')
             ->firstOrFail();
         $this->assertSame(TipoProducto::Combo, $paqueteFamiliar->tipo);
         $this->assertCount(2, $paqueteFamiliar->componentesCombo);
@@ -185,7 +181,7 @@ final class CatalogoDataLayerTest extends TestCase
         // Combo Entre Semana tiene 2 grupos elegibles (2 Molotes + 1 Bebida)
         $comboSemana = Producto::query()
             ->with('gruposCombo.opciones')
-            ->where('nombre', 'Combo Entre Semana')
+            ->where('nombre', 'Antojo Entre Semana: 2 Molotes + Bebida')
             ->firstOrFail();
         $this->assertSame(TipoProducto::Combo, $comboSemana->tipo);
         $this->assertCount(2, $comboSemana->gruposCombo);

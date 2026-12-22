@@ -4,6 +4,24 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
+### Added
+- (`TKT-035`) Productos Birria Grande, Birria Chica, Birriamen, Consomé (sin carne), Agua Natural 1/2 L y molotes de Picadillo, Setas y Huitlacoche.
+
+### Changed
+- (`TKT-035`) Horarios de Birria (sáb–dom) y Molotes (mar–vie) de 8:30 a 15:00; precios actualizados.
+- (`TKT-035`) Orden de 3 Quesabirrias a $135 con consomé de cortesía (8 oz).
+- (`TKT-035`) Festín Familiar $329 (2 órdenes + 2 aguas de 1 L), Dúo Birriero $285 y Antojo Entre Semana $80 (refresco, agua fresca 1/2 L o café), con nombres más descriptivos.
+- (`TKT-035`) «Queso extra» pasa a «Extra de queso», solo en molotes.
+- Acciones de GitHub actualizadas a versiones con Node.js 24; agentes de Claude versionados y README del backend propio.
+
+### Fixed
+- (`TKT-035`) El servidor rechaza extras que no pertenecen al producto de la orden.
+
+### Removed
+- (`TKT-035`) Consomé Chico, Grande y 1/2 Litro desactivados (se conserva su historial).
+
 ## [1.6.0] - 2026-12-21
 
 ### Added

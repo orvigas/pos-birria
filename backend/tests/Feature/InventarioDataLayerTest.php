@@ -129,7 +129,7 @@ class InventarioDataLayerTest extends TestCase
         ]);
         $item = OrdenItem::query()->create([
             'orden_id' => $orden->id,
-            'producto_id' => Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail()->id,
+            'producto_id' => Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail()->id,
             'nombre_snapshot' => 'Orden de Quesabirrias',
             'cantidad' => 1,
             'precio_unitario_mxn' => '95.00',

@@ -141,7 +141,7 @@ final readonly class CrearOrdenAction
             $productos = Producto::query()
                 ->whereIn('id', $productoIds)
                 ->where('activo', true)
-                ->with(['componentesCombo', 'gruposCombo.opciones'])
+                ->with(['componentesCombo', 'gruposCombo.opciones', 'modificadores:id'])
                 ->get()
                 ->keyBy('id');
 
@@ -208,6 +208,9 @@ final readonly class CrearOrdenAction
                     $mod = $modificadoresMap->get($modId);
                     if ($mod === null) {
                         throw new DomainProblemException(422, 'MODIFICADOR_INVALIDO', 'Modificador inválido o inactivo.');
+                    }
+                    if (! $producto->modificadores->contains('id', $mod->id)) {
+                        throw new DomainProblemException(422, 'MODIFICADOR_INVALIDO', "El extra '{$mod->nombre}' no está disponible para '{$producto->nombre}'.");
                     }
                     /** @var numeric-string $precioMod */
                     $precioMod = (string) $mod->precio_extra_mxn;

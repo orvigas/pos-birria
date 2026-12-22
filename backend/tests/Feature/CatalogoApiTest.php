@@ -61,7 +61,7 @@ final class CatalogoApiTest extends TestCase
 
         /** @var list<array<string, mixed>> $productos */
         $productos = $primera->json('data.productos');
-        $comboSemana = collect($productos)->firstWhere('nombre', 'Combo Entre Semana');
+        $comboSemana = collect($productos)->firstWhere('nombre', 'Antojo Entre Semana: 2 Molotes + Bebida');
         $this->assertNotNull($comboSemana);
         $this->assertCount(2, $comboSemana['combo_grupos']);
 

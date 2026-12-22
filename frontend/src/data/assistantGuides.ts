@@ -80,12 +80,14 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     summary: 'Usa menús agrupados, categorías, combos y modificadores.',
     tab: 'catalogo',
     minRole: 'cajero',
-    keywords: ['pedido', 'orden', 'venta', 'menu', 'menú', 'combo', 'modificador', 'bebida', 'agua', 'refresco', 'buscar', 'cobrar', 'mixto'],
+    keywords: ['pedido', 'orden', 'venta', 'menu', 'menú', 'combo', 'modificador', 'bebida', 'agua', 'refresco', 'buscar', 'cobrar', 'mixto', 'consomé', 'cortesía', 'queso', 'extra'],
     steps: [
       'En Catálogo, el POS preselecciona el menú vigente del turno abierto.',
       'Cambia a "Todos los menús" o a otro menú cuando lo necesites; bebidas compartidas aparecen en cada menú al que pertenecen.',
       'Combina con Alimentos, Bebidas, Promociones o Extras y usa el buscador.',
       'Agrega productos, elige modificadores o componentes de combo y cobra con pago simple o mixto.',
+      'La Orden de 3 Quesabirrias incluye un consomé de cortesía (8 oz): entrégalo sin cobrarlo aparte.',
+      'El Extra de queso solo existe para molotes sueltos; no aplica dentro de un combo.',
     ],
     tour: [
       {
