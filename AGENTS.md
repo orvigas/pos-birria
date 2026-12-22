@@ -23,6 +23,16 @@ Esta notificación aplica en cada cambio de etapa o invocación de subagente par
 
 ---
 
+## Regla de Actualización y Envío de Manuales por Correo (Obligatoria)
+
+Siempre que un cambio o release afecte cualquier **flujo de usuario** (pantallas, botones, navegación, permisos, menús, bot de WhatsApp, impresión, caja, inventario, recetas, finanzas, configuración o correo):
+
+1. **Actualizar manuales `.md` y capturas:** actualiza los manuales afectados en `.agents/docs/manuales/` (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md` y `manuales/README.md`), sincroniza `frontend/src/data/assistantGuides.ts` y refresca las capturas afectadas con `node tests/e2e/scripts/capturar-manuales.mjs` (optimizando a `1280px` con `sips -Z 1280`).
+2. **Regenerar los 3 PDFs:** ejecuta `node tests/e2e/scripts/generar-manuales-pdf.mjs` (actualizando la versión en el script si cambió el release).
+3. **Enviar los PDFs por correo:** ejecuta `python3 tests/e2e/scripts/enviar-manuales-pdf.py` para enviar los 3 PDFs desde `admin@birriaelmuneco.com` (`mail.birriaelmuneco.com:465` SSL/TLS, leyendo credenciales en memoria desde `CREDENCIALES-PRODUCCION.txt` sin imprimir secretos) hacia **`orlando@birriaelmuneco.com`** y **`orvigas@gmail.com`**.
+
+---
+
 ## Flujo Obligatorio para Todo Requerimiento Nuevo
 
 Ningún cambio funcional debe saltarse etapas ni publicarse sin completar el pipeline:
