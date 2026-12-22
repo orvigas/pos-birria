@@ -1,6 +1,6 @@
 # TKT-033: Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción
 
-- **Estado:** En Desarrollo
+- **Estado:** Documentado
 - **Fase:** Cross-Cutting / Infraestructura
 - **Módulos afectados:** infra (`deploy/`), `backend` (seeder), `landing`, `seguridad` (usuarios de producción)
 - **Solicitado / Validado:** 2026-12-22

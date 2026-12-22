@@ -47,7 +47,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-030](./TKT-030-imagenes-base-ghcr.md) | Imágenes Base Precompiladas en GHCR + Fallback Local | DevOps | Documentado (en `develop`) |
 | [TKT-031](./TKT-031-identidad-visual-iconos.md) | Identidad Visual Oficial, Activos Optimizados e Iconos Offline-First | Fase 1 / Cross-Cutting | Documentado (en `develop`) |
 | [TKT-032](./TKT-032-iconografia-completa-lucide.md) | Migración a `@lucide/vue` y Cobertura Total de Iconografía | Fase 1 / Cross-Cutting | Documentado (en `develop`) |
-| [TKT-033](./TKT-033-servidor-correo-stalwart-snappymail.md) | Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción | Cross-Cutting / Infra | En Desarrollo |
+| [TKT-033](./TKT-033-servidor-correo-stalwart-snappymail.md) | Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción | Cross-Cutting / Infra | Documentado (en `develop`) |
 
 ---
 
