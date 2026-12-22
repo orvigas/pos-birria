@@ -74,8 +74,8 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
-          extensions: pdo_pgsql, pgsql, redis, pcntl, mbstring, bcmath, intl
-          coverage: none
+          extensions: pdo_pgsql, pgsql, redis, pcntl, mbstring, bcmath, intl, gd, exif, zip
+          coverage: pcov
 
       - name: Instalar dependencias Composer
         working-directory: backend
@@ -119,7 +119,7 @@ jobs:
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
           REDIS_PASSWORD: ""
-        run: php artisan test --stop-on-failure
+        run: php artisan test --stop-on-failure --coverage
 
   frontend:
     name: Frontend (Vue 3 + TypeScript + PWA Build)
@@ -145,7 +145,7 @@ jobs:
         run: |
           npm run typecheck
           npm run build
-          npm test
+          npm run test:coverage
 
   landing:
     name: Landing Pública (Vue 3 + TypeScript + Vite)
@@ -171,4 +171,4 @@ jobs:
         run: |
           npm run typecheck
           npm run build
-          npm test
+          npm run test:coverage

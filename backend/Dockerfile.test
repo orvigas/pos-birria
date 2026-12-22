@@ -1,0 +1,9 @@
+# Imagen exclusiva para QA y medición de cobertura (pcov + PHPUnit + dev deps)
+FROM pos-birria-pos-api AS test
+
+USER root
+
+RUN install-php-extensions pcov \
+    && printf 'pcov.enabled=1\npcov.directory=app\n' > /usr/local/etc/php/conf.d/pcov.ini
+
+WORKDIR /app
