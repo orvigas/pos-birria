@@ -12,7 +12,7 @@ Reducir ancho de banda y tiempo de despliegue construyendo **3 imágenes base in
 ## Decisiones Aprobadas
 
 1. Los paquetes `-base` en GHCR serán **privados** (autenticados con `GITHUB_TOKEN` en GitHub Actions).
-2. En `compose.yaml` local se incluye un fallback local con `Dockerfile.base` (`profiles: ["bases"]` + tags `:local`) para poder compilar sin `docker login ghcr.io` ni conexión a internet.
+2. En `compose.yaml` local se incluye un fallback local con `Dockerfile.base` (`profiles: ["bases"]` + `additional_contexts` con `service:*`) para que `docker compose up --build` compile automáticamente las bases sin `docker login ghcr.io` ni conexión a internet.
 3. Parches de seguridad del OS/runtime: `workflow_dispatch` con input booleano `rebuild_bases` (default `false`) **y** `schedule` semanal (lunes 04:00 UTC) que solo refresca las imágenes base sin reiniciar producción.
 4. Caché de Composer (`actions/cache@v4`) en el job `backend` de `.github/workflows/ci.yml`.
 
