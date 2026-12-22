@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.7.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.8.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -73,10 +73,14 @@
 
 ---
 
-## 6. Impresión Térmica (58mm / 80mm)
-- Perfil predeterminado: **58mm** (papel angosto con avance de rasgado manual `ESC d 4`).
-- Perfil opcional: **80mm** (impresoras anchas con corte automático).
-- Cambia el ancho o prueba la impresora desde el panel de configuración de impresora del POS.
+## 6. Impresión Térmica (58mm / 80mm) y Bluetooth en Android
+- Perfil predeterminado: **58mm** (papel angosto con avance de rasgado manual `ESC d 4`). Perfil opcional: **80mm** (impresoras anchas con corte automático).
+- Métodos disponibles en el panel **Impresora** (botón **`58mm`** en la pestaña **Órdenes**):
+  1. **Android Bluetooth / RawBT (SPP + BLE):** recomendado para impresoras térmicas genéricas en Android (`BlueTooth Printer`, `MPT-II`, `PT-210`, `XP-58`). Empareja tu impresora en Android, instálala en la app gratuita **RawBT** y el POS enviará el ticket ESC/POS directo sin diálogo del navegador.
+  2. **Bluetooth Directo (BLE):** imprime directo desde Chrome Android/Escritorio sin apps externas si tu impresora soporta **BLE GATT**. Pulsa **Conectar** una vez (requiere permiso de *Dispositivos cercanos* / *Ubicación* en Android) y verás el estado en vivo.
+  3. **USB Directo (WebSerial — Escritorio):** solo navegadores Chrome/Edge en PC/Mac.
+  4. **Diálogo del Navegador (HTML):** respaldo universal en cualquier dispositivo.
+- Usa el botón **Ticket de prueba** en el panel de impresora para validar tu conexión antes de abrir turno. Si la impresión automática al cobrar falla (por ejemplo si se desconectó el Bluetooth), aparece un aviso con botón rápido **Reimprimir ticket** en **Catálogo**.
 
 ---
 
