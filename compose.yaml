@@ -70,17 +70,19 @@ services:
 
   pos-api-base:
     image: pos-birria-api-base:local
-    profiles: ["bases"]
     build:
       context: ./backend
       dockerfile: Dockerfile.base
+    entrypoint: ["/bin/true"]
+    restart: "no"
 
   pos-frontend-base:
     image: pos-birria-frontend-base:local
-    profiles: ["bases"]
     build:
       context: ./frontend
       dockerfile: Dockerfile.base
+    entrypoint: ["/bin/true"]
+    restart: "no"
 
   pos-frontend:
     build:
