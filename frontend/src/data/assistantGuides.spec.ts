@@ -46,5 +46,8 @@ describe('assistantGuides', () => {
 
     const byClabeAdmin = searchAssistantGuides('CLABE', 'admin', ['administrador'])
     expect(byClabeAdmin.some((g) => g.id === 'config-envios-banco')).toBe(true)
+
+    const byMail = searchAssistantGuides('webmail correo', 'caja', ['cajero'])
+    expect(byMail.some((g) => g.id === 'correo-corporativo')).toBe(true)
   })
 })

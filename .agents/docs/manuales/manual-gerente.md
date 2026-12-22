@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.1.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.5.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -21,7 +21,7 @@ Tu PIN de supervisor autoriza:
 
 ---
 
-## 3. Inventario y Compras (`Admin → 📦 Inventario`)
+## 3. Inventario y Compras (`Admin → Inventario`)
 1. **Alertas de stock bajo:** el panel destaca los insumos cuyo saldo está en o por debajo de su mínimo configurado.
 2. **Registrar entrada por compra:**
    - Elige el insumo y la unidad/presentación comprada (ej. `kg`, `L`, `bolsa 500 g`, `caja 24 pzas`).
@@ -30,7 +30,7 @@ Tu PIN de supervisor autoriza:
 
 ---
 
-## 4. Recetas y Costeo (`Admin → 📖 Recetas`)
+## 4. Recetas y Costeo (`Admin → Recetas`)
 1. Selecciona un producto de tipo **`simple`** para definir su receta base.
 2. Agrega insumos y cantidades exactas por porción.
 3. Configura **empaques por canal** (ej. vaso/bolsa térmica para `PARA_LLEVAR` y `WHATSAPP`).
@@ -41,7 +41,7 @@ Tu PIN de supervisor autoriza:
 
 ---
 
-## 5. Finanzas Operativas: Mermas y Gastos (`Admin → 💸 Finanzas`)
+## 5. Finanzas Operativas: Mermas y Gastos (`Admin → Finanzas`)
 1. **Registrar merma:**
    - **Merma de insumo:** descuenta directamente materia prima de `inventario.movimientos` (`salida_merma`).
    - **Merma de producto preparado:** explota la receta del platillo y descuenta sus ingredientes automáticamente.
@@ -52,7 +52,7 @@ Tu PIN de supervisor autoriza:
 
 ---
 
-## 6. Reportes Financieros P&L y CSV (`Admin → 📊 Reportes`)
+## 6. Reportes Financieros P&L y CSV (`Admin → Reportes`)
 1. Selecciona el rango de fechas a consultar.
 2. Revisa el **Estado de Resultados (P&L)**:
    - Ingresos netos por ventas (desglosados por **canal** y **método de pago**).

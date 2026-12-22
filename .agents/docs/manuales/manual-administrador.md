@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.1.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global y operación del servidor.
+> **Versión:** `v1.5.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -12,7 +12,7 @@
 
 ---
 
-## 2. Configuración Dinámica del Negocio (`Admin → ⚙️ Configuración`)
+## 2. Configuración Dinámica del Negocio (`Admin → Configuración`)
 Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `configuracion.parametros` (cacheados en Redis y servidos sin reiniciar contenedores):
 
 ### Datos del Negocio
@@ -29,7 +29,20 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 
 ---
 
-## 3. Operación y Mantenimiento de Producción
+## 3. Correo Corporativo (`Stalwart v1` + `SnappyMail`)
+- **Webmail (todos los usuarios):** `https://webmail.birriaelmuneco.com`
+- **Panel técnico de correo (Admin):** `https://mail.birriaelmuneco.com/admin` (`admin@birriaelmuneco.com`)
+- **Buzones activos:** `orlando@` (alias `ordenes@birriaelmuneco.com`), `samantha@`, `mateo@`, `zuleyma@`.
+- **Configuración para clientes (Apple Mail, Outlook, Thunderbird, Gmail/K-9):**
+  - **IMAP (entrante):** `mail.birriaelmuneco.com` · Puerto **`993`** · **`SSL/TLS`**
+  - **SMTP (saliente):** `mail.birriaelmuneco.com` · Puerto **`465`** (**`SSL/TLS`**) o **`587`** (**`STARTTLS`**)
+  - **Usuario:** correo completo (`@birriaelmuneco.com`) · **Contraseña:** la de correo (distinta a la del POS).
+- **Límite VPS Hostinger:** máximo **5 correos salientes/minuto** (ideal para los 4 buzones humanos diarios).
+- **Renovación TLS y respaldos:** cron diario `15 4 * * *` (`deploy/extract-mail-cert.sh` desde Traefik `acme.json`) y respaldo consistente RocksDB dentro de `deploy/backup.sh`.
+
+---
+
+## 4. Operación y Mantenimiento de Producción
 - **Landing Pública:** `https://birriaelmuneco.com` (refleja menús, precios, fotos default y datos del negocio en tiempo real).
 - **Terminal POS:** `https://pos.birriaelmuneco.com` (`noindex, nofollow`).
 - **Bot WhatsApp:** `+52 1 735 278 2306` (webhook Meta Cloud API).
@@ -39,7 +52,7 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 
 ---
 
-## 4. Auditoría y Buenas Prácticas de Seguridad
+## 5. Auditoría y Buenas Prácticas de Seguridad
 - Revisa periódicamente los usuarios activos y desactiva cuentas de excolaboradores de inmediato.
 - Nunca guardes credenciales en el repositorio; las credenciales maestras locales residen únicamente en `CREDENCIALES-PRODUCCION.txt` (ignorado por Git).
-- Verifica periódicamente que la **CLABE** y el **titular** en `Admin → ⚙️ Configuración` estén vigentes antes de abrir turno.
+- Verifica periódicamente que la **CLABE** y el **titular** en `Admin → Configuración` estén vigentes antes de abrir turno.

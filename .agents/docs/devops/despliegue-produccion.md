@@ -246,6 +246,26 @@ age -d -i <LLAVE_PRIVADA_AGE> pos-birria-YYYYMMDDTHHMMSSZ.sql.gz.age | gunzip | 
 
 ---
 
+## 6.5 Scheduler de Laravel y Stack de Correo (`--profile mail`)
+
+### Scheduler de Laravel (obligatorio para Fase 2 Outbox y purga de comprobantes)
+`pos-worker` solo ejecuta `queue:work`. En el VPS debe existir este cron cada minuto para ejecutar `pos:procesar-outbox-inventario` y `pos:purgar-comprobantes`:
+```cron
+* * * * * docker exec pos-birria-pos-api-1 php artisan schedule:run >> /var/log/pos-scheduler.log 2>&1
+```
+
+### Servidor de Correo (`Stalwart v1` + `SnappyMail`)
+- Puertos publicados por `pos-mail`: `25`, `465`, `587`, `993/tcp` (abiertos en UFW).
+- Dominios HTTPS vía Traefik: `https://mail.birriaelmuneco.com/admin` (Stalwart) y `https://webmail.birriaelmuneco.com` (SnappyMail).
+- Cron diario de renovación TLS desde `acme.json` de Traefik:
+```cron
+15 4 * * * ACME_JSON=/var/lib/docker/volumes/traefik_traefik-letsencrypt/_data/acme.json /opt/pos-birria/deploy/extract-mail-cert.sh >> /var/log/mail-cert.log 2>&1
+```
+- `deploy/backup.sh` incluye respaldo consistente de `pos-mail-etc`, `pos-mail-data` (con parada breve protegida por `trap` para RocksDB) y `pos-webmail-data`.
+- DNS requeridos en Hostinger: `A` (`mail`, `webmail`), `PTR/rDNS` (`179.236.68.95 → mail.birriaelmuneco.com`), `MX`, `TXT` SPF (`@` y `mail`), `TXT` DKIM (RSA + Ed25519) y `TXT` `_dmarc`.
+
+---
+
 ## 7. Operación Continua, Rollback y Diagnóstico
 
 ### Cuando cambias `deploy/compose.prod.yaml` o `deploy/deploy.sh`

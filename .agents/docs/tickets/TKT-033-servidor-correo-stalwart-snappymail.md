@@ -1,6 +1,6 @@
 # TKT-033: Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción
 
-- **Estado:** Documentado
+- **Estado:** Publicado (`v1.5.0`)
 - **Fase:** Cross-Cutting / Infraestructura
 - **Módulos afectados:** infra (`deploy/`), `backend` (seeder), `landing`, `seguridad` (usuarios de producción)
 - **Solicitado / Validado:** 2026-12-22
@@ -22,7 +22,7 @@ Desplegar un servidor de correo **100% open source** en el mismo VPS (`179.236.6
 
 | Orden | Nombre | Rol PWA | Correo | Alias |
 |---|---|---|---|---|
-| 1 | Orlando Villegas Galán | `administrador` | `orlando@birriaelmuneco.com` | `admin@birriaelmuneco.com`, `ordenes@birriaelmuneco.com` |
+| 1 | Orlando Villegas Galán | `administrador` | `orlando@birriaelmuneco.com` | `ordenes@birriaelmuneco.com` *(nota: `admin@birriaelmuneco.com` es buzón técnico independiente de Stalwart)* |
 | 2 | Samantha Gutiérrez Camacho | `gerente` | `samantha@birriaelmuneco.com` | — |
 | 3 | Mateo Armando Villegas Gutiérrez | `cajero` | `mateo@birriaelmuneco.com` | — |
 | 4 | Zuleyma J. Rendón | `cajero` | `zuleyma@birriaelmuneco.com` | — |
@@ -33,13 +33,13 @@ Desplegar un servidor de correo **100% open source** en el mismo VPS (`179.236.6
 
 ## Criterios de Aceptación
 
-- [ ] `pos-mail` (`stalwartlabs/stalwart:v1`) y `pos-webmail` (`djmaze/snappymail`) definidos bajo `profiles: [mail]` en `deploy/compose.prod.yaml` con volúmenes verificados (`pos-mail-etc`, `pos-mail-data`, `pos-mail-certs:ro`, `pos-webmail-data`).
-- [ ] Variables `MAIL_*` en `x-api-env` usan defaults seguros (nunca `${VAR:?error}`), ya que `deploy.sh` y `backup.sh` corren sin `--profile mail`.
-- [ ] `deploy/env.production.example` documenta las variables de correo (`MAIL_DOMAIN`, `WEBMAIL_DOMAIN`, `MAIL_MAILER`, `MAIL_SCHEME`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
-- [ ] `deploy/backup.sh` respalda `pos-mail-etc`, `pos-mail-data` y `pos-webmail-data` (solo si los volúmenes existen) cifrados con `age` hacia R2, deteniendo brevemente `pos-mail` dentro de un `trap` seguro para consistencia de RocksDB.
-- [ ] `deploy/extract-mail-cert.sh` extrae `cert.pem` y `key.pem` de `mail.birriaelmuneco.com` desde `acme.json` de Traefik de forma idempotente (compara SHA-256 y solo actualiza/reinicia `pos-mail` cuando cambia).
-- [ ] Corrección de las 3 referencias `.mx` → `.com` en `deploy/compose.prod.yaml`, `backend/database/seeders/ConfiguracionBaseSeeder.php` y `landing/src/App.vue`.
-- [ ] `CREDENCIALES-PRODUCCION.txt` actualizado localmente (`chmod 600`, no rastreado por Git) con secciones de correo y usuarios PWA.
+- [x] `pos-mail` (`stalwartlabs/stalwart:v1`) y `pos-webmail` (`djmaze/snappymail`) definidos bajo `profiles: [mail]` en `deploy/compose.prod.yaml` con volúmenes verificados (`pos-mail-etc`, `pos-mail-data`, `pos-mail-certs:ro`, `pos-webmail-data`).
+- [x] Variables `MAIL_*` en `x-api-env` usan defaults seguros (nunca `${VAR:?error}`), ya que `deploy.sh` y `backup.sh` corren sin `--profile mail`.
+- [x] `deploy/env.production.example` documenta las variables de correo (`MAIL_DOMAIN`, `WEBMAIL_DOMAIN`, `MAIL_MAILER`, `MAIL_SCHEME`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
+- [x] `deploy/backup.sh` respalda `pos-mail-etc`, `pos-mail-data` y `pos-webmail-data` (solo si los volúmenes existen) cifrados con `age` hacia R2, deteniendo brevemente `pos-mail` dentro de un `trap` seguro para consistencia de RocksDB.
+- [x] `deploy/extract-mail-cert.sh` extrae `cert.pem` y `key.pem` de `mail.birriaelmuneco.com` desde `acme.json` de Traefik de forma idempotente (compara SHA-256 y solo actualiza/reinicia `pos-mail` cuando cambia).
+- [x] Corrección de las 3 referencias `.mx` → `.com` en `deploy/compose.prod.yaml`, `backend/database/seeders/ConfiguracionBaseSeeder.php` y `landing/src/App.vue` (más actualización de `negocio.correo` en BD de producción).
+- [x] `CREDENCIALES-PRODUCCION.txt` actualizado localmente (`chmod 600`, no rastreado por Git) con secciones de correo y usuarios PWA; las 5 cuentas de correo y 4 cuentas PWA fueron verificadas en producción.
 
 ## Notas de Despliegue
 

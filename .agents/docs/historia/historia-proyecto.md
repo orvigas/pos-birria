@@ -123,3 +123,10 @@
 - Se implementó `deploy/extract-mail-cert.sh` (validación PEM, SHA-256 idempotente desde `acme.json` de Traefik) y respaldo consistente RocksDB en `deploy/backup.sh` (parada breve con `trap` de reinicio garantizado).
 - Se unificaron las 3 referencias restantes `.mx` → `.com` (`VAPID_SUBJECT`, `ConfiguracionBaseSeeder`, `landing/src/App.vue`) y se preparó localmente `CREDENCIALES-PRODUCCION.txt` (`chmod 600`, gitignored) con las 4 cuentas de correo y 4 usuarios PWA (contraseñas distintas + PINs únicos).
 - Verificaciones en verde: `bash -n`, `compose.prod.yaml config` (con y sin `--profile mail`), pruebas mock E2E de `extract-mail-cert.sh` y `backup.sh`, `landing` `typecheck`/`2/2 tests`/`build` y auditoría de metadatos de credenciales.
+
+### 2026-12-21 — Auditoría Go-Live, Verificación de Cuentas y Sincronización Documental (`v1.5.1`)
+- Se auditaron DNS/PTR/TLS/VPS: `A`, `MX`, `SPF`, `DMARC` y ambas firmas `DKIM` propagadas; pendiente solo `PTR/rDNS` de `179.236.68.95 → mail.birriaelmuneco.com` en Hostinger.
+- Se registró el certificado Let's Encrypt en Stalwart (`@type: File`) y se verificaron las 5 cuentas de correo (`IMAP 993` SSL + `SMTP 465` SSL + alias `ordenes@ → orlando@`), además de los 4 usuarios de la PWA (`17/14/5/5` permisos y PINs exactos por `autorizador.id`).
+- Se corrigieron dos bloqueadores críticos de producción: instalación del cron `* * * * * php artisan schedule:run` en el VPS (para Outbox de inventario y purga de comprobantes) y signo negativo faltante en el default de `DELIVERY_ORIGIN_LNG` (`deploy/compose.prod.yaml:77`).
+- Se desactivó `POS_SEED_BIRRIA_CATALOGO=false`, se actualizó `negocio.correo` en BD a `.com`, se dio de baja por soft-delete al admin previo `admin@birriaelmuneco.com` en la PWA y se enviaron credenciales + guía de clientes desde `admin@birriaelmuneco.com` a `orvigas@gmail.com` y `orlando@birriaelmuneco.com`.
+- Se sincronizaron los 12 documentos post-`v1.5.0` y se agregó la guía `correo-corporativo` al asistente interactivo offline (`40/40` Vitest, `95.49%` cobertura).
