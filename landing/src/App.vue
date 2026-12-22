@@ -10,6 +10,7 @@ import {
   Images,
   Mail,
   MessageCircle,
+  Minus,
   Phone,
   Plus,
   ShoppingBag,
@@ -191,23 +192,23 @@ onMounted(async () => {
               <span>Ver Promociones</span>
             </a>
           </div>
-          <div class="grid grid-cols-3 gap-3 pt-4 text-xs text-amber-200/90 sm:max-w-md">
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
-              <p class="inline-flex items-center gap-1.5 font-bold text-amber-300">
+          <div class="grid grid-cols-3 gap-2 pt-4 text-xs text-amber-200/90 sm:max-w-md sm:gap-3">
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
                 <Beef class="h-4 w-4 shrink-0" />
                 <span>100% Res</span>
               </p>
               <p class="mt-0.5 text-[11px] text-amber-100/70">Adobo casero</p>
             </div>
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
-              <p class="inline-flex items-center gap-1.5 font-bold text-amber-300">
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
                 <Flame class="h-4 w-4 shrink-0" />
                 <span>Al Comal</span>
               </p>
               <p class="mt-0.5 text-[11px] text-amber-100/70">Dorado al momento</p>
             </div>
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
-              <p class="inline-flex items-center gap-1.5 font-bold text-amber-300">
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
                 <ShoppingBag class="h-4 w-4 shrink-0" />
                 <span>Para Llevar</span>
               </p>
@@ -529,18 +530,20 @@ onMounted(async () => {
             <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="h-7 w-7 rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
+                aria-label="Disminuir cantidad"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
                 @click="cambiarCantidadCarrito(item.id, -1)"
               >
-                -
+                <Minus class="h-3.5 w-3.5 shrink-0" />
               </button>
               <span class="w-5 text-center font-bold tabular-nums">{{ item.cantidad }}</span>
               <button
                 type="button"
-                class="h-7 w-7 rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
+                aria-label="Aumentar cantidad"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
                 @click="cambiarCantidadCarrito(item.id, 1)"
               >
-                +
+                <Plus class="h-3.5 w-3.5 shrink-0" />
               </button>
               <span class="w-16 text-right tabular-nums text-amber-300">${{ (Number(item.precio_mxn) * item.cantidad).toFixed(2) }}</span>
             </div>

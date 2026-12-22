@@ -237,6 +237,7 @@ function onPointerUp(event: PointerEvent): void {
         <div v-if="esImagen" class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            title="Alejar"
             aria-label="Alejar"
             :disabled="zoom <= MIN_ZOOM"
             class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-stone-700 bg-stone-950 px-3 text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
@@ -253,6 +254,7 @@ function onPointerUp(event: PointerEvent): void {
           </button>
           <button
             type="button"
+            title="Acercar"
             aria-label="Acercar"
             :disabled="zoom >= MAX_ZOOM"
             class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-stone-700 bg-stone-950 px-3 text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
@@ -262,6 +264,7 @@ function onPointerUp(event: PointerEvent): void {
           </button>
           <button
             type="button"
+            title="Rotar 90°"
             class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-950 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
             @click="rotar"
           >

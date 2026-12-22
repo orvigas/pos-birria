@@ -112,3 +112,8 @@
 - Se reemplazaron todos los emojis de UI por **`lucide-vue-next`** (tree-shaken inline SVG, offline-first) en Landing, POS PWA y Admin, conservando los 6 atributos `data-tour` del asistente interactivo.
 - Se auto-hospedaron las fuentes de la Landing (`@fontsource/epilogue` y `@fontsource/plus-jakarta-sans`, solo subset `latin`, 16 archivos) eliminando llamadas a Google Fonts CDN.
 - Verificación en verde: `frontend` (`40/40` tests, `95.49%` líneas/stmts, `100%` funcs, PWA precache `1127.14 KiB`) y `landing` (`2/2` tests, CSS `6.55 kB` gz).
+
+### 2026-12-21 — Iconografía Completa `@lucide/vue` (`TKT-032`)
+- Se migró `lucide-vue-next` (deprecado) a **`@lucide/vue@1.94.0`** (ISC, 100% offline-first) en `frontend/` y `landing/`.
+- Se cubrieron los 14 componentes `.vue` (incluyendo los 6 que no tenían iconos, los 7 símbolos Unicode de `ComprobanteViewer`, las 2 sub-tabs faltantes de `AdminView` y los 4 CTAs de WhatsApp + Hero cards responsivas + mini-carrito en `landing/src/App.vue`).
+- Verificación en verde: 0 referencias a `lucide-vue-next`, 0 `<svg>` inline, 0 símbolos Unicode en botones, 6 atributos `data-tour` intactos, `frontend` `40/40` tests (`95.49%` líneas/stmts, `100%` funcs, precache `1151.07 KiB`) y `landing` `2/2` tests (`36.14 kB` gz JS).
