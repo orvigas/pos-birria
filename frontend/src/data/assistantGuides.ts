@@ -1,0 +1,327 @@
+import MiniSearch from 'minisearch'
+
+export type PosRol = 'cajero' | 'gerente' | 'administrador'
+export type PosTab = 'caja' | 'catalogo' | 'ordenes' | 'admin'
+
+export interface TourStep {
+  element: string
+  title: string
+  description: string
+}
+
+export interface AssistantGuide {
+  id: string
+  title: string
+  summary: string
+  tab: PosTab | 'general'
+  minRole: PosRol
+  keywords: string[]
+  steps: string[]
+  tour?: TourStep[]
+}
+
+const ROLE_LEVEL: Record<PosRol, number> = {
+  cajero: 1,
+  gerente: 2,
+  administrador: 3,
+}
+
+export const ASSISTANT_GUIDES: AssistantGuide[] = [
+  {
+    id: 'abrir-turno',
+    title: 'Abrir turno de caja',
+    summary: 'Inicia operaciones seleccionando horario vigente y fondo inicial.',
+    tab: 'caja',
+    minRole: 'cajero',
+    keywords: ['apertura', 'turno', 'fondo', 'iniciar', 'horario', 'caja', 'efectivo'],
+    steps: [
+      'Ve a la pestaña Caja.',
+      'Selecciona el horario vigente del turno (ej. Fin de semana o Entre semana).',
+      'Captura el fondo inicial en efectivo.',
+      'Presiona Abrir Turno para sincronizar el catálogo en local (offline-first).',
+    ],
+    tour: [
+      {
+        element: '[data-tour="nav-caja"]',
+        title: 'Pestaña Caja',
+        description: 'Desde aquí abres y cierras tu turno y registras el fondo inicial.',
+      },
+      {
+        element: '[data-tour="status-red"]',
+        title: 'Estado de conexión',
+        description: 'Indica si el POS está En línea o trabajando en modo Offline seguro.',
+      },
+    ],
+  },
+  {
+    id: 'cerrar-turno',
+    title: 'Cerrar turno y arqueo',
+    summary: 'Revisa pagos pendientes, cuenta efectivo y genera el corte.',
+    tab: 'caja',
+    minRole: 'cajero',
+    keywords: ['cerrar', 'corte', 'arqueo', 'turno', 'sobrante', 'faltante', 'pendiente'],
+    steps: [
+      'Verifica en Caja si hay órdenes PENDIENTE_PAGO antes de cerrar.',
+      'Cuenta el efectivo físico y captúralo en el campo de arqueo.',
+      'Agrega notas si existe alguna diferencia y presiona Cerrar Turno.',
+      'Conserva el ticket impreso para entrega de turno.',
+    ],
+    tour: [
+      {
+        element: '[data-tour="nav-caja"]',
+        title: 'Cierre de Caja',
+        description: 'Entra a Caja para revisar el aviso de pagos pendientes y realizar el arqueo.',
+      },
+    ],
+  },
+  {
+    id: 'tomar-pedido-menu',
+    title: 'Tomar pedido y filtrar por menú',
+    summary: 'Usa menús agrupados, categorías, combos y modificadores.',
+    tab: 'catalogo',
+    minRole: 'cajero',
+    keywords: ['pedido', 'orden', 'venta', 'menu', 'menú', 'combo', 'modificador', 'bebida', 'agua', 'refresco', 'buscar', 'cobrar', 'mixto'],
+    steps: [
+      'En Catálogo, el POS preselecciona el menú vigente del turno abierto.',
+      'Cambia a "Todos los menús" o a otro menú cuando lo necesites; bebidas compartidas aparecen en cada menú al que pertenecen.',
+      'Combina con Alimentos, Bebidas, Promociones o Extras y usa el buscador.',
+      'Agrega productos, elige modificadores o componentes de combo y cobra con pago simple o mixto.',
+    ],
+    tour: [
+      {
+        element: '[data-tour="nav-catalogo"]',
+        title: 'Catálogo por Menú',
+        description: 'Arma comandas filtrando por menú vigente, categorías y modificadores.',
+      },
+    ],
+  },
+  {
+    id: 'validar-comprobante-wa',
+    title: 'Validar comprobante de WhatsApp',
+    summary: 'Usa zoom/rotación, revisa duplicados y confirma en la app bancaria.',
+    tab: 'ordenes',
+    minRole: 'cajero',
+    keywords: ['whatsapp', 'comprobante', 'pago', 'transferencia', 'deposito', 'depósito', 'zoom', 'rotar', 'duplicado', 'validar', 'rechazar', 'eta', 'tiempo'],
+    steps: [
+      'Abre la pestaña Órdenes y ubica el pedido en estado PENDIENTE_PAGO.',
+      'Haz clic en "Validar comprobante" para abrir el visor con zoom (50%–400%), arrastre y rotación 90°.',
+      'Revisa la alerta automática si el archivo ya se había usado (hash duplicado).',
+      'Verifica SIEMPRE en tu app bancaria que el pago haya ingresado a la cuenta del negocio.',
+      'Confirma el pago (el POS sugiere 15–20 min y avisa al cliente por WhatsApp) o rechaza indicando el motivo.',
+    ],
+    tour: [
+      {
+        element: '[data-tour="nav-ordenes"]',
+        title: 'Órdenes y WhatsApp',
+        description: 'Aquí aparecen las comandas abiertas y los pedidos nuevos de WhatsApp.',
+      },
+      {
+        element: '[data-tour="btn-alertas"]',
+        title: 'Alertas y Push',
+        description: 'Mantén activas las alertas para escuchar el timbre cuando llegue un pedido.',
+      },
+    ],
+  },
+  {
+    id: 'cancelar-orden-pin',
+    title: 'Cancelar orden o ítem con PIN',
+    summary: 'Solicita autorización de gerente o administrador para cancelar.',
+    tab: 'ordenes',
+    minRole: 'cajero',
+    keywords: ['cancelar', 'cancelacion', 'cancelación', 'pin', 'supervisor', 'motivo', 'anular', 'reingresa', 'stock'],
+    steps: [
+      'En Órdenes, selecciona la orden o el producto a cancelar.',
+      'Escribe el motivo obligatorio de la cancelación.',
+      'Solicita a un Gerente o Administrador que ingrese su PIN de autorización.',
+      'Indica si el producto reingresa a stock o se registra como pérdida.',
+    ],
+  },
+  {
+    id: 'modo-offline',
+    title: 'Trabajar sin internet (Offline-First)',
+    summary: 'Sigue cobrando e imprimiendo; la sincronización es automática.',
+    tab: 'general',
+    minRole: 'cajero',
+    keywords: ['offline', 'internet', 'red', 'conexion', 'conexión', 'sincronizar', 'pendiente', 'dexie', 'ticket'],
+    steps: [
+      'Si el indicador superior cambia a "Offline", no detengas la operación.',
+      'Todas las ventas se guardan de forma segura en el dispositivo.',
+      'Los tickets térmicos (58mm/80mm) se imprimen localmente con la configuración guardada.',
+      'Al volver la conexión, el POS sincroniza automáticamente sin duplicar ventas (client_uuid).',
+    ],
+    tour: [
+      {
+        element: '[data-tour="status-red"]',
+        title: 'Indicador de Red',
+        description: 'En verde estás En línea; en ámbar operas Offline con sincronización automática al reconectar.',
+      },
+    ],
+  },
+  {
+    id: 'alertas-push-sonido',
+    title: 'Activar timbre y notificaciones Push',
+    summary: 'Recibe alertas inmediatas de pedidos WhatsApp y comprobantes.',
+    tab: 'general',
+    minRole: 'cajero',
+    keywords: ['alerta', 'alertas', 'sonido', 'timbre', 'push', 'notificacion', 'notificación', 'campana'],
+    steps: [
+      'Haz clic en el botón "Alertas" en la barra superior.',
+      'Acepta el permiso de notificaciones en el navegador.',
+      'Escucharás un timbre de confirmación indicando que las alertas quedaron activas.',
+    ],
+    tour: [
+      {
+        element: '[data-tour="btn-alertas"]',
+        title: 'Botón de Alertas',
+        description: 'Activa aquí las notificaciones Push y el aviso sonoro de WhatsApp.',
+      },
+    ],
+  },
+  {
+    id: 'inventario-y-compras',
+    title: 'Registrar compras e inventario',
+    summary: 'Conversión automática SI (kg→g, L→ml) y promedio ponderado.',
+    tab: 'admin',
+    minRole: 'gerente',
+    keywords: ['inventario', 'insumo', 'compra', 'stock', 'kardex', 'conversion', 'conversión', 'promedio', 'ponderado', 'kg', 'litro'],
+    steps: [
+      'Ve a Admin → Inventario.',
+      'Revisa los insumos marcados con alerta de stock bajo.',
+      'Pulsa Registrar compra, elige presentación o unidad y captura cantidad y costo total.',
+      'El sistema convierte automáticamente a unidad base y actualiza el costo promedio ponderado.',
+    ],
+    tour: [
+      {
+        element: '[data-tour="nav-admin"]',
+        title: 'Panel Admin',
+        description: 'Gestiona catálogo, inventario, recetas, finanzas, reportes y configuración.',
+      },
+    ],
+  },
+  {
+    id: 'recetas-y-costeo',
+    title: 'Configurar recetas y márgenes',
+    summary: 'Vincula insumos a productos simples, empaques y modificadores.',
+    tab: 'admin',
+    minRole: 'gerente',
+    keywords: ['receta', 'recetas', 'costo', 'margen', 'empaque', 'modificador', 'combo', 'ingrediente'],
+    steps: [
+      'Entra a Admin → Recetas.',
+      'Selecciona un producto simple (los combos se descomponen automáticamente).',
+      'Agrega insumos de receta base, empaques por canal y deltas de modificadores.',
+      'Verifica el costo teórico y el margen de ganancia en tiempo real.',
+    ],
+  },
+  {
+    id: 'finanzas-mermas-gastos',
+    title: 'Registrar mermas y gastos',
+    summary: 'Descuenta mermas del inventario y cuadra gastos pagados de caja.',
+    tab: 'admin',
+    minRole: 'gerente',
+    keywords: ['merma', 'mermas', 'gasto', 'gastos', 'finanzas', 'fijo', 'variable', 'retiro', 'perdida', 'pérdida'],
+    steps: [
+      'Abre Admin → Finanzas.',
+      'Para merma: elige insumo o producto preparado (explota receta) y el motivo.',
+      'Para gasto: selecciona categoría, tipo (fijo/variable) y monto.',
+      'Si se pagó desde caja abierta, marca el retiro de caja para cuadrar el arqueo.',
+    ],
+  },
+  {
+    id: 'reportes-pl-csv',
+    title: 'Consultar P&L y exportar CSV',
+    summary: 'Revisa utilidad real, Top 10 productos y descarga para Excel.',
+    tab: 'admin',
+    minRole: 'gerente',
+    keywords: ['reporte', 'reportes', 'utilidad', 'pl', 'p&l', 'ganancia', 'csv', 'excel', 'exportar', 'ventas', 'top'],
+    steps: [
+      'Ve a Admin → Reportes.',
+      'Selecciona el rango de fechas del periodo.',
+      'Analiza ventas por canal/método de pago, costos, mermas, gastos y utilidad real.',
+      'Descarga los CSV (resumen, ventas, gastos o mermas) compatibles con Excel (UTF-8).',
+    ],
+  },
+  {
+    id: 'config-envios-banco',
+    title: 'Configurar envíos, CLABE y retención',
+    summary: 'Administra parámetros dinámicos del bot y comprobantes.',
+    tab: 'admin',
+    minRole: 'administrador',
+    keywords: ['configuracion', 'configuración', 'clabe', 'banco', 'titular', 'envio', 'envíos', 'domicilio', 'toggle', 'rotacion', 'rotación', 'retencion', 'retención', '60', '30', 'dias', 'días'],
+    steps: [
+      'Ve a Admin → Configuración.',
+      'En Bot WhatsApp y Envíos puedes encender o apagar "Ofrecer envíos a domicilio".',
+      'En Cuenta para Depósito / Transferencia actualiza Banco, Titular y CLABE.',
+      'Ajusta "Rotación de comprobantes (días de retención)" (60 bimestral o 30 mensual) y guarda cambios.',
+    ],
+  },
+  {
+    id: 'usuarios-roles-pin',
+    title: 'Gestionar usuarios, roles y PIN',
+    summary: 'Da de alta personal, asigna permisos y rota PINs de supervisor.',
+    tab: 'admin',
+    minRole: 'administrador',
+    keywords: ['usuario', 'usuarios', 'rol', 'roles', 'permiso', 'permisos', 'pin', 'password', 'contraseña', 'alta'],
+    steps: [
+      'Abre Admin → Usuarios y PIN.',
+      'Crea o edita el usuario asignando el rol mínimo necesario (cajero, gerente o administrador).',
+      'Configura un PIN numérico para gerentes y administradores (se almacena hasheado).',
+      'Si cambias roles, pide al usuario cerrar sesión e ingresar nuevamente.',
+    ],
+  },
+]
+
+export function highestRole(roles: string[]): PosRol {
+  if (roles.includes('administrador')) return 'administrador'
+  if (roles.includes('gerente')) return 'gerente'
+  return 'cajero'
+}
+
+export function guidesForRole(roles: string[]): AssistantGuide[] {
+  const userLevel = ROLE_LEVEL[highestRole(roles)]
+  return ASSISTANT_GUIDES.filter((guide) => ROLE_LEVEL[guide.minRole] <= userLevel)
+}
+
+export function contextualGuides(tab: PosTab, roles: string[]): AssistantGuide[] {
+  const allowed = guidesForRole(roles)
+  return allowed.filter((guide) => guide.tab === tab || guide.tab === 'general')
+}
+
+export function createAssistantSearch(guides: AssistantGuide[]): MiniSearch<AssistantGuide> {
+  const miniSearch = new MiniSearch<AssistantGuide>({
+    fields: ['title', 'summary', 'keywordsText', 'stepsText'],
+    storeFields: ['id'],
+    searchOptions: {
+      boost: { title: 4, keywordsText: 3, summary: 2, stepsText: 1 },
+      prefix: true,
+      fuzzy: 0.25,
+    },
+    extractField: (document, fieldName) => {
+      if (fieldName === 'keywordsText') return document.keywords.join(' ')
+      if (fieldName === 'stepsText') return document.steps.join(' ')
+      const val = document[fieldName as keyof AssistantGuide]
+      return typeof val === 'string' ? val : ''
+    },
+  })
+
+  miniSearch.addAll(guides)
+  return miniSearch
+}
+
+export function searchAssistantGuides(
+  query: string,
+  tab: PosTab,
+  roles: string[],
+): AssistantGuide[] {
+  const allowed = guidesForRole(roles)
+  const trimmed = query.trim()
+  if (!trimmed) {
+    return contextualGuides(tab, roles)
+  }
+
+  const index = createAssistantSearch(allowed)
+  const hits = index.search(trimmed)
+  const byId = new Map(allowed.map((g) => [g.id, g]))
+  return hits
+    .map((hit) => byId.get(String(hit.id)))
+    .filter((guide): guide is AssistantGuide => Boolean(guide))
+}

@@ -43,6 +43,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-026](./TKT-026-cobertura-95.md) | Hardening: Cobertura Unitaria/Funcional (`pcov` + Vitest 95%) | Hardening | Documentado (en `develop`) |
 | [TKT-027](./TKT-027-playwright-y-k6.md) | Hardening: Pruebas E2E (Playwright) y Estrés (k6 local) | Hardening | Documentado (en `develop`) |
 | [TKT-028](./TKT-028-docs-y-manuales-por-rol.md) | Hardening: Depuración de Documentación y Manuales por Rol | Hardening | Documentado (en `develop`) |
+| [TKT-029](./TKT-029-asistente-interactivo-pos.md) | Hardening: Asistente Interactivo (`minisearch` + `driver.js`) | Hardening | Documentado (en `develop`) |
 
 ---
 
