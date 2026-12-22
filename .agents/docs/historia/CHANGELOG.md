@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
 ### Added
 - (`TKT-032`) Iconografía completa **100% `@lucide/vue`** en los **14 componentes `.vue`** de `frontend/` y `landing/`: agregados iconos en `LoginView`, `AssistantDrawer` (reemplazando `▲`/`▼`), `CatalogoView`, `RecetasPanel`, `ReportesPanel` (KPI cards P&L, rangos, CSV, encabezados), `ConfiguracionPanel`, las 2 sub-tabs faltantes de `AdminView` (`Productos y Precios`, `Usuarios y PIN`) y los 4 CTAs de WhatsApp (`MessageCircle`), Hero CTAs, 3 feature cards responsivas, horarios, fotos y contacto en `landing/src/App.vue`.
 
