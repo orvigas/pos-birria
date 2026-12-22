@@ -17,13 +17,16 @@ import {
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
 import { useCajaStore } from '../stores/caja'
 import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
-import { centavosAPesos, pesosACentavos, useOrdenesStore, type PagoInput } from '../stores/ordenes'
+import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
 
 const caja = useCajaStore()
 const catalogo = useCatalogoStore()
 const ordenes = useOrdenesStore()
 
 const aviso = ref<string | null>(null)
+const avisoImpresion = ref<string | null>(null)
+const ultimaOrdenCobrada = ref<OrdenDetalle | null>(null)
+const reimprimiendo = ref(false)
 const productoConfig = ref<ProductoEnMenu | null>(null)
 const customNombre = ref('')
 const customPrecio = ref('')
@@ -214,16 +217,39 @@ async function confirmarCobroInmediato(): Promise<void> {
     const res = await ordenes.enviarOrden(pagos)
     modalCobro.value = false
     if (res.encoladaOffline) {
+      avisoImpresion.value = null
       aviso.value = 'Sin conexión: venta cobrada encolada en Dexie para sincronización automática.'
     } else if (res.orden) {
+      ultimaOrdenCobrada.value = res.orden
+      avisoImpresion.value = null
       aviso.value = `Venta ${res.orden.folio} cobrada ($${res.orden.total_mxn}).`
       const settings = loadPrinterSettings()
       if (settings.autoPrintOnCharge) {
-        void imprimirTicket(res.orden, settings)
+        const printRes = await imprimirTicket(res.orden, settings)
+        if (!printRes.ok || printRes.fallbackUsed) {
+          avisoImpresion.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+        }
       }
     }
   } catch {
     // Error visible en ordenes.error
+  }
+}
+
+async function reimprimirUltimoTicket(): Promise<void> {
+  if (!ultimaOrdenCobrada.value) return
+  reimprimiendo.value = true
+  try {
+    const settings = loadPrinterSettings()
+    const printRes = await imprimirTicket(ultimaOrdenCobrada.value, settings)
+    if (!printRes.ok || printRes.fallbackUsed) {
+      avisoImpresion.value = printRes.message ?? 'No se pudo reimprimir el ticket.'
+    } else {
+      avisoImpresion.value = null
+      aviso.value = printRes.message ?? `Ticket ${ultimaOrdenCobrada.value.folio} reimpreso.`
+    }
+  } finally {
+    reimprimiendo.value = false
   }
 }
 </script>
@@ -257,6 +283,25 @@ async function confirmarCobroInmediato(): Promise<void> {
         <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
         <span>{{ aviso }}</span>
       </p>
+      <div
+        v-if="avisoImpresion"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-600/70 bg-amber-950/60 px-4 py-2.5 text-xs text-amber-100"
+      >
+        <div class="flex items-start gap-2">
+          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <span>{{ avisoImpresion }}</span>
+        </div>
+        <button
+          v-if="ultimaOrdenCobrada"
+          type="button"
+          :disabled="reimprimiendo"
+          class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-500/60 bg-amber-900/70 px-3 text-xs font-bold text-amber-100 hover:bg-amber-800/80 cursor-pointer disabled:opacity-50"
+          @click="reimprimirUltimoTicket"
+        >
+          <Printer class="h-3.5 w-3.5 shrink-0" />
+          <span>{{ reimprimiendo ? 'Imprimiendo...' : 'Reimprimir ticket' }}</span>
+        </button>
+      </div>
       <p v-if="ordenes.error || catalogo.error" class="flex items-start gap-2 rounded-xl border border-amber-700/60 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-200">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         <span>{{ ordenes.error || catalogo.error }}</span>
