@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { X } from 'lucide-vue-next'
+import {
+  ExternalLink,
+  Maximize2,
+  RotateCw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from '@lucide/vue'
 
 const props = defineProps<{
   blobUrl: string | null
@@ -124,11 +131,12 @@ function onPointerUp(event: PointerEvent): void {
           <button
             type="button"
             title="Alejar"
+            aria-label="Alejar"
             :disabled="zoom <= MIN_ZOOM"
-            class="min-h-9 min-w-9 rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-sm font-bold text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
             @click="alejar"
           >
-            −
+            <ZoomOut class="h-4 w-4 shrink-0" />
           </button>
           <button
             type="button"
@@ -141,19 +149,21 @@ function onPointerUp(event: PointerEvent): void {
           <button
             type="button"
             title="Acercar"
+            aria-label="Acercar"
             :disabled="zoom >= MAX_ZOOM"
-            class="min-h-9 min-w-9 rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-sm font-bold text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
             @click="acercar"
           >
-            +
+            <ZoomIn class="h-4 w-4 shrink-0" />
           </button>
           <button
             type="button"
             title="Rotar 90°"
-            class="min-h-9 rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
+            class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
             @click="rotar"
           >
-            ↻ 90°
+            <RotateCw class="h-3.5 w-3.5 shrink-0" />
+            <span>90°</span>
           </button>
         </div>
         <span v-else class="text-xs font-semibold text-stone-300">Comprobante PDF</span>
@@ -161,18 +171,20 @@ function onPointerUp(event: PointerEvent): void {
         <div class="flex items-center gap-1.5">
           <button
             type="button"
-            class="min-h-9 rounded-lg border border-amber-600/60 bg-amber-950/60 px-2.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60 cursor-pointer"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-600/60 bg-amber-950/60 px-2.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60 cursor-pointer"
             @click="fullscreen = true"
           >
-            ⤢ Pantalla completa
+            <Maximize2 class="h-3.5 w-3.5 shrink-0" />
+            <span>Pantalla completa</span>
           </button>
           <a
             :href="blobUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex min-h-9 items-center rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-xs font-semibold text-stone-200 hover:bg-stone-800"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-xs font-semibold text-stone-200 hover:bg-stone-800"
           >
-            ↗ Abrir
+            <ExternalLink class="h-3.5 w-3.5 shrink-0" />
+            <span>Abrir</span>
           </a>
         </div>
       </div>
@@ -206,7 +218,7 @@ function onPointerUp(event: PointerEvent): void {
       />
 
       <p v-if="esImagen" class="text-center text-[11px] text-stone-400">
-        Usa +/−, rueda del mouse o doble clic para acercar; arrastra para recorrer el comprobante.
+        Usa los botones de zoom, la rueda del mouse o doble clic para acercar; arrastra para recorrer el comprobante.
       </p>
     </template>
 
@@ -225,11 +237,13 @@ function onPointerUp(event: PointerEvent): void {
         <div v-if="esImagen" class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            title="Alejar"
+            aria-label="Alejar"
             :disabled="zoom <= MIN_ZOOM"
-            class="min-h-10 min-w-10 rounded-lg border border-stone-700 bg-stone-950 px-3 text-base font-bold text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-stone-700 bg-stone-950 px-3 text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
             @click="alejar"
           >
-            −
+            <ZoomOut class="h-4 w-4 shrink-0" />
           </button>
           <button
             type="button"
@@ -240,18 +254,22 @@ function onPointerUp(event: PointerEvent): void {
           </button>
           <button
             type="button"
+            title="Acercar"
+            aria-label="Acercar"
             :disabled="zoom >= MAX_ZOOM"
-            class="min-h-10 min-w-10 rounded-lg border border-stone-700 bg-stone-950 px-3 text-base font-bold text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-stone-700 bg-stone-950 px-3 text-stone-100 hover:bg-stone-800 cursor-pointer disabled:opacity-40"
             @click="acercar"
           >
-            +
+            <ZoomIn class="h-4 w-4 shrink-0" />
           </button>
           <button
             type="button"
-            class="min-h-10 rounded-lg border border-stone-700 bg-stone-950 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
+            title="Rotar 90°"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-950 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
             @click="rotar"
           >
-            ↻ Rotar 90°
+            <RotateCw class="h-4 w-4 shrink-0" />
+            <span>Rotar 90°</span>
           </button>
         </div>
         <span v-else class="text-sm font-bold text-stone-200">Comprobante PDF</span>

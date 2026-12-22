@@ -13,7 +13,7 @@
   "dependencies": {
     "@fontsource/epilogue": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
-    "lucide-vue-next": "^1.0.0",
+    "@lucide/vue": "^1.94.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {

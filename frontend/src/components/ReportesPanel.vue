@@ -1,5 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import {
+  Calendar,
+  CreditCard,
+  DollarSign,
+  Download,
+  Package,
+  RefreshCw,
+  Store,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+  Wallet,
+} from '@lucide/vue'
 import { API_BASE_URL, apiFetch, ApiError, buildHeaders } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 
@@ -123,21 +137,43 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
           Hasta
           <input v-model="hasta" type="date" class="mt-1 block min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100" />
         </label>
-        <button type="button" :disabled="loading" class="min-h-10 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer disabled:opacity-50" @click="cargarResumen">
-          {{ loading ? 'Cargando...' : 'Consultar' }}
+        <button type="button" :disabled="loading" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer disabled:opacity-50" @click="cargarResumen">
+          <RefreshCw class="h-3.5 w-3.5 shrink-0" :class="loading ? 'animate-spin' : ''" />
+          <span>{{ loading ? 'Cargando...' : 'Consultar' }}</span>
         </button>
         <div class="flex gap-1.5">
-          <button type="button" class="min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('hoy')">Hoy</button>
-          <button type="button" class="min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('7d')">7 días</button>
-          <button type="button" class="min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('mes')">Mes</button>
+          <button type="button" class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('hoy')">
+            <Calendar class="h-3.5 w-3.5 shrink-0 text-stone-400" />
+            <span>Hoy</span>
+          </button>
+          <button type="button" class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('7d')">
+            <Calendar class="h-3.5 w-3.5 shrink-0 text-stone-400" />
+            <span>7 días</span>
+          </button>
+          <button type="button" class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('mes')">
+            <Calendar class="h-3.5 w-3.5 shrink-0 text-stone-400" />
+            <span>Mes</span>
+          </button>
         </div>
       </div>
 
       <div class="flex flex-wrap gap-1.5">
-        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-emerald-700/60 bg-emerald-950/70 px-2.5 text-[11px] font-bold text-emerald-200 cursor-pointer" @click="descargarCsv('resumen')">CSV P&amp;L</button>
-        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('ventas')">CSV Ventas</button>
-        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('gastos')">CSV Gastos</button>
-        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('mermas')">CSV Mermas</button>
+        <button type="button" :disabled="descargando !== null" class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-700/60 bg-emerald-950/70 px-2.5 text-[11px] font-bold text-emerald-200 cursor-pointer" @click="descargarCsv('resumen')">
+          <Download class="h-3.5 w-3.5 shrink-0" />
+          <span>CSV P&amp;L</span>
+        </button>
+        <button type="button" :disabled="descargando !== null" class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('ventas')">
+          <Download class="h-3.5 w-3.5 shrink-0" />
+          <span>CSV Ventas</span>
+        </button>
+        <button type="button" :disabled="descargando !== null" class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('gastos')">
+          <Download class="h-3.5 w-3.5 shrink-0" />
+          <span>CSV Gastos</span>
+        </button>
+        <button type="button" :disabled="descargando !== null" class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('mermas')">
+          <Download class="h-3.5 w-3.5 shrink-0" />
+          <span>CSV Mermas</span>
+        </button>
       </div>
     </div>
 
@@ -149,22 +185,34 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
       <!-- Tarjetas KPI P&L -->
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
-          <p class="text-[11px] uppercase tracking-wider text-stone-400">Ventas</p>
+          <p class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-stone-400">
+            <DollarSign class="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <span>Ventas</span>
+          </p>
           <p class="mt-1 text-xl font-extrabold tabular-nums text-emerald-300">${{ resumen.pnl.ventas_totales_mxn }}</p>
           <p class="mt-0.5 text-[11px] text-stone-400">{{ resumen.pnl.ordenes_cobradas }} órdenes · Prom ${{ resumen.pnl.ticket_promedio_mxn }}</p>
         </article>
         <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
-          <p class="text-[11px] uppercase tracking-wider text-stone-400">Costo Insumos</p>
+          <p class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-stone-400">
+            <Package class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <span>Costo Insumos</span>
+          </p>
           <p class="mt-1 text-xl font-extrabold tabular-nums text-amber-300">${{ resumen.pnl.costo_insumos_mxn }}</p>
           <p class="mt-0.5 text-[11px] text-stone-400">Bruta: ${{ resumen.pnl.utilidad_bruta_mxn }}</p>
         </article>
         <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
-          <p class="text-[11px] uppercase tracking-wider text-stone-400">Mermas</p>
+          <p class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-stone-400">
+            <Trash2 class="h-3.5 w-3.5 shrink-0 text-orange-400" />
+            <span>Mermas</span>
+          </p>
           <p class="mt-1 text-xl font-extrabold tabular-nums text-orange-300">${{ resumen.pnl.mermas_mxn }}</p>
           <p class="mt-0.5 text-[11px] text-stone-400">Descontado de stock</p>
         </article>
         <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
-          <p class="text-[11px] uppercase tracking-wider text-stone-400">Gastos</p>
+          <p class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-stone-400">
+            <Wallet class="h-3.5 w-3.5 shrink-0 text-red-400" />
+            <span>Gastos</span>
+          </p>
           <p class="mt-1 text-xl font-extrabold tabular-nums text-red-300">${{ resumen.pnl.gastos_totales_mxn }}</p>
           <p class="mt-0.5 text-[11px] text-stone-400">Fijos ${{ resumen.pnl.gastos_fijos_mxn }} · Var ${{ resumen.pnl.gastos_variables_mxn }}</p>
         </article>
@@ -172,7 +220,11 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
           class="col-span-2 rounded-2xl border p-4 lg:col-span-1"
           :class="utilidadPositiva ? 'border-emerald-700/60 bg-emerald-950/30' : 'border-red-700/60 bg-red-950/30'"
         >
-          <p class="text-[11px] uppercase tracking-wider text-stone-300">Utilidad Neta</p>
+          <p class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-stone-300">
+            <TrendingUp v-if="utilidadPositiva" class="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+            <TrendingDown v-else class="h-3.5 w-3.5 shrink-0 text-red-300" />
+            <span>Utilidad Neta</span>
+          </p>
           <p class="mt-1 text-xl font-extrabold tabular-nums" :class="utilidadPositiva ? 'text-emerald-300' : 'text-red-300'">
             ${{ resumen.pnl.utilidad_neta_mxn }}
           </p>
@@ -183,7 +235,10 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
       <!-- Desglose Canal y Método de Pago -->
       <div class="grid gap-4 lg:grid-cols-2">
         <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
-          <h3 class="text-sm font-bold text-birria-dorado">Ventas por Canal</h3>
+          <h3 class="inline-flex items-center gap-1.5 text-sm font-bold text-birria-dorado">
+            <Store class="h-4 w-4 shrink-0" />
+            <span>Ventas por Canal</span>
+          </h3>
           <p v-if="resumen.por_canal.length === 0" class="text-xs text-stone-500">Sin ventas cobradas en el periodo.</p>
           <div v-for="c in resumen.por_canal" :key="c.codigo" class="space-y-1 text-xs">
             <div class="flex justify-between">
@@ -200,7 +255,10 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
         </section>
 
         <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
-          <h3 class="text-sm font-bold text-birria-dorado">Cobros por Método de Pago</h3>
+          <h3 class="inline-flex items-center gap-1.5 text-sm font-bold text-birria-dorado">
+            <CreditCard class="h-4 w-4 shrink-0" />
+            <span>Cobros por Método de Pago</span>
+          </h3>
           <p v-if="resumen.por_metodo_pago.length === 0" class="text-xs text-stone-500">Sin cobros registrados en el periodo.</p>
           <div v-for="mp in resumen.por_metodo_pago" :key="mp.codigo" class="space-y-1 text-xs">
             <div class="flex justify-between">
@@ -219,7 +277,10 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
 
       <!-- Top 10 Productos -->
       <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
-        <h3 class="text-sm font-bold text-birria-dorado">Top 10 Productos Vendidos</h3>
+        <h3 class="inline-flex items-center gap-1.5 text-sm font-bold text-birria-dorado">
+          <Trophy class="h-4 w-4 shrink-0" />
+          <span>Top 10 Productos Vendidos</span>
+        </h3>
         <p v-if="resumen.top_productos.length === 0" class="text-xs text-stone-500">Sin productos vendidos en el periodo.</p>
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-xs">

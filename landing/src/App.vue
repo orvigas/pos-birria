@@ -2,12 +2,22 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   ArrowRight,
+  Beef,
   ChevronDown,
   ChevronUp,
+  Clock,
+  Flame,
+  Images,
+  Mail,
+  MessageCircle,
+  Minus,
+  Phone,
   Plus,
   ShoppingBag,
+  Tag,
+  UtensilsCrossed,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import {
   cargarCatalogoPublico,
   formatearDias,
@@ -138,9 +148,10 @@ onMounted(async () => {
           :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido.')"
           target="_blank"
           rel="noopener"
-          class="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
         >
-          Pedir por WhatsApp
+          <MessageCircle class="h-4 w-4 shrink-0" />
+          <span>Pedir por WhatsApp</span>
         </a>
       </div>
     </header>
@@ -168,29 +179,40 @@ onMounted(async () => {
             Preparada con chiles seleccionados y especias aromáticas. Consulta nuestros menús vigentes, promociones y pide directo por WhatsApp.
           </p>
           <div class="flex flex-wrap gap-3">
-            <a href="#menus" class="rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-extrabold text-stone-950 hover:bg-amber-400 transition">
-              Ver Menús
+            <a href="#menus" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-extrabold text-stone-950 hover:bg-amber-400 transition">
+              <UtensilsCrossed class="h-4 w-4 shrink-0" />
+              <span>Ver Menús</span>
             </a>
             <a
               v-if="catalogo.promociones.length"
               href="#promociones"
-              class="rounded-xl border border-amber-400/50 bg-birria-guinda/70 px-6 py-3.5 text-sm font-bold text-amber-100 hover:bg-birria-guinda transition"
+              class="inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-birria-guinda/70 px-6 py-3.5 text-sm font-bold text-amber-100 hover:bg-birria-guinda transition"
             >
-              Ver Promociones
+              <Tag class="h-4 w-4 shrink-0" />
+              <span>Ver Promociones</span>
             </a>
           </div>
-          <div class="grid grid-cols-3 gap-3 pt-4 text-xs text-amber-200/90 sm:max-w-md">
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
-              <p class="font-bold text-amber-300">100% Res</p>
-              <p class="text-[11px] text-amber-100/70">Adobo casero</p>
+          <div class="grid grid-cols-3 gap-2 pt-4 text-xs text-amber-200/90 sm:max-w-md sm:gap-3">
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
+                <Beef class="h-4 w-4 shrink-0" />
+                <span>100% Res</span>
+              </p>
+              <p class="mt-0.5 text-[11px] text-amber-100/70">Adobo casero</p>
             </div>
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
-              <p class="font-bold text-amber-300">Al Comal</p>
-              <p class="text-[11px] text-amber-100/70">Dorado al momento</p>
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
+                <Flame class="h-4 w-4 shrink-0" />
+                <span>Al Comal</span>
+              </p>
+              <p class="mt-0.5 text-[11px] text-amber-100/70">Dorado al momento</p>
             </div>
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-3">
-              <p class="font-bold text-amber-300">Para Llevar</p>
-              <p class="text-[11px] text-amber-100/70">WhatsApp o local</p>
+            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
+                <ShoppingBag class="h-4 w-4 shrink-0" />
+                <span>Para Llevar</span>
+              </p>
+              <p class="mt-0.5 text-[11px] text-amber-100/70">WhatsApp o local</p>
             </div>
           </div>
         </div>
@@ -237,9 +259,10 @@ onMounted(async () => {
                 <span
                   v-for="h in menu.horarios"
                   :key="h.id"
-                  class="rounded-lg border border-amber-500/30 bg-stone-900 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300"
+                  class="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-stone-900 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300"
                 >
-                  {{ formatearDias(h.dias) }} · {{ h.hora_inicio }}–{{ h.hora_fin }}
+                  <Clock class="h-3 w-3 shrink-0" />
+                  <span>{{ formatearDias(h.dias) }} · {{ h.hora_inicio }}–{{ h.hora_fin }}</span>
                 </span>
               </div>
             </div>
@@ -267,9 +290,10 @@ onMounted(async () => {
                   />
                   <span
                     v-if="prod.imagenes.length > 1"
-                    class="absolute bottom-2 right-2 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-bold text-amber-200"
+                    class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-bold text-amber-200"
                   >
-                    {{ prod.imagenes.length }} fotos
+                    <Images class="h-3 w-3 shrink-0" />
+                    <span>{{ prod.imagenes.length }} fotos</span>
                   </span>
                 </div>
                 <div class="flex flex-1 flex-col justify-between p-4 space-y-2">
@@ -371,16 +395,23 @@ onMounted(async () => {
             Haz tu pedido anticipado por WhatsApp para recoger sin filas o ven a disfrutar en el local.
           </p>
           <div class="space-y-2 text-sm">
-            <p><strong class="text-amber-300">Teléfono / WhatsApp:</strong> <a :href="`tel:+${whatsappNumber}`" class="underline">{{ telefonoDisplay }}</a></p>
-            <p><strong class="text-amber-300">Correo:</strong> {{ correoDisplay }}</p>
+            <p class="flex items-center gap-2">
+              <Phone class="h-4 w-4 shrink-0 text-amber-300" />
+              <span><strong class="text-amber-300">Teléfono / WhatsApp:</strong> <a :href="`tel:+${whatsappNumber}`" class="underline">{{ telefonoDisplay }}</a></span>
+            </p>
+            <p class="flex items-center gap-2">
+              <Mail class="h-4 w-4 shrink-0 text-amber-300" />
+              <span><strong class="text-amber-300">Correo:</strong> {{ correoDisplay }}</span>
+            </p>
           </div>
           <a
             :href="whatsappUrl(`Hola ${negocioNombre}, quiero hacer un pedido.`)"
             target="_blank"
             rel="noopener"
-            class="inline-block rounded-xl bg-[#25D366] px-6 py-3 text-sm font-extrabold text-stone-950 hover:brightness-110 transition"
+            class="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 text-sm font-extrabold text-stone-950 hover:brightness-110 transition"
           >
-            Enviar WhatsApp
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Enviar WhatsApp</span>
           </a>
         </div>
 
@@ -480,9 +511,10 @@ onMounted(async () => {
               :href="whatsappUrl(`Pedido: 1x ${productoDetalle.nombre}`)"
               target="_blank"
               rel="noopener"
-              class="rounded-xl bg-[#25D366] px-5 py-2.5 text-xs font-extrabold text-stone-950 hover:brightness-110"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-5 py-2.5 text-xs font-extrabold text-stone-950 hover:brightness-110"
             >
-              Pedir por WhatsApp
+              <MessageCircle class="h-4 w-4 shrink-0" />
+              <span>Pedir por WhatsApp</span>
             </a>
           </div>
         </div>
@@ -498,18 +530,20 @@ onMounted(async () => {
             <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="h-7 w-7 rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
+                aria-label="Disminuir cantidad"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
                 @click="cambiarCantidadCarrito(item.id, -1)"
               >
-                -
+                <Minus class="h-3.5 w-3.5 shrink-0" />
               </button>
               <span class="w-5 text-center font-bold tabular-nums">{{ item.cantidad }}</span>
               <button
                 type="button"
-                class="h-7 w-7 rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
+                aria-label="Aumentar cantidad"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 font-bold text-stone-200 cursor-pointer"
                 @click="cambiarCantidadCarrito(item.id, 1)"
               >
-                +
+                <Plus class="h-3.5 w-3.5 shrink-0" />
               </button>
               <span class="w-16 text-right tabular-nums text-amber-300">${{ (Number(item.precio_mxn) * item.cantidad).toFixed(2) }}</span>
             </div>
@@ -539,6 +573,7 @@ onMounted(async () => {
             rel="noopener"
             class="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
           >
+            <MessageCircle class="h-4 w-4 shrink-0" />
             <span>Enviar pedido por WhatsApp</span>
             <ArrowRight class="h-3.5 w-3.5" />
           </a>

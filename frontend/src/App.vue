@@ -11,7 +11,7 @@ import {
   Store,
   Wifi,
   WifiOff,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import AdminView from './components/AdminView.vue'
 import AssistantDrawer from './components/AssistantDrawer.vue'
 import CajaView from './components/CajaView.vue'
