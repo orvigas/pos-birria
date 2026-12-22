@@ -68,12 +68,17 @@ export function formatearDias(dias: number[]): string {
 export function imagenFallbackProducto(producto: PublicProducto): string {
   if (producto.imagen_principal?.url) return producto.imagen_principal.url
   const nombre = producto.nombre.toLowerCase()
-  if (nombre.includes('quesabirria')) return '/img/quesabirria.jpg'
-  if (nombre.includes('taco')) return '/img/taco-de-birria.jpg'
+  if (nombre.includes('quesabirria')) return '/img/quesabirria.webp'
+  if (nombre.includes('taco dorado') || nombre.includes('tacos dorados')) return '/img/tacos-dorados.webp'
+  if (nombre.includes('taco')) return '/img/tacos.webp'
+  if (nombre.includes('tostada')) return '/img/tostadas.webp'
+  if (nombre.includes('pozole')) return '/img/pozole.webp'
+  if (nombre.includes('molote')) return '/img/molotes.webp'
   if (nombre.includes('consom')) return '/img/consome-grande.jpg'
   if (nombre.includes('agua') || nombre.includes('refresco') || nombre.includes('café')) {
     return '/img/bebidas-aguas-frescas-refrescos.jpg'
   }
+  if (nombre.includes('birria')) return '/img/birria.webp'
   return '/img/fondo-birria.jpg'
 }
 

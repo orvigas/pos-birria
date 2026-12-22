@@ -45,6 +45,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-028](./TKT-028-docs-y-manuales-por-rol.md) | Hardening: Depuración de Documentación y Manuales por Rol | Hardening | Documentado (en `develop`) |
 | [TKT-029](./TKT-029-asistente-interactivo-pos.md) | Hardening: Asistente Interactivo (`minisearch` + `driver.js`) | Hardening | Documentado (en `develop`) |
 | [TKT-030](./TKT-030-imagenes-base-ghcr.md) | Imágenes Base Precompiladas en GHCR + Fallback Local | DevOps | Documentado (en `develop`) |
+| [TKT-031](./TKT-031-identidad-visual-iconos.md) | Identidad Visual Oficial, Activos Optimizados e Iconos Offline-First | Fase 1 / Cross-Cutting | Documentado (en `develop`) |
 
 ---
 

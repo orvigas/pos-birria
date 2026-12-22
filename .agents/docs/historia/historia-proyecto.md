@@ -105,3 +105,10 @@
 - Se actualizó `.github/workflows/deploy-vps.yml` con verificación por hash SHA-256 (`docker buildx imagetools inspect`), `rebuild_bases` manual, cron semanal (lunes `04:00 UTC` solo bases) y `cache-to: type=gha,mode=min`.
 - Se agregó fallback automático local en `compose.yaml` (`additional_contexts: service:*`) y caché de Composer en `.github/workflows/ci.yml`.
 - Las 3 bases y las 3 imágenes de app se compilaron exitosamente en local con Docker 29.9.3 / Compose v5.7.0 (`deploy/` intacto).
+
+### 2026-12-21 — Identidad Visual Oficial, Iconos Lucide y Fuentes Locales (`TKT-031`)
+- Se integraron los activos oficiales de *Birriería El Muñeco* (ignorando los diseños azules de *Fonda Eva / molotes*): escudo `logo-birria.png` para header/hero/login/PWA/OG, sticker `birria.png` para favicons `16–32 px` y recortes WebP (`1024×540`) de platillos desde `Publicidad/*.png`.
+- Se aplicó el fondo repetible sutil (`fondo-birria`) sobre gradiente guinda profundo en Landing Hero y POS Login, se corrigió el recorte del logo en Landing (`object-contain`), se unificaron los tokens CSS (`--color-birria-petroleo` y `--color-birria-guinda-light`), y se eliminó `frontend/public/favicon.svg`.
+- Se reemplazaron todos los emojis de UI por **`lucide-vue-next`** (tree-shaken inline SVG, offline-first) en Landing, POS PWA y Admin, conservando los 6 atributos `data-tour` del asistente interactivo.
+- Se auto-hospedaron las fuentes de la Landing (`@fontsource/epilogue` y `@fontsource/plus-jakarta-sans`, solo subset `latin`, 16 archivos) eliminando llamadas a Google Fonts CDN.
+- Verificación en verde: `frontend` (`40/40` tests, `95.49%` líneas/stmts, `100%` funcs, PWA precache `1127.14 KiB`) y `landing` (`2/2` tests, CSS `6.55 kB` gz).

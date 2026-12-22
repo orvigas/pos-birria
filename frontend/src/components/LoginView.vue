@@ -14,9 +14,14 @@ async function submitLogin() {
 </script>
 
 <template>
-  <section class="w-full max-w-md rounded-2xl border border-birria-ambar/30 bg-stone-900/95 p-6 shadow-2xl">
-    <header class="border-b border-stone-800 pb-4">
-      <p class="text-xs font-semibold uppercase tracking-widest text-birria-dorado">
+  <section class="w-full max-w-md overflow-hidden rounded-2xl border border-birria-ambar/30 bg-stone-900/95 shadow-2xl">
+    <header class="border-b border-stone-800 bg-gradient-to-b from-birria-guinda to-birria-guinda-dark px-6 pb-5 pt-6 text-center">
+      <img
+        src="/logo-birria.webp"
+        alt="Birriería El Muñeco"
+        class="mx-auto h-24 w-auto object-contain drop-shadow-lg"
+      />
+      <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-birria-dorado">
         Birriería El Muñeco
       </p>
       <h1 class="mt-1 text-2xl font-bold text-stone-50">
@@ -24,7 +29,7 @@ async function submitLogin() {
       </h1>
     </header>
 
-    <form class="mt-5 space-y-4" @submit.prevent="submitLogin">
+    <form class="space-y-4 p-6" @submit.prevent="submitLogin">
       <div>
         <label for="email" class="block text-xs font-medium text-stone-300">Correo electrónico</label>
         <input

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { AlertTriangle, Wallet } from 'lucide-vue-next'
 import { useAdminStore } from '../stores/admin'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
@@ -164,19 +165,21 @@ async function submitMerma(): Promise<void> {
       <div class="flex gap-2">
         <button
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="modo === 'gastos' ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300'"
           @click="modo = 'gastos'"
         >
-          💸 Gastos (${{ fin.totalGastosMxn }})
+          <Wallet class="h-4 w-4 shrink-0" />
+          <span>Gastos (${{ fin.totalGastosMxn }})</span>
         </button>
         <button
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="modo === 'mermas' ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300'"
           @click="modo = 'mermas'"
         >
-          ⚠️ Mermas (${{ fin.totalMermasMxn }})
+          <AlertTriangle class="h-4 w-4 shrink-0" />
+          <span>Mermas (${{ fin.totalMermasMxn }})</span>
         </button>
       </div>
     </div>
