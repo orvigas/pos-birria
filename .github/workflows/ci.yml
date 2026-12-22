@@ -77,6 +77,14 @@ jobs:
           extensions: pdo_pgsql, pgsql, redis, pcntl, mbstring, bcmath, intl, gd, exif, zip
           coverage: pcov
 
+      - name: Cache de Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
       - name: Instalar dependencias Composer
         working-directory: backend
         run: composer install --no-interaction --prefer-dist --no-progress

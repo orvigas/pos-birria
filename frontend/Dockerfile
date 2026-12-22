@@ -1,12 +1,9 @@
 # ==============================================================================
 # pos-birria Frontend — Multi-stage Build (Vue 3 PWA -> Nginx unprivileged)
+# Construye sobre la imagen base con node_modules preinstalado.
 # ==============================================================================
-FROM node:22-alpine AS builder
-
-WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+ARG BASE_IMAGE=ghcr.io/orvigas/pos-birria-frontend-base:latest
+FROM ${BASE_IMAGE} AS builder
 
 COPY . .
 

@@ -1,6 +1,10 @@
 # ==============================================================================
 # pos-birria — Docker Compose de Desarrollo Local (6 servicios + Traefik v3.2)
 # Producción usa deploy/compose.prod.yaml detrás del Traefik compartido del VPS.
+#
+# Imágenes base locales (fallback sin GHCR / offline):
+#   docker compose --profile bases build
+#   docker compose up -d --build
 # ==============================================================================
 name: pos-birria
 
@@ -65,11 +69,26 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  pos-api-base:
+    image: pos-birria-api-base:local
+    profiles: ["bases"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.base
+
+  pos-frontend-base:
+    image: pos-birria-frontend-base:local
+    profiles: ["bases"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.base
+
   pos-frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
+        BASE_IMAGE: ${POS_FRONTEND_BASE_IMAGE:-pos-birria-frontend-base:local}
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://api.pos-birria.localhost/api/v1}
         VITE_APP_NAME: ${VITE_APP_NAME:-Birriería El Muñeco POS}
     networks:
@@ -99,6 +118,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: production
+      args:
+        BASE_IMAGE: ${POS_API_BASE_IMAGE:-pos-birria-api-base:local}
     environment:
       <<: *api-env
     volumes:
@@ -136,6 +157,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: production
+      args:
+        BASE_IMAGE: ${POS_API_BASE_IMAGE:-pos-birria-api-base:local}
     command: ["php", "artisan", "queue:work", "redis", "--queue=whatsapp,push,outbox,default", "--sleep=1", "--tries=1", "--max-time=3600"]
     environment:
       <<: *api-env

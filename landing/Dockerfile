@@ -1,9 +1,9 @@
-FROM node:22-alpine AS builder
-
-WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+# ==============================================================================
+# pos-birria Landing — Multi-stage Build (Vue 3 -> Nginx unprivileged)
+# Construye sobre la imagen base con node_modules preinstalado.
+# ==============================================================================
+ARG BASE_IMAGE=ghcr.io/orvigas/pos-birria-landing-base:latest
+FROM ${BASE_IMAGE} AS builder
 
 COPY . .
 
