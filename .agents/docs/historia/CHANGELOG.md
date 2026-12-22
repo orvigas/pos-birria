@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-22
+
 ### Added
 - (`TKT-037`) Paridad exacta de impresión Bluetooth 58mm con `finanzas-birria/js/ticket.js`: modo **`Auto`** por defecto (Web Bluetooth BLE automático en Android sin apps externas, HTML en escritorio), **logo monocromático térmico `GS v 0`** (`/logo-ticket-lineart.svg` precacheado offline por Workbox + logo SVG en impresión HTML) y codificación española **CP850 (`ESC t 2`)** con acentos, `ñ`, `¿`, `¡` y `°`.
 

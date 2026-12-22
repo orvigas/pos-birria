@@ -1,6 +1,6 @@
 # TKT-037: Paridad Exacta de Impresión Bluetooth 58mm con `finanzas-birria` (Auto + CP850 + Logo Raster)
 
-- **Estado:** Documentado
+- **Estado:** Publicado (`v1.8.1`)
 - **Fase:** Fase 1
 - **Módulos afectados:** pos (frontend PWA)
 - **Solicitado / Validado:** 2026-12-22
