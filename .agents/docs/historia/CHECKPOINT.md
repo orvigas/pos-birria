@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-21
 - **Versión en producción (`main`):** `v0.8.0`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v0.8.0`)
+- **Rama de desarrollo (`develop`):** incluye `TKT-F3-02` (Dashboard Financiero P&L y CSV — Cierre de Fase 3) listo para release `v1.0.0`
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---
@@ -65,8 +65,8 @@
 ### Prioridad 3 — Fase 3: Finanzas (Mermas y Gastos) y Reportes
 - [x] **`TKT-F3-01` — Finanzas 5FN, API RESTful HATEOAS y UI Admin (Mermas y Gastos) (en `develop`):**
   - 9 tablas `finanzas.*`, descuento automático en `inventario.movimientos` (`salida_merma`), gastos fijos/variables con retiro atómico opcional de caja abierta y pestaña `Admin → 💸 Finanzas`.
-- [ ] **`TKT-F3-02` — Dashboard Financiero y Corte Consolidado:**
-  - Reportes de ventas por canal (`MESA`, `PARA_LLEVAR`, `WHATSAPP`), utilidad estimada (ventas − costo de insumos − gastos − mermas) y exportación CSV.
+- [x] **`TKT-F3-02` — Dashboard Financiero (P&L), Utilidad Real y Exportación CSV (en `develop`):**
+  - Vista `Admin → 📊 Reportes` (`ReportesPanel.vue`), P&L exacto `bcmath` por periodo, desglose por canal/método de pago, Top 10 productos y descarga CSV UTF-8 con BOM (`resumen`, `ventas`, `gastos`, `mermas`).
 
 ---
 

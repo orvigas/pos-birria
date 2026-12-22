@@ -7,12 +7,13 @@ import ConfiguracionPanel from './ConfiguracionPanel.vue'
 import FinanzasPanel from './FinanzasPanel.vue'
 import InventarioPanel from './InventarioPanel.vue'
 import RecetasPanel from './RecetasPanel.vue'
+import ReportesPanel from './ReportesPanel.vue'
 
 const auth = useAuthStore()
 const admin = useAdminStore()
 const catalogo = useCatalogoStore()
 
-const subTab = ref<'productos' | 'inventario' | 'recetas' | 'finanzas' | 'usuarios' | 'configuracion'>(
+const subTab = ref<'productos' | 'inventario' | 'recetas' | 'finanzas' | 'reportes' | 'usuarios' | 'configuracion'>(
   auth.hasPermission('catalogo.gestionar')
     ? 'productos'
     : auth.hasPermission('inventario.ver')
@@ -205,6 +206,15 @@ async function submitUsuario(): Promise<void> {
           💸 Finanzas
         </button>
         <button
+          v-if="auth.hasPermission('finanzas.ver')"
+          type="button"
+          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'reportes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'reportes'"
+        >
+          📊 Reportes
+        </button>
+        <button
           v-if="auth.hasPermission('seguridad.usuarios.gestionar')"
           type="button"
           class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
@@ -231,6 +241,7 @@ async function submitUsuario(): Promise<void> {
     <InventarioPanel v-if="subTab === 'inventario' && auth.hasPermission('inventario.ver')" />
     <RecetasPanel v-if="subTab === 'recetas' && auth.hasPermission('recetas.gestionar')" />
     <FinanzasPanel v-if="subTab === 'finanzas' && auth.hasPermission('finanzas.ver')" />
+    <ReportesPanel v-if="subTab === 'reportes' && auth.hasPermission('finanzas.ver')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
 
     <!-- Sub-vista Productos -->

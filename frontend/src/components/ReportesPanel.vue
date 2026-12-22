@@ -1,0 +1,247 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { API_BASE_URL, apiFetch, ApiError, buildHeaders } from '../services/api'
+import { useAuthStore } from '../stores/auth'
+
+interface ResumenFinanciero {
+  periodo: { desde: string; hasta: string }
+  pnl: {
+    ordenes_cobradas: number
+    ticket_promedio_mxn: string
+    ventas_totales_mxn: string
+    costo_insumos_mxn: string
+    utilidad_bruta_mxn: string
+    mermas_mxn: string
+    gastos_fijos_mxn: string
+    gastos_variables_mxn: string
+    gastos_totales_mxn: string
+    utilidad_neta_mxn: string
+    margen_neto_porcentaje: string
+  }
+  por_canal: Array<{ codigo: string; nombre: string; ordenes: number; total_mxn: string }>
+  por_metodo_pago: Array<{ codigo: string; nombre: string; pagos: number; total_mxn: string }>
+  top_productos: Array<{ producto_id: number; nombre: string; piezas: number; total_mxn: string }>
+}
+
+const auth = useAuthStore()
+
+const hoy = new Date()
+const pad = (n: number) => String(n).padStart(2, '0')
+const fmtDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+const desde = ref(fmtDate(new Date(hoy.getFullYear(), hoy.getMonth(), 1)))
+const hasta = ref(fmtDate(hoy))
+const resumen = ref<ResumenFinanciero | null>(null)
+const loading = ref(false)
+const descargando = ref<string | null>(null)
+const error = ref<string | null>(null)
+
+const maxCanal = computed(() =>
+  Math.max(1, ...(resumen.value?.por_canal.map((c) => Number(c.total_mxn)) ?? [1])),
+)
+const maxPago = computed(() =>
+  Math.max(1, ...(resumen.value?.por_metodo_pago.map((m) => Number(m.total_mxn)) ?? [1])),
+)
+
+const utilidadPositiva = computed(() => Number(resumen.value?.pnl.utilidad_neta_mxn ?? 0) >= 0)
+
+onMounted(() => {
+  void cargarResumen()
+})
+
+function aplicarRango(tipo: 'hoy' | '7d' | 'mes'): void {
+  const now = new Date()
+  hasta.value = fmtDate(now)
+  if (tipo === 'hoy') {
+    desde.value = fmtDate(now)
+  } else if (tipo === '7d') {
+    const start = new Date(now)
+    start.setDate(now.getDate() - 6)
+    desde.value = fmtDate(start)
+  } else {
+    desde.value = fmtDate(new Date(now.getFullYear(), now.getMonth(), 1))
+  }
+  void cargarResumen()
+}
+
+async function cargarResumen(): Promise<void> {
+  if (!auth.token) return
+  loading.value = true
+  error.value = null
+  try {
+    const res = await apiFetch<{ data: ResumenFinanciero }>(
+      `/finanzas/reportes/resumen?desde=${encodeURIComponent(desde.value)}&hasta=${encodeURIComponent(hasta.value)}`,
+      { token: auth.token, terminalId: auth.terminal?.id },
+    )
+    resumen.value = res.data
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'No se pudo cargar el reporte financiero.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): Promise<void> {
+  if (!auth.token || descargando.value) return
+  descargando.value = tipo
+  error.value = null
+  try {
+    const url = `${API_BASE_URL}/finanzas/reportes/exportar-csv?desde=${encodeURIComponent(desde.value)}&hasta=${encodeURIComponent(hasta.value)}&tipo=${tipo}`
+    const response = await fetch(url, {
+      headers: buildHeaders({ token: auth.token, terminalId: auth.terminal?.id ?? null }),
+    })
+    if (!response.ok) {
+      throw new Error('No se pudo exportar el archivo CSV.')
+    }
+    const blob = await response.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = `birrieria-${tipo}-${desde.value}-a-${hasta.value}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(blobUrl)
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Error al exportar CSV.'
+  } finally {
+    descargando.value = null
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <!-- Filtros de Periodo y Exportación CSV -->
+    <div class="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="text-[11px] text-stone-400">
+          Desde
+          <input v-model="desde" type="date" class="mt-1 block min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100" />
+        </label>
+        <label class="text-[11px] text-stone-400">
+          Hasta
+          <input v-model="hasta" type="date" class="mt-1 block min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100" />
+        </label>
+        <button type="button" :disabled="loading" class="min-h-10 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer disabled:opacity-50" @click="cargarResumen">
+          {{ loading ? 'Cargando...' : 'Consultar' }}
+        </button>
+        <div class="flex gap-1.5">
+          <button type="button" class="min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('hoy')">Hoy</button>
+          <button type="button" class="min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('7d')">7 días</button>
+          <button type="button" class="min-h-10 rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="aplicarRango('mes')">Mes</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-emerald-700/60 bg-emerald-950/70 px-2.5 text-[11px] font-bold text-emerald-200 cursor-pointer" @click="descargarCsv('resumen')">CSV P&amp;L</button>
+        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('ventas')">CSV Ventas</button>
+        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('gastos')">CSV Gastos</button>
+        <button type="button" :disabled="descargando !== null" class="min-h-9 rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-200 cursor-pointer" @click="descargarCsv('mermas')">CSV Mermas</button>
+      </div>
+    </div>
+
+    <p v-if="error" class="rounded-xl border border-red-800/70 bg-red-950/60 px-4 py-2.5 text-xs text-red-200">
+      {{ error }}
+    </p>
+
+    <template v-if="resumen">
+      <!-- Tarjetas KPI P&L -->
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Ventas</p>
+          <p class="mt-1 text-xl font-extrabold tabular-nums text-emerald-300">${{ resumen.pnl.ventas_totales_mxn }}</p>
+          <p class="mt-0.5 text-[11px] text-stone-400">{{ resumen.pnl.ordenes_cobradas }} órdenes · Prom ${{ resumen.pnl.ticket_promedio_mxn }}</p>
+        </article>
+        <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Costo Insumos</p>
+          <p class="mt-1 text-xl font-extrabold tabular-nums text-amber-300">${{ resumen.pnl.costo_insumos_mxn }}</p>
+          <p class="mt-0.5 text-[11px] text-stone-400">Bruta: ${{ resumen.pnl.utilidad_bruta_mxn }}</p>
+        </article>
+        <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Mermas</p>
+          <p class="mt-1 text-xl font-extrabold tabular-nums text-orange-300">${{ resumen.pnl.mermas_mxn }}</p>
+          <p class="mt-0.5 text-[11px] text-stone-400">Descontado de stock</p>
+        </article>
+        <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Gastos</p>
+          <p class="mt-1 text-xl font-extrabold tabular-nums text-red-300">${{ resumen.pnl.gastos_totales_mxn }}</p>
+          <p class="mt-0.5 text-[11px] text-stone-400">Fijos ${{ resumen.pnl.gastos_fijos_mxn }} · Var ${{ resumen.pnl.gastos_variables_mxn }}</p>
+        </article>
+        <article
+          class="col-span-2 rounded-2xl border p-4 lg:col-span-1"
+          :class="utilidadPositiva ? 'border-emerald-700/60 bg-emerald-950/30' : 'border-red-700/60 bg-red-950/30'"
+        >
+          <p class="text-[11px] uppercase tracking-wider text-stone-300">Utilidad Neta</p>
+          <p class="mt-1 text-xl font-extrabold tabular-nums" :class="utilidadPositiva ? 'text-emerald-300' : 'text-red-300'">
+            ${{ resumen.pnl.utilidad_neta_mxn }}
+          </p>
+          <p class="mt-0.5 text-[11px] text-stone-300">Margen: {{ resumen.pnl.margen_neto_porcentaje }}%</p>
+        </article>
+      </div>
+
+      <!-- Desglose Canal y Método de Pago -->
+      <div class="grid gap-4 lg:grid-cols-2">
+        <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
+          <h3 class="text-sm font-bold text-birria-dorado">Ventas por Canal</h3>
+          <p v-if="resumen.por_canal.length === 0" class="text-xs text-stone-500">Sin ventas cobradas en el periodo.</p>
+          <div v-for="c in resumen.por_canal" :key="c.codigo" class="space-y-1 text-xs">
+            <div class="flex justify-between">
+              <span class="font-semibold text-stone-200">{{ c.nombre }} ({{ c.ordenes }})</span>
+              <span class="tabular-nums font-bold text-stone-100">${{ c.total_mxn }}</span>
+            </div>
+            <div class="h-2.5 w-full overflow-hidden rounded-full bg-stone-950">
+              <div
+                class="h-full rounded-full bg-birria-ambar transition-all"
+                :style="{ width: `${Math.max(4, (Number(c.total_mxn) / maxCanal) * 100)}%` }"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
+          <h3 class="text-sm font-bold text-birria-dorado">Cobros por Método de Pago</h3>
+          <p v-if="resumen.por_metodo_pago.length === 0" class="text-xs text-stone-500">Sin cobros registrados en el periodo.</p>
+          <div v-for="mp in resumen.por_metodo_pago" :key="mp.codigo" class="space-y-1 text-xs">
+            <div class="flex justify-between">
+              <span class="font-semibold text-stone-200">{{ mp.nombre }} ({{ mp.pagos }})</span>
+              <span class="tabular-nums font-bold text-stone-100">${{ mp.total_mxn }}</span>
+            </div>
+            <div class="h-2.5 w-full overflow-hidden rounded-full bg-stone-950">
+              <div
+                class="h-full rounded-full bg-emerald-500 transition-all"
+                :style="{ width: `${Math.max(4, (Number(mp.total_mxn) / maxPago) * 100)}%` }"
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Top 10 Productos -->
+      <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
+        <h3 class="text-sm font-bold text-birria-dorado">Top 10 Productos Vendidos</h3>
+        <p v-if="resumen.top_productos.length === 0" class="text-xs text-stone-500">Sin productos vendidos en el periodo.</p>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-stone-800 text-[11px] uppercase text-stone-400">
+                <th class="py-2 pr-3">#</th>
+                <th class="py-2 pr-3">Producto</th>
+                <th class="py-2 pr-3 text-right">Piezas</th>
+                <th class="py-2 text-right">Ingreso MXN</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(p, idx) in resumen.top_productos" :key="`${p.producto_id}-${p.nombre}`" class="border-b border-stone-800/60">
+                <td class="py-2 pr-3 text-stone-500 tabular-nums">{{ idx + 1 }}</td>
+                <td class="py-2 pr-3 font-semibold text-stone-100">{{ p.nombre }}</td>
+                <td class="py-2 pr-3 text-right tabular-nums text-stone-300">{{ p.piezas }}</td>
+                <td class="py-2 text-right font-bold tabular-nums text-birria-dorado">${{ p.total_mxn }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
