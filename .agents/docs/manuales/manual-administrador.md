@@ -10,6 +10,8 @@
 3. **Principio de menor privilegio:** otorga `cajero` al personal de ventanilla, `gerente` a encargados de turno/inventario y reserva `administrador` para la dirección del negocio.
 4. **Cambio de rol o permisos:** tras modificar roles, indica al usuario cerrar sesión e iniciar nuevamente para refrescar sus permisos en el POS.
 
+![Panel de Usuarios, Roles y PIN de supervisor](./imagenes/13-admin-usuarios-pin.png)
+
 ---
 
 ## 2. Configuración Dinámica del Negocio (`Admin → Configuración`)
@@ -31,11 +33,13 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 
 ### Bot WhatsApp y Envíos a Domicilio
 - **Toggle `Ofrecer envíos a domicilio` (`bot.envios_activos`):** apágalo en cualquier momento si no hay repartidores disponibles; el bot ofrecerá únicamente recolección en sucursal.
-- **Tarifas por tramo (Cuautla, Morelos):** rango máximo 8 km en tramos de 2 km (`\$20 / \$35 / \$50 / \$70 MXN`).
+- **Tarifas por tramo (Cuautla, Morelos):** rango máximo 8 km en tramos de 2 km (`$20 / $35 / $50 / $70 MXN`).
 
 ### Cuenta para Depósito / Transferencia y Comprobantes
 - **Banco**, **Titular** y **CLABE (18 dígitos) / Tarjeta:** el bot de WhatsApp lee estos valores directamente para solicitar prepago obligatorio antes de preparar el pedido.
 - **Rotación de comprobantes (`pagos.retencion_comprobantes_dias`):** valor predeterminado **`60` días (bimestral)**, editable a **`30` días (mensual)** o lo que requiera tu contabilidad. La tarea programada `pos:purgar-comprobantes` elimina comprobantes vencidos del volumen privado `pos-private`.
+
+![Panel dinámico de Configuración: negocio, bot de envíos y cuenta bancaria](./imagenes/14-admin-configuracion.png)
 
 ---
 
@@ -50,6 +54,10 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - **Límite VPS Hostinger:** máximo **5 correos salientes/minuto** (ideal para los 4 buzones humanos diarios).
 - **Renovación TLS y respaldos:** cron diario `15 4 * * *` (`deploy/extract-mail-cert.sh` desde Traefik `acme.json`) y respaldo consistente RocksDB dentro de `deploy/backup.sh`.
 
+![Webmail corporativo SnappyMail](./imagenes/07-webmail-snappymail.png)
+
+![Panel técnico de administración Stalwart Mail Server v1](./imagenes/16-stalwart-admin.png)
+
 ---
 
 ## 4. Operación y Mantenimiento de Producción
@@ -59,6 +67,10 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - **Despliegue, Respaldos y Rollback:** consulta el procedimiento completo en [despliegue-produccion.md](../devops/despliegue-produccion.md).
   - Respaldos automáticos diarios (`03:00 America/Mexico_City`, cifrados con `age` hacia Cloudflare R2).
   - Cualquier release a producción requiere autorización explícita antes de integrar `develop → main`.
+
+![Landing Pública dinámica (birriaelmuneco.com) — Portada oficial](./imagenes/15a-landing-hero.png)
+
+![Landing Pública — Menús de Birria y Molotes y mini-carrito WhatsApp](./imagenes/15b-landing-menu-carrito.png)
 
 ---
 
