@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
 ### Added
 - (`TKT-030`) 3 imágenes base privadas y versionadas por hash SHA-256 de dependencias en GHCR (`backend/Dockerfile.base`, `frontend/Dockerfile.base`, `landing/Dockerfile.base`): `pos-birria-{api,frontend,landing}-base:deps-<hash12>` y `:latest`. `.github/workflows/deploy-vps.yml` solo reconstruye cada base cuando cambian sus lockfiles/`Dockerfile.base`, mediante `workflow_dispatch` (`rebuild_bases=true`) o cron semanal (`0 4 * * 1`, sin reiniciar producción). `compose.yaml` incluye fallback local automático (`additional_contexts: service:*`) y `ci.yml` agrega caché de Composer (`actions/cache@v4`).
 
