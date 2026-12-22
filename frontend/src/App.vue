@@ -208,7 +208,8 @@ onUnmounted(() => {
                 auth.hasPermission('seguridad.usuarios.gestionar') ||
                 auth.hasPermission('configuracion.gestionar') ||
                 auth.hasPermission('inventario.ver') ||
-                auth.hasPermission('recetas.gestionar')
+                auth.hasPermission('recetas.gestionar') ||
+                auth.hasPermission('finanzas.ver')
               "
               type="button"
               class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"

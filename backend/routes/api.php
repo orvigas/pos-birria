@@ -12,6 +12,9 @@ use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
 use App\Modules\Configuracion\Http\Controllers\ConfiguracionAdminController;
 use App\Modules\Configuracion\Http\Controllers\ConfiguracionPublicaController;
+use App\Modules\Finanzas\Http\Controllers\FinanzasCatalogoController;
+use App\Modules\Finanzas\Http\Controllers\GastoController;
+use App\Modules\Finanzas\Http\Controllers\MermaController;
 use App\Modules\Inventario\Http\Controllers\InsumoController;
 use App\Modules\Inventario\Http\Controllers\InventarioCatalogoController;
 use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
@@ -148,6 +151,24 @@ Route::prefix('v1')->group(function (): void {
             Route::put('/empaques/{producto}', [RecetaController::class, 'upsertEmpaques'])->name('empaques.upsert');
             Route::get('/modificadores/{modificador}', [RecetaController::class, 'showModificador'])->name('modificadores.show');
             Route::put('/modificadores/{modificador}', [RecetaController::class, 'upsertModificador'])->name('modificadores.upsert');
+        });
+
+        Route::prefix('finanzas')->name('api.v1.finanzas.')->group(function (): void {
+            Route::get('/catalogos', FinanzasCatalogoController::class)->name('catalogos');
+
+            Route::prefix('mermas')->name('mermas.')->group(function (): void {
+                Route::get('/', [MermaController::class, 'index'])->name('index');
+                Route::post('/', [MermaController::class, 'store'])->name('store');
+                Route::get('/{merma}', [MermaController::class, 'show'])->name('show');
+            });
+
+            Route::prefix('gastos')->name('gastos.')->group(function (): void {
+                Route::get('/', [GastoController::class, 'index'])->name('index');
+                Route::post('/', [GastoController::class, 'store'])->name('store');
+                Route::get('/{gasto}', [GastoController::class, 'show'])->name('show');
+                Route::put('/{gasto}', [GastoController::class, 'update'])->name('update');
+                Route::delete('/{gasto}', [GastoController::class, 'destroy'])->name('destroy');
+            });
         });
     });
 });

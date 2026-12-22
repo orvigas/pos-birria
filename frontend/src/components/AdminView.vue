@@ -4,6 +4,7 @@ import { useAdminStore, type AdminProducto, type AdminUsuario } from '../stores/
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
 import ConfiguracionPanel from './ConfiguracionPanel.vue'
+import FinanzasPanel from './FinanzasPanel.vue'
 import InventarioPanel from './InventarioPanel.vue'
 import RecetasPanel from './RecetasPanel.vue'
 
@@ -11,16 +12,18 @@ const auth = useAuthStore()
 const admin = useAdminStore()
 const catalogo = useCatalogoStore()
 
-const subTab = ref<'productos' | 'inventario' | 'recetas' | 'usuarios' | 'configuracion'>(
+const subTab = ref<'productos' | 'inventario' | 'recetas' | 'finanzas' | 'usuarios' | 'configuracion'>(
   auth.hasPermission('catalogo.gestionar')
     ? 'productos'
     : auth.hasPermission('inventario.ver')
       ? 'inventario'
       : auth.hasPermission('recetas.gestionar')
         ? 'recetas'
-        : auth.hasPermission('configuracion.gestionar')
-          ? 'configuracion'
-          : 'usuarios',
+        : auth.hasPermission('finanzas.ver')
+          ? 'finanzas'
+          : auth.hasPermission('configuracion.gestionar')
+            ? 'configuracion'
+            : 'usuarios',
 )
 const aviso = ref<string | null>(null)
 
@@ -193,6 +196,15 @@ async function submitUsuario(): Promise<void> {
           📖 Recetas
         </button>
         <button
+          v-if="auth.hasPermission('finanzas.ver')"
+          type="button"
+          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'finanzas' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'finanzas'"
+        >
+          💸 Finanzas
+        </button>
+        <button
           v-if="auth.hasPermission('seguridad.usuarios.gestionar')"
           type="button"
           class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
@@ -218,6 +230,7 @@ async function submitUsuario(): Promise<void> {
 
     <InventarioPanel v-if="subTab === 'inventario' && auth.hasPermission('inventario.ver')" />
     <RecetasPanel v-if="subTab === 'recetas' && auth.hasPermission('recetas.gestionar')" />
+    <FinanzasPanel v-if="subTab === 'finanzas' && auth.hasPermission('finanzas.ver')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
 
     <!-- Sub-vista Productos -->

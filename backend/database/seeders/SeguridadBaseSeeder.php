@@ -38,6 +38,9 @@ class SeguridadBaseSeeder extends Seeder
         'inventario.ver',
         'inventario.gestionar',
         'recetas.gestionar',
+        // Fase 3: Finanzas (Mermas y Gastos)
+        'finanzas.ver',
+        'finanzas.gestionar',
     ];
 
     public function run(): void
@@ -65,6 +68,8 @@ class SeguridadBaseSeeder extends Seeder
             'inventario.ver',
             'inventario.gestionar',
             'recetas.gestionar',
+            'finanzas.ver',
+            'finanzas.gestionar',
         ]);
 
         $cajero = Role::findOrCreate('cajero', self::GUARD);
