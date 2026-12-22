@@ -42,5 +42,8 @@ docker/traefik/acme.json
 /tests/e2e/playwright-report/
 /tests/e2e/test-results/
 
+# Generated User Manual PDFs (regenerables con tests/e2e/scripts/generar-manuales-pdf.mjs)
+/.agents/docs/manuales/pdf/
+
 # CodeGraph (índice local)
 .codegraph/

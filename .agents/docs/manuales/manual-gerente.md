@@ -19,6 +19,8 @@ Tu PIN de supervisor autoriza:
 2. **Menús y horarios:** asigna un producto a uno o varios menús (ej. *Agua 1L* en menú de entre semana y fin de semana) con su `precio_menu_mxn` y orden de despliegue.
 3. **Galería de imágenes:** sube múltiples fotos por platillo y marca una como **`★ Default`**. Las fotos se reflejan automáticamente en la Landing Pública (`https://birriaelmuneco.com`).
 
+![Administración de productos, precios, menús y galería multi-imagen](./imagenes/08-admin-productos-galeria.png)
+
 ---
 
 ## 3. Inventario y Compras (`Admin → Inventario`)
@@ -27,6 +29,8 @@ Tu PIN de supervisor autoriza:
    - Elige el insumo y la unidad/presentación comprada (ej. `kg`, `L`, `bolsa 500 g`, `caja 24 pzas`).
    - El sistema realiza la **conversión automática a unidad base SI** (`kg → g`, `L → ml`) y recalcula el **costo promedio ponderado** con precisión decimal exacta (`bcmath`).
 3. **Ajustes manuales y Kardex:** consulta el historial inmutable de entradas, salidas por venta (Outbox automático cada minuto), mermas y ajustes de conteo físico.
+
+![Panel de Inventario: insumos, alertas de stock bajo, compras SI y Kardex](./imagenes/09-admin-inventario.png)
 
 ---
 
@@ -39,6 +43,8 @@ Tu PIN de supervisor autoriza:
 
 > Los combos no llevan receta propia: al cobrarse, el sistema explota automáticamente los productos simples que lo componen y descuenta sus recetas.
 
+![Panel de Recetas: ingredientes por porción, empaques por canal y margen en vivo](./imagenes/10-admin-recetas.png)
+
 ---
 
 ## 5. Finanzas Operativas: Mermas y Gastos (`Admin → Finanzas`)
@@ -49,6 +55,8 @@ Tu PIN de supervisor autoriza:
 2. **Registrar gasto (fijo o variable):**
    - Clasifica por categoría, tipo (`fijo` / `variable`), periodicidad y monto.
    - Si se pagó con efectivo de la caja abierta, activa la opción de **retiro de caja** para crear el movimiento atómico en `pos.caja_movimientos` y cuadrar el arqueo automáticamente.
+
+![Panel de Finanzas: registro de mermas y gastos fijos/variables](./imagenes/11-admin-finanzas.png)
 
 ---
 
@@ -63,3 +71,5 @@ Tu PIN de supervisor autoriza:
    - `ventas` (detalle de órdenes)
    - `gastos` (registro de egresos)
    - `mermas` (pérdidas operativas)
+
+![Dashboard de Reportes Financieros P&L, Top 10 y exportación CSV](./imagenes/12-admin-reportes-pl.png)
