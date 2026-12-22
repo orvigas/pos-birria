@@ -171,4 +171,4 @@ jobs:
         run: |
           npm run typecheck
           npm run build
-          npm run test:coverage
+          npm test
