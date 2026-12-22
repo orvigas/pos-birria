@@ -173,9 +173,19 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-birria-guinda-dark via-stone-950 to-stone-950 text-stone-100">
-    <header class="border-b border-birria-ambar/20 bg-stone-950/80 px-4 py-3 backdrop-blur">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3">
+  <div
+    class="relative min-h-screen text-stone-100"
+    :class="!auth.isAuthenticated ? 'overflow-hidden' : 'bg-gradient-to-b from-birria-guinda-dark via-stone-950 to-stone-950'"
+    :style="!auth.isAuthenticated ? 'background: radial-gradient(circle at 50% 35%, #7c1414 0%, #490808 55%, #1a0505 100%)' : undefined"
+  >
+    <div
+      v-if="!auth.isAuthenticated"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 bg-repeat opacity-15"
+      style="background-image: url('/fondo-birria.webp'); background-size: 240px auto"
+    />
+    <header class="relative z-10 border-b border-birria-ambar/20 bg-stone-950/80 px-4 py-3 backdrop-blur">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div class="flex items-center gap-2.5">
           <img
             src="/logo-birria.webp"
@@ -190,12 +200,12 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
-          <nav v-if="auth.isAuthenticated" class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <nav v-if="auth.isAuthenticated" class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               data-tour="nav-caja"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'caja' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'caja'"
             >
@@ -205,7 +215,7 @@ onUnmounted(() => {
             <button
               type="button"
               data-tour="nav-catalogo"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'catalogo' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'catalogo'"
             >
@@ -215,7 +225,7 @@ onUnmounted(() => {
             <button
               type="button"
               data-tour="nav-ordenes"
-              class="relative inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="relative inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'ordenes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'ordenes'"
             >
@@ -240,7 +250,7 @@ onUnmounted(() => {
               "
               type="button"
               data-tour="nav-admin"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'admin' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'admin'"
             >
@@ -333,7 +343,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <main class="mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
+    <main class="relative z-10 mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
       <LoginView v-if="!auth.isAuthenticated" />
       <CajaView v-else-if="activeTab === 'caja'" />
       <CatalogoView v-else-if="activeTab === 'catalogo'" />

@@ -29,6 +29,8 @@ describe('landing catalog helpers', () => {
     expect(imagenFallbackProducto({ ...base, nombre: 'Tostada de Birria' })).toBe('/img/tostadas.webp')
     expect(imagenFallbackProducto({ ...base, nombre: 'Pozole Rojo Grande' })).toBe('/img/pozole.webp')
     expect(imagenFallbackProducto({ ...base, nombre: 'Molote de Papa con Queso' })).toBe('/img/molotes.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Consomé de Birria' })).toBe('/img/consome-grande.jpg')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Agua de Horchata' })).toBe('/img/bebidas-aguas-frescas-refrescos.jpg')
     expect(imagenFallbackProducto({ ...base, nombre: 'Plato de Birria' })).toBe('/img/birria.webp')
 
     const withImg: PublicProducto = {

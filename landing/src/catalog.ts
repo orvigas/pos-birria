@@ -74,11 +74,11 @@ export function imagenFallbackProducto(producto: PublicProducto): string {
   if (nombre.includes('tostada')) return '/img/tostadas.webp'
   if (nombre.includes('pozole')) return '/img/pozole.webp'
   if (nombre.includes('molote')) return '/img/molotes.webp'
-  if (nombre.includes('birria')) return '/img/birria.webp'
   if (nombre.includes('consom')) return '/img/consome-grande.jpg'
   if (nombre.includes('agua') || nombre.includes('refresco') || nombre.includes('café')) {
     return '/img/bebidas-aguas-frescas-refrescos.jpg'
   }
+  if (nombre.includes('birria')) return '/img/birria.webp'
   return '/img/fondo-birria.jpg'
 }
 
