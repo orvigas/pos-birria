@@ -12,11 +12,14 @@ use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
 use App\Modules\Configuracion\Http\Controllers\ConfiguracionAdminController;
 use App\Modules\Configuracion\Http\Controllers\ConfiguracionPublicaController;
+use App\Modules\Inventario\Http\Controllers\InsumoController;
+use App\Modules\Inventario\Http\Controllers\InventarioCatalogoController;
 use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
 use App\Modules\Pos\Http\Controllers\OrdenComprobanteController;
 use App\Modules\Pos\Http\Controllers\OrdenController;
 use App\Modules\Pos\Http\Controllers\PosCatalogosController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
+use App\Modules\Recetas\Http\Controllers\RecetaController;
 use App\Modules\Seguridad\Http\Controllers\AuthController;
 use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
@@ -122,6 +125,29 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/{orden}/cancelacion', [OrdenController::class, 'cancelarOrden'])->name('cancelacion');
                 Route::post('/{orden}/items/{item}/cancelacion', [OrdenController::class, 'cancelarItem'])->name('items.cancelacion');
             });
+        });
+
+        Route::prefix('inventario')->name('api.v1.inventario.')->group(function (): void {
+            Route::get('/catalogos', InventarioCatalogoController::class)->name('catalogos');
+
+            Route::prefix('insumos')->name('insumos.')->group(function (): void {
+                Route::get('/', [InsumoController::class, 'index'])->name('index');
+                Route::post('/', [InsumoController::class, 'store'])->name('store');
+                Route::get('/{insumo}', [InsumoController::class, 'show'])->name('show');
+                Route::put('/{insumo}', [InsumoController::class, 'update'])->name('update');
+                Route::delete('/{insumo}', [InsumoController::class, 'destroy'])->name('destroy');
+                Route::get('/{insumo}/movimientos', [InsumoController::class, 'movimientosIndex'])->name('movimientos.index');
+                Route::post('/{insumo}/movimientos', [InsumoController::class, 'registrarMovimiento'])->name('movimientos.store');
+            });
+        });
+
+        Route::prefix('recetas')->name('api.v1.recetas.')->group(function (): void {
+            Route::get('/productos/{producto}', [RecetaController::class, 'showProducto'])->name('productos.show');
+            Route::put('/productos/{producto}', [RecetaController::class, 'upsertProducto'])->name('productos.upsert');
+            Route::get('/empaques/{producto}', [RecetaController::class, 'showEmpaques'])->name('empaques.show');
+            Route::put('/empaques/{producto}', [RecetaController::class, 'upsertEmpaques'])->name('empaques.upsert');
+            Route::get('/modificadores/{modificador}', [RecetaController::class, 'showModificador'])->name('modificadores.show');
+            Route::put('/modificadores/{modificador}', [RecetaController::class, 'upsertModificador'])->name('modificadores.upsert');
         });
     });
 });
