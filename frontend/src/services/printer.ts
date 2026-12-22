@@ -35,7 +35,7 @@ export interface TicketOrden {
 }
 
 export type PaperWidth = '58mm' | '80mm'
-export type PrintMethod = 'html' | 'webserial'
+export type PrintMethod = 'html' | 'bluetooth' | 'rawbt' | 'webserial'
 export type EscPosFont = 'A' | 'B'
 export type SerialBaudRate = 9600 | 19200 | 38400 | 115200
 
@@ -46,7 +46,88 @@ export interface PrinterSettings {
   baudRate: SerialBaudRate
   autoCut: boolean
   autoPrintOnCharge: boolean
+  bleChunkSize?: number
 }
+
+export interface PrintResult {
+  ok: boolean
+  methodUsed: PrintMethod
+  fallbackUsed: boolean
+  message?: string
+}
+
+export interface BluetoothPrinterStatus {
+  supported: boolean
+  connected: boolean
+  deviceName: string | null
+}
+
+interface BleCharacteristicProperties {
+  write?: boolean
+  writeWithoutResponse?: boolean
+}
+
+interface BleGattCharacteristic {
+  uuid?: string
+  properties?: BleCharacteristicProperties
+  writeValueWithoutResponse?: (value: BufferSource) => Promise<void>
+  writeValueWithResponse?: (value: BufferSource) => Promise<void>
+  writeValue?: (value: BufferSource) => Promise<void>
+}
+
+interface BleGattService {
+  uuid?: string
+  getCharacteristics: () => Promise<BleGattCharacteristic[]>
+}
+
+interface BleGattServer {
+  connected: boolean
+  connect: () => Promise<BleGattServer>
+  disconnect: () => void
+  getPrimaryServices?: () => Promise<BleGattService[]>
+  getPrimaryService?: (service: string) => Promise<BleGattService>
+}
+
+interface BleDevice {
+  id?: string
+  name?: string | null
+  gatt?: BleGattServer
+  addEventListener?: (type: string, listener: () => void) => void
+  removeEventListener?: (type: string, listener: () => void) => void
+}
+
+interface WebBluetoothApi {
+  requestDevice: (options: {
+    acceptAllDevices: boolean
+    optionalServices?: string[]
+  }) => Promise<BleDevice>
+}
+
+interface WebSerialPort {
+  open: (opts: { baudRate: number }) => Promise<void>
+  writable: WritableStream<Uint8Array> | null
+  close: () => Promise<void>
+}
+
+interface WebSerialApi {
+  requestPort: () => Promise<WebSerialPort>
+}
+
+type NavigatorWithHardware = Navigator & {
+  bluetooth?: WebBluetoothApi
+  serial?: WebSerialApi
+}
+
+export const BLE_PRINTER_SERVICE_UUIDS = [
+  '000018f0-0000-1000-8000-00805f9b34fb',
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+  '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '0000ff00-0000-1000-8000-00805f9b34fb',
+  '0000af30-0000-1000-8000-00805f9b34fb',
+] as const
+
+export const DEFAULT_BLE_CHUNK_SIZE = 20
 
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   paperWidth: '58mm',
@@ -55,11 +136,42 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   baudRate: 9600,
   autoCut: false,
   autoPrintOnCharge: true,
+  bleChunkSize: DEFAULT_BLE_CHUNK_SIZE,
 }
 
+const VALID_PRINT_METHODS: readonly PrintMethod[] = ['html', 'bluetooth', 'rawbt', 'webserial']
 const PRINTER_STORAGE_KEY = 'pos_birria_printer_settings_v1'
 const ESC = 0x1b
 const GS = 0x1d
+
+let connectedDevice: BleDevice | null = null
+let connectedCharacteristic: BleGattCharacteristic | null = null
+let disconnectListener: (() => void) | null = null
+let bleWriteQueue: Promise<void> = Promise.resolve()
+
+function resolveBleChunkSize(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 512) {
+    return Math.floor(value)
+  }
+  return DEFAULT_BLE_CHUNK_SIZE
+}
+
+export function isWebBluetoothSupported(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const nav = navigator as NavigatorWithHardware
+  return typeof nav.bluetooth?.requestDevice === 'function'
+}
+
+export function isWebSerialSupported(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const nav = navigator as NavigatorWithHardware
+  return typeof nav.serial?.requestPort === 'function'
+}
+
+export function isAndroidDevice(): boolean {
+  if (typeof navigator === 'undefined') return false
+  return /android/i.test(navigator.userAgent ?? '')
+}
 
 export function loadPrinterSettings(): PrinterSettings {
   if (typeof localStorage === 'undefined') {
@@ -69,9 +181,14 @@ export function loadPrinterSettings(): PrinterSettings {
     const raw = localStorage.getItem(PRINTER_STORAGE_KEY)
     if (!raw) return { ...DEFAULT_PRINTER_SETTINGS }
     const parsed = JSON.parse(raw) as Partial<PrinterSettings>
+    const printMethod: PrintMethod =
+      typeof parsed.printMethod === 'string' &&
+      (VALID_PRINT_METHODS as readonly string[]).includes(parsed.printMethod)
+        ? (parsed.printMethod as PrintMethod)
+        : DEFAULT_PRINTER_SETTINGS.printMethod
     return {
       paperWidth: parsed.paperWidth === '80mm' ? '80mm' : '58mm',
-      printMethod: parsed.printMethod === 'webserial' ? 'webserial' : 'html',
+      printMethod,
       escPosFont: parsed.escPosFont === 'B' ? 'B' : 'A',
       baudRate:
         parsed.baudRate === 19200 || parsed.baudRate === 38400 || parsed.baudRate === 115200
@@ -82,6 +199,7 @@ export function loadPrinterSettings(): PrinterSettings {
         typeof parsed.autoPrintOnCharge === 'boolean'
           ? parsed.autoPrintOnCharge
           : DEFAULT_PRINTER_SETTINGS.autoPrintOnCharge,
+      bleChunkSize: resolveBleChunkSize(parsed.bleChunkSize),
     }
   } catch {
     return { ...DEFAULT_PRINTER_SETTINGS }
@@ -175,6 +293,41 @@ export function formatRow(left: string, right: string, cols: number): string {
   return wrapped.join('\n')
 }
 
+export function generarTicketPrueba(): TicketOrden {
+  const now = new Date().toISOString()
+  return {
+    folio: 'PRUEBA-001',
+    creado_en: now,
+    cobrado_en: now,
+    canal_venta: { codigo: 'MOSTRADOR', nombre: 'Mostrador' },
+    mesa: null,
+    referencia_cliente: 'Ticket de prueba',
+    subtotal_mxn: '0.00',
+    descuento_mxn: '0.00',
+    total_mxn: '0.00',
+    notas: 'Prueba de impresion termica POS Birria.',
+    estado: { codigo: 'COBRADA', nombre: 'Cobrada' },
+    items: [
+      {
+        nombre_snapshot: 'Prueba de impresora termica',
+        cantidad: 1,
+        precio_unitario_mxn: '0.00',
+        subtotal_mxn: '0.00',
+        estado: 'activo',
+      },
+    ],
+    pagos: [
+      {
+        metodo_pago: 'Prueba',
+        monto_mxn: '0.00',
+        monto_recibido_mxn: '0.00',
+        cambio_mxn: '0.00',
+        referencia: null,
+      },
+    ],
+  }
+}
+
 export function generarEscPosTicket(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
@@ -265,20 +418,245 @@ export function generarEscPosTicket(
   return new Uint8Array(out)
 }
 
+export function uint8ArrayToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+}
+
+export function buildRawBtIntentUrl(bytes: Uint8Array): string {
+  const base64 = uint8ArrayToBase64(bytes)
+  return `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`
+}
+
+export function getBluetoothPrinterStatus(): BluetoothPrinterStatus {
+  const connected = Boolean(connectedDevice?.gatt?.connected && connectedCharacteristic)
+  return {
+    supported: isWebBluetoothSupported(),
+    connected,
+    deviceName: connected ? (connectedDevice?.name ?? 'Impresora BLE') : null,
+  }
+}
+
+function clearCachedBluetoothConnection(): void {
+  if (connectedDevice && disconnectListener && typeof connectedDevice.removeEventListener === 'function') {
+    connectedDevice.removeEventListener('gattserverdisconnected', disconnectListener)
+  }
+  connectedDevice = null
+  connectedCharacteristic = null
+  disconnectListener = null
+}
+
+async function findWritableCharacteristic(server: BleGattServer): Promise<BleGattCharacteristic | null> {
+  const services: BleGattService[] = []
+  if (typeof server.getPrimaryServices === 'function') {
+    try {
+      const discovered = await server.getPrimaryServices()
+      services.push(...discovered)
+    } catch {
+      // Fallback a búsqueda por UUID conocido
+    }
+  }
+  if (services.length === 0 && typeof server.getPrimaryService === 'function') {
+    for (const uuid of BLE_PRINTER_SERVICE_UUIDS) {
+      try {
+        const svc = await server.getPrimaryService(uuid)
+        services.push(svc)
+      } catch {
+        // Servicio no presente en esta impresora
+      }
+    }
+  }
+
+  for (const service of services) {
+    try {
+      const characteristics = await service.getCharacteristics()
+      const writable = characteristics.find(
+        (c) => Boolean(c.properties?.writeWithoutResponse || c.properties?.write),
+      )
+      if (writable) return writable
+    } catch {
+      // Continuar con el siguiente servicio
+    }
+  }
+  return null
+}
+
+export async function conectarBluetooth(): Promise<BluetoothPrinterStatus> {
+  if (!isWebBluetoothSupported()) {
+    throw new Error('Este navegador no soporta Web Bluetooth (BLE). Usa Chrome en Android o el método RawBT.')
+  }
+
+  const nav = navigator as NavigatorWithHardware
+  const device = await nav.bluetooth!.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: [...BLE_PRINTER_SERVICE_UUIDS],
+  })
+
+  if (!device.gatt) {
+    throw new Error('El dispositivo seleccionado no soporta BLE GATT. Si es Bluetooth Classic (SPP), usa el método RawBT.')
+  }
+
+  const server = await device.gatt.connect()
+  const characteristic = await findWritableCharacteristic(server)
+  if (!characteristic) {
+    device.gatt.disconnect()
+    throw new Error(
+      'No se encontró un servicio BLE de impresión en esta impresora. Si es Classic SPP (ej. BlueTooth Printer), cambia al método Android RawBT.',
+    )
+  }
+
+  desconectarBluetooth()
+
+  const onDisconnected = (): void => {
+    clearCachedBluetoothConnection()
+  }
+  connectedDevice = device
+  connectedCharacteristic = characteristic
+  disconnectListener = onDisconnected
+  device.addEventListener?.('gattserverdisconnected', onDisconnected)
+
+  return getBluetoothPrinterStatus()
+}
+
+export function desconectarBluetooth(): void {
+  const deviceToDisconnect = connectedDevice
+  clearCachedBluetoothConnection()
+  if (deviceToDisconnect?.gatt?.connected) {
+    deviceToDisconnect.gatt.disconnect()
+  }
+}
+
+async function writeBleChunk(characteristic: BleGattCharacteristic, chunk: Uint8Array): Promise<void> {
+  if (characteristic.properties?.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+    await characteristic.writeValueWithoutResponse(chunk)
+    return
+  }
+  if (typeof characteristic.writeValueWithResponse === 'function') {
+    await characteristic.writeValueWithResponse(chunk)
+    return
+  }
+  if (typeof characteristic.writeValue === 'function') {
+    await characteristic.writeValue(chunk)
+    return
+  }
+  throw new Error('La característica BLE no expone un método de escritura compatible.')
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function imprimirWebBluetooth(
+  orden: TicketOrden,
+  overrideSettings?: Partial<PrinterSettings>,
+  options?: { chunkDelayMs?: number },
+): Promise<PrintResult> {
+  if (!isWebBluetoothSupported()) {
+    return {
+      ok: false,
+      methodUsed: 'bluetooth',
+      fallbackUsed: false,
+      message: 'Web Bluetooth (BLE) no está disponible en este navegador. Usa Android RawBT o Diálogo HTML.',
+    }
+  }
+
+  if (!connectedDevice?.gatt?.connected || !connectedCharacteristic) {
+    return {
+      ok: false,
+      methodUsed: 'bluetooth',
+      fallbackUsed: false,
+      message: 'Impresora Bluetooth no conectada. Abre la configuración de impresora y presiona "Conectar Bluetooth".',
+    }
+  }
+
+  const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
+  const bytes = generarEscPosTicket(orden, settings)
+  const chunkSize = resolveBleChunkSize(settings.bleChunkSize)
+  const chunkDelayMs = options?.chunkDelayMs ?? 20
+  const characteristic = connectedCharacteristic
+  const deviceName = connectedDevice.name ?? 'Impresora BLE'
+
+  const run = bleWriteQueue.then(async () => {
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      const chunk = bytes.slice(offset, offset + chunkSize)
+      await writeBleChunk(characteristic, chunk)
+      if (chunkDelayMs > 0 && offset + chunkSize < bytes.length) {
+        await delay(chunkDelayMs)
+      }
+    }
+  })
+
+  bleWriteQueue = run.then(
+    () => undefined,
+    () => undefined,
+  )
+
+  try {
+    await run
+    return {
+      ok: true,
+      methodUsed: 'bluetooth',
+      fallbackUsed: false,
+      message: `Ticket enviado por Bluetooth (${deviceName}).`,
+    }
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Error de escritura BLE.'
+    return {
+      ok: false,
+      methodUsed: 'bluetooth',
+      fallbackUsed: false,
+      message: `Error al imprimir por Bluetooth: ${detail}`,
+    }
+  }
+}
+
+export function imprimirRawBt(
+  orden: TicketOrden,
+  overrideSettings?: Partial<PrinterSettings>,
+  openUri?: (uri: string) => void,
+): PrintResult {
+  try {
+    const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
+    const bytes = generarEscPosTicket(orden, settings)
+    const intentUrl = buildRawBtIntentUrl(bytes)
+    if (openUri) {
+      openUri(intentUrl)
+    } else if (typeof window !== 'undefined') {
+      window.location.href = intentUrl
+    } else {
+      return {
+        ok: false,
+        methodUsed: 'rawbt',
+        fallbackUsed: false,
+        message: 'No hay entorno de navegador para abrir RawBT.',
+      }
+    }
+    return {
+      ok: true,
+      methodUsed: 'rawbt',
+      fallbackUsed: false,
+      message: 'Ticket enviado a RawBT (Android Bluetooth).',
+    }
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Error al generar Intent RawBT.'
+    return {
+      ok: false,
+      methodUsed: 'rawbt',
+      fallbackUsed: false,
+      message: `Error al enviar a RawBT: ${detail}`,
+    }
+  }
+}
+
 export async function imprimirWebSerial(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
 ): Promise<boolean> {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
-  const nav = navigator as Navigator & {
-    serial?: {
-      requestPort: () => Promise<{
-        open: (opts: { baudRate: number }) => Promise<void>
-        writable: WritableStream<Uint8Array> | null
-        close: () => Promise<void>
-      }>
-    }
-  }
+  const nav = navigator as NavigatorWithHardware
   if (!nav.serial) {
     return false
   }
@@ -299,7 +677,7 @@ export async function imprimirWebSerial(
 export function imprimirTicketHtml(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
-): void {
+): boolean {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
   const business = loadBusinessConfig()
   const is58 = settings.paperWidth === '58mm'
@@ -312,7 +690,7 @@ export function imprimirTicketHtml(
   const totalFontSize = is58 ? '13px' : '15px'
 
   const win = window.open('', '_blank', `width=${winWidth},height=600`)
-  if (!win) return
+  if (!win) return false
 
   const itemsHtml = orden.items
     .filter((i) => i.estado !== 'cancelado')
@@ -375,20 +753,55 @@ export function imprimirTicketHtml(
   win.document.close()
   win.focus()
   win.print()
+  return true
 }
 
 export async function imprimirTicket(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
-): Promise<void> {
+): Promise<PrintResult> {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
+
+  if (settings.printMethod === 'rawbt') {
+    return imprimirRawBt(orden, settings)
+  }
+
+  if (settings.printMethod === 'bluetooth') {
+    return imprimirWebBluetooth(orden, settings)
+  }
+
   if (settings.printMethod === 'webserial') {
     try {
       const ok = await imprimirWebSerial(orden, settings)
-      if (ok) return
+      if (ok) {
+        return {
+          ok: true,
+          methodUsed: 'webserial',
+          fallbackUsed: false,
+          message: 'Ticket enviado por USB (WebSerial).',
+        }
+      }
     } catch {
-      // Fallback silencioso a impresión del navegador si falla WebSerial
+      // Fallback explícito a HTML
+    }
+    const htmlOk = imprimirTicketHtml(orden, settings)
+    return {
+      ok: htmlOk,
+      methodUsed: 'html',
+      fallbackUsed: true,
+      message: isWebSerialSupported()
+        ? 'No se pudo imprimir por USB (WebSerial); se abrió el diálogo del navegador.'
+        : 'USB (WebSerial) no está disponible en este dispositivo; se abrió el diálogo del navegador.',
     }
   }
-  imprimirTicketHtml(orden, settings)
+
+  const htmlOk = imprimirTicketHtml(orden, settings)
+  return {
+    ok: htmlOk,
+    methodUsed: 'html',
+    fallbackUsed: false,
+    message: htmlOk
+      ? 'Diálogo de impresión del navegador abierto.'
+      : 'El navegador bloqueó la ventana emergente de impresión.',
+  }
 }

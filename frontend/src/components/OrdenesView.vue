@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import {
   AlertTriangle,
+  Bluetooth,
   CheckCircle2,
   MapPin,
   Printer,
@@ -11,12 +12,20 @@ import {
 import ComprobanteViewer from './ComprobanteViewer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
+  conectarBluetooth,
+  desconectarBluetooth,
   extractMapsUrl,
+  generarTicketPrueba,
+  getBluetoothPrinterStatus,
   imprimirTicket,
-  imprimirTicketHtml,
   imprimirWebSerial,
+  imprimirTicketHtml,
+  isAndroidDevice,
+  isWebBluetoothSupported,
+  isWebSerialSupported,
   loadPrinterSettings,
   savePrinterSettings,
+  type BluetoothPrinterStatus,
   type PrinterSettings,
 } from '../services/printer'
 import { useAuthStore } from '../stores/auth'
@@ -29,6 +38,65 @@ const cajaStore = useCajaStore()
 
 const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
+const bleStatus = ref<BluetoothPrinterStatus>(getBluetoothPrinterStatus())
+const bleConnecting = ref(false)
+const printerError = ref<string | null>(null)
+const webSerialSupported = isWebSerialSupported()
+const webBluetoothSupported = isWebBluetoothSupported()
+const androidDevice = isAndroidDevice()
+
+function refreshBleStatus(): void {
+  bleStatus.value = getBluetoothPrinterStatus()
+}
+
+async function handleConectarBluetooth(): Promise<void> {
+  printerError.value = null
+  mensaje.value = null
+  bleConnecting.value = true
+  try {
+    bleStatus.value = await conectarBluetooth()
+    mensaje.value = `Impresora Bluetooth conectada: ${bleStatus.value.deviceName ?? 'BLE'}.`
+  } catch (err) {
+    printerError.value =
+      err instanceof Error ? err.message : 'No se pudo conectar la impresora Bluetooth.'
+    refreshBleStatus()
+  } finally {
+    bleConnecting.value = false
+  }
+}
+
+function handleDesconectarBluetooth(): void {
+  desconectarBluetooth()
+  refreshBleStatus()
+  printerError.value = null
+  mensaje.value = 'Impresora Bluetooth desconectada.'
+}
+
+async function imprimirOrden(orden: OrdenDetalle): Promise<void> {
+  printerError.value = null
+  const result = await imprimirTicket(orden, printerSettings.value)
+  refreshBleStatus()
+  if (!result.ok) {
+    printerError.value = result.message ?? 'No se pudo imprimir el ticket.'
+  } else if (result.fallbackUsed && result.message) {
+    printerError.value = result.message
+  } else if (result.message) {
+    mensaje.value = result.message
+  }
+}
+
+async function imprimirPrueba(): Promise<void> {
+  printerError.value = null
+  const result = await imprimirTicket(generarTicketPrueba(), printerSettings.value)
+  refreshBleStatus()
+  if (!result.ok) {
+    printerError.value = result.message ?? 'No se pudo imprimir el ticket de prueba.'
+  } else if (result.fallbackUsed && result.message) {
+    printerError.value = result.message
+  } else {
+    mensaje.value = result.message ?? 'Ticket de prueba enviado.'
+  }
+}
 
 // Modal Validación de Comprobante WhatsApp
 const ordenValidando = ref<OrdenDetalle | null>(null)
@@ -84,7 +152,11 @@ async function aprobarPago(): Promise<void> {
     mensaje.value = `Pago validado para ${aprobada.folio}. Cliente notificado por WhatsApp.`
     cerrarValidacion()
     if (printerSettings.value.autoPrintOnCharge) {
-      void imprimirTicket(aprobada, printerSettings.value)
+      const printRes = await imprimirTicket(aprobada, printerSettings.value)
+      refreshBleStatus()
+      if (!printRes.ok || printRes.fallbackUsed) {
+        printerError.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+      }
     }
   } catch {
     // Error visible en ordenesStore.error
@@ -183,6 +255,13 @@ async function confirmarCobro(): Promise<void> {
     const cobrada = await ordenesStore.registrarPagos(ordenCobrando.value.id, pagos)
     mensaje.value = `Orden ${cobrada.folio} cobrada ($${cobrada.total_mxn}).`
     ordenCobrando.value = null
+    if (printerSettings.value.autoPrintOnCharge) {
+      const printRes = await imprimirTicket(cobrada, printerSettings.value)
+      refreshBleStatus()
+      if (!printRes.ok || printRes.fallbackUsed) {
+        printerError.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+      }
+    }
   } catch {
     // Error visible en ordenesStore.error
   }
@@ -271,8 +350,10 @@ async function sincronizarAhora(): Promise<void> {
             class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
             @change="updatePrinterSettings"
           >
-            <option value="html">Navegador / Bluetooth</option>
-            <option value="webserial">ESC/POS USB (WebSerial)</option>
+            <option value="rawbt">Android Bluetooth / RawBT (SPP + BLE)</option>
+            <option value="bluetooth">Bluetooth Directo (BLE)</option>
+            <option value="webserial">USB Directo (WebSerial — Escritorio)</option>
+            <option value="html">Diálogo del Navegador (HTML)</option>
           </select>
         </label>
         <label class="block space-y-1">
@@ -310,7 +391,85 @@ async function sincronizarAhora(): Promise<void> {
           </label>
         </div>
       </div>
+
+      <!-- Controles y guía contextual por método -->
+      <div
+        v-if="printerSettings.printMethod === 'bluetooth'"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-950/70 p-3"
+      >
+        <div class="space-y-0.5">
+          <p class="inline-flex items-center gap-1.5 font-semibold text-stone-100">
+            <Bluetooth class="h-4 w-4 shrink-0" :class="bleStatus.connected ? 'text-emerald-400' : 'text-stone-400'" />
+            <span>
+              Estado BLE:
+              <strong :class="bleStatus.connected ? 'text-emerald-300' : 'text-amber-300'">
+                {{ bleStatus.connected ? `Conectada (${bleStatus.deviceName})` : 'Desconectada' }}
+              </strong>
+            </span>
+          </p>
+          <p class="text-[11px] text-stone-400">
+            <template v-if="!webBluetoothSupported">
+              Este navegador no soporta Web Bluetooth. En Android usa Chrome o cambia a <strong>RawBT</strong>.
+            </template>
+            <template v-else>
+              En Android activa Ubicación y permiso de Dispositivos cercanos. Si tu impresora es Bluetooth Classic (SPP, ej. <em>BlueTooth Printer</em>) y no aparece o falla aquí, usa <strong>Android Bluetooth / RawBT</strong>.
+            </template>
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            v-if="!bleStatus.connected"
+            type="button"
+            :disabled="!webBluetoothSupported || bleConnecting"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 hover:bg-birria-guinda/90 cursor-pointer disabled:opacity-50"
+            @click="handleConectarBluetooth"
+          >
+            <Bluetooth class="h-3.5 w-3.5 shrink-0" />
+            <span>{{ bleConnecting ? 'Conectando...' : 'Conectar Bluetooth' }}</span>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
+            @click="handleDesconectarBluetooth"
+          >
+            Desconectar
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-else-if="printerSettings.printMethod === 'rawbt'"
+        class="rounded-xl border border-stone-800 bg-stone-950/70 p-3 text-[11px] text-stone-300"
+      >
+        <strong class="text-birria-dorado">RawBT (Recomendado para impresoras Bluetooth 58mm Classic SPP / "BlueTooth Printer"):</strong>
+        Empareja tu impresora en Ajustes → Bluetooth de Android, selecciónala en la app <strong>RawBT</strong> y presiona <em>Ticket de prueba</em>.
+        <span v-if="!androidDevice" class="text-amber-300"> (Este método está diseñado para Chrome en Android.)</span>
+      </div>
+
+      <div
+        v-else-if="printerSettings.printMethod === 'webserial' && !webSerialSupported"
+        class="rounded-xl border border-amber-800/60 bg-amber-950/40 p-3 text-[11px] text-amber-200"
+      >
+        WebSerial solo está disponible en Chrome/Edge de escritorio por USB. En Android usa <strong>RawBT</strong> o <strong>Bluetooth Directo (BLE)</strong>.
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button
+          type="button"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-birria-ambar/50 bg-stone-800 px-3.5 text-xs font-bold text-amber-200 hover:bg-stone-700 cursor-pointer"
+          @click="imprimirPrueba"
+        >
+          <Printer class="h-3.5 w-3.5 shrink-0" />
+          <span>Ticket de prueba</span>
+        </button>
+      </div>
     </div>
+
+    <p v-if="printerError" class="flex items-start gap-2 rounded-xl border border-amber-700/60 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-200">
+      <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+      <span>{{ printerError }}</span>
+    </p>
 
     <p v-if="mensaje" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">
       {{ mensaje }}
@@ -399,11 +558,12 @@ async function sincronizarAhora(): Promise<void> {
           <button
             type="button"
             class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
-            @click="imprimirTicketHtml(orden, printerSettings)"
+            @click="imprimirOrden(orden)"
           >
             Ticket {{ printerSettings.paperWidth }}
           </button>
           <button
+            v-if="webSerialSupported"
             type="button"
             class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
             @click="imprimirEscPos(orden)"
