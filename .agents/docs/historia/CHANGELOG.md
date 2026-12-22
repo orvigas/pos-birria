@@ -4,6 +4,15 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-030`) 3 imágenes base privadas y versionadas por hash SHA-256 de dependencias en GHCR (`backend/Dockerfile.base`, `frontend/Dockerfile.base`, `landing/Dockerfile.base`): `pos-birria-{api,frontend,landing}-base:deps-<hash12>` y `:latest`. `.github/workflows/deploy-vps.yml` solo reconstruye cada base cuando cambian sus lockfiles/`Dockerfile.base`, mediante `workflow_dispatch` (`rebuild_bases=true`) o cron semanal (`0 4 * * 1`, sin reiniciar producción). `compose.yaml` incluye fallback local automático (`additional_contexts: service:*`) y `ci.yml` agrega caché de Composer (`actions/cache@v4`).
+
+### Changed
+- `backend/Dockerfile`, `frontend/Dockerfile` y `landing/Dockerfile` ahora parten de `ARG BASE_IMAGE`. Se movió `setcap -r /usr/local/bin/frankenphp` a `backend/Dockerfile.base` (evita duplicar el binario en cada capa de app), se corrigió `npm ci || npm install` → `npm ci --no-audit --no-fund` en `landing/Dockerfile.base` y se redujo `cache-to: type=gha,mode=max` → `mode=min` en `deploy-vps.yml`.
+
+### Fixed
+- (`ci.yml`) Job `landing` corregido de `npm run test:coverage` → `npm test` (ya que `landing/package.json` no define `test:coverage`).
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

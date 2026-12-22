@@ -99,3 +99,9 @@
 - Se depuró y sincronizó toda la documentación técnica post-`v1.0.0`, se archivó la especificación inicial en `historia/archivo-arquitectura-inicial.md`, se registró `TKT-013` y se crearon los manuales por rol (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md`) (`TKT-028`).
 - Se implementó el asistente interactivo offline-first (`TKT-029`) con `minisearch` + `driver.js` (botón flotante `? Ayuda`, `AssistantDrawer.vue`, `assistantGuides.ts` y `assistantGuides.spec.ts`).
 - Se agregó la **regla obligatoria pre-release** en `AGENTS.md` y `.agents/skills/technical-documentarian/SKILL.md`: antes de cada release se debe actualizar toda la documentación técnica, `CHANGELOG.md`, manuales de usuario y guías/tours del asistente interactivo.
+
+### 2026-12-21 — Imágenes Base Precompiladas en GHCR (`TKT-030`)
+- Se crearon `backend/Dockerfile.base`, `frontend/Dockerfile.base` y `landing/Dockerfile.base` para aislar y cachear dependencias (`vendor/` y `node_modules/`), evitando duplicar capas pesadas y el binario `frankenphp` en cada despliegue.
+- Se actualizó `.github/workflows/deploy-vps.yml` con verificación por hash SHA-256 (`docker buildx imagetools inspect`), `rebuild_bases` manual, cron semanal (lunes `04:00 UTC` solo bases) y `cache-to: type=gha,mode=min`.
+- Se agregó fallback automático local en `compose.yaml` (`additional_contexts: service:*`) y caché de Composer en `.github/workflows/ci.yml`.
+- Las 3 bases y las 3 imágenes de app se compilaron exitosamente en local con Docker 29.9.3 / Compose v5.7.0 (`deploy/` intacto).
