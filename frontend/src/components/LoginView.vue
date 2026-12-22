@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { AlertTriangle, Lock, LogIn, Mail, Monitor } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -31,7 +32,10 @@ async function submitLogin() {
 
     <form class="space-y-4 p-6" @submit.prevent="submitLogin">
       <div>
-        <label for="email" class="block text-xs font-medium text-stone-300">Correo electrónico</label>
+        <label for="email" class="inline-flex items-center gap-1.5 text-xs font-medium text-stone-300">
+          <Mail class="h-3.5 w-3.5 shrink-0 text-birria-dorado" />
+          <span>Correo electrónico</span>
+        </label>
         <input
           id="email"
           v-model="email"
@@ -44,7 +48,10 @@ async function submitLogin() {
       </div>
 
       <div>
-        <label for="password" class="block text-xs font-medium text-stone-300">Contraseña</label>
+        <label for="password" class="inline-flex items-center gap-1.5 text-xs font-medium text-stone-300">
+          <Lock class="h-3.5 w-3.5 shrink-0 text-birria-dorado" />
+          <span>Contraseña</span>
+        </label>
         <input
           id="password"
           v-model="password"
@@ -56,7 +63,10 @@ async function submitLogin() {
       </div>
 
       <div>
-        <label for="terminal" class="block text-xs font-medium text-stone-300">Código de Terminal</label>
+        <label for="terminal" class="inline-flex items-center gap-1.5 text-xs font-medium text-stone-300">
+          <Monitor class="h-3.5 w-3.5 shrink-0 text-birria-dorado" />
+          <span>Código de Terminal</span>
+        </label>
         <input
           id="terminal"
           v-model="terminalCodigo"
@@ -66,16 +76,18 @@ async function submitLogin() {
         />
       </div>
 
-      <p v-if="auth.error" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3.5 py-2.5 text-xs text-red-200">
-        {{ auth.error }}
+      <p v-if="auth.error" class="flex items-start gap-2 rounded-xl border border-red-700/60 bg-red-950/60 px-3.5 py-2.5 text-xs text-red-200">
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
+        <span>{{ auth.error }}</span>
       </p>
 
       <button
         type="submit"
         :disabled="auth.loading"
-        class="min-h-12 w-full rounded-xl border border-birria-ambar/50 bg-birria-guinda px-4 py-3 text-sm font-bold text-amber-100 hover:bg-birria-guinda-dark disabled:opacity-50 transition cursor-pointer"
+        class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-birria-ambar/50 bg-birria-guinda px-4 py-3 text-sm font-bold text-amber-100 hover:bg-birria-guinda-dark disabled:opacity-50 transition cursor-pointer"
       >
-        {{ auth.loading ? 'Ingresando...' : 'Iniciar Sesión' }}
+        <LogIn class="h-4 w-4 shrink-0" />
+        <span>{{ auth.loading ? 'Ingresando...' : 'Iniciar Sesión' }}</span>
       </button>
     </form>
   </section>

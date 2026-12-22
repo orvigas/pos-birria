@@ -1,5 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import {
+  AlertTriangle,
+  Banknote,
+  CheckCircle2,
+  ClipboardList,
+  Minus,
+  Plus,
+  Printer,
+  RefreshCw,
+  Search,
+  SearchX,
+  ShoppingBag,
+  Trash2,
+} from '@lucide/vue'
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
 import { useCajaStore } from '../stores/caja'
 import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
@@ -219,29 +233,33 @@ async function confirmarCobroInmediato(): Promise<void> {
     <!-- Columna Catálogo (2/3) -->
     <div class="space-y-4 lg:col-span-2">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-800 bg-stone-900/90 p-4">
-        <div class="min-w-48 flex-1">
+        <div class="relative min-w-48 flex-1">
+          <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <input
             v-model="catalogo.busqueda"
             type="search"
             placeholder="Buscar producto o combo..."
-            class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3.5 text-sm text-stone-100 focus:border-birria-ambar focus:outline-none"
+            class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 pl-9 pr-3.5 text-sm text-stone-100 focus:border-birria-ambar focus:outline-none"
           />
         </div>
         <button
           type="button"
           :disabled="catalogo.loading"
-          class="min-h-11 rounded-xl border border-birria-ambar/40 bg-birria-guinda px-4 text-xs font-bold text-amber-100 cursor-pointer disabled:opacity-50"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-birria-ambar/40 bg-birria-guinda px-4 text-xs font-bold text-amber-100 cursor-pointer disabled:opacity-50"
           @click="catalogo.sincronizarCatalogo"
         >
-          {{ catalogo.loading ? 'Sync...' : 'Sincronizar' }}
+          <RefreshCw class="h-3.5 w-3.5 shrink-0" :class="catalogo.loading ? 'animate-spin' : ''" />
+          <span>{{ catalogo.loading ? 'Sync...' : 'Sincronizar' }}</span>
         </button>
       </div>
 
-      <p v-if="aviso" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">
-        {{ aviso }}
+      <p v-if="aviso" class="flex items-start gap-2 rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">
+        <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+        <span>{{ aviso }}</span>
       </p>
-      <p v-if="ordenes.error || catalogo.error" class="rounded-xl border border-amber-700/60 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-200">
-        {{ ordenes.error || catalogo.error }}
+      <p v-if="ordenes.error || catalogo.error" class="flex items-start gap-2 rounded-xl border border-amber-700/60 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-200">
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <span>{{ ordenes.error || catalogo.error }}</span>
       </p>
 
       <!-- Selector de Menús -->
@@ -297,8 +315,9 @@ async function confirmarCobroInmediato(): Promise<void> {
         </button>
       </nav>
 
-      <div v-if="catalogo.gruposPorMenu.length === 0" class="rounded-2xl border border-stone-800 bg-stone-900/60 p-8 text-center text-sm text-stone-400">
-        No hay productos disponibles para los filtros seleccionados.
+      <div v-if="catalogo.gruposPorMenu.length === 0" class="flex flex-col items-center gap-2 rounded-2xl border border-stone-800 bg-stone-900/60 p-8 text-center text-sm text-stone-400">
+        <SearchX class="h-7 w-7 text-stone-500" />
+        <p>No hay productos disponibles para los filtros seleccionados.</p>
       </div>
 
       <div v-else class="space-y-5">
@@ -352,9 +371,13 @@ async function confirmarCobroInmediato(): Promise<void> {
     <aside class="flex flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-4">
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold uppercase tracking-wider text-birria-dorado">Comanda Actual</h2>
-          <button v-if="ordenes.carrito.length > 0" type="button" class="text-xs text-stone-400 hover:text-red-300 cursor-pointer" @click="ordenes.limpiarCarrito">
-            Limpiar
+          <h2 class="inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-birria-dorado">
+            <ShoppingBag class="h-4 w-4 shrink-0" />
+            <span>Comanda Actual</span>
+          </h2>
+          <button v-if="ordenes.carrito.length > 0" type="button" class="inline-flex items-center gap-1 text-xs text-stone-400 hover:text-red-300 cursor-pointer" @click="ordenes.limpiarCarrito">
+            <Trash2 class="h-3.5 w-3.5 shrink-0" />
+            <span>Limpiar</span>
           </button>
         </div>
 
@@ -375,8 +398,9 @@ async function confirmarCobroInmediato(): Promise<void> {
           />
         </div>
 
-        <div v-if="ordenes.carrito.length === 0" class="rounded-xl border border-dashed border-stone-800 p-6 text-center text-xs text-stone-500">
-          Toca productos del catálogo para armar la orden.
+        <div v-if="ordenes.carrito.length === 0" class="flex flex-col items-center gap-2 rounded-xl border border-dashed border-stone-800 p-6 text-center text-xs text-stone-500">
+          <ShoppingBag class="h-6 w-6 text-stone-600" />
+          <p>Toca productos del catálogo para armar la orden.</p>
         </div>
 
         <ul v-else class="max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -395,9 +419,13 @@ async function confirmarCobroInmediato(): Promise<void> {
               </span>
             </div>
             <div class="mt-2 flex items-center gap-2">
-              <button type="button" class="h-8 w-8 rounded-lg border border-stone-700 bg-stone-900 font-bold cursor-pointer" @click="ordenes.actualizarCantidad(item.uid, -1)">-</button>
+              <button type="button" aria-label="Disminuir cantidad" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 font-bold cursor-pointer" @click="ordenes.actualizarCantidad(item.uid, -1)">
+                <Minus class="h-3.5 w-3.5 shrink-0" />
+              </button>
               <span class="w-6 text-center font-bold tabular-nums">{{ item.cantidad }}</span>
-              <button type="button" class="h-8 w-8 rounded-lg border border-stone-700 bg-stone-900 font-bold cursor-pointer" @click="ordenes.actualizarCantidad(item.uid, 1)">+</button>
+              <button type="button" aria-label="Aumentar cantidad" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700 bg-stone-900 font-bold cursor-pointer" @click="ordenes.actualizarCantidad(item.uid, 1)">
+                <Plus class="h-3.5 w-3.5 shrink-0" />
+              </button>
             </div>
           </li>
         </ul>
@@ -413,18 +441,20 @@ async function confirmarCobroInmediato(): Promise<void> {
           <button
             type="button"
             :disabled="ordenes.carrito.length === 0 || ordenes.loading"
-            class="min-h-12 rounded-xl border border-stone-700 bg-stone-800 text-xs font-bold text-stone-200 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-2 text-xs font-bold text-stone-200 cursor-pointer disabled:opacity-40"
             @click="guardarComandaAbierta"
           >
-            Comanda Abierta
+            <ClipboardList class="h-4 w-4 shrink-0" />
+            <span>Comanda Abierta</span>
           </button>
           <button
             type="button"
             :disabled="ordenes.carrito.length === 0 || ordenes.loading"
-            class="min-h-12 rounded-xl bg-emerald-700 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-2 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-40"
             @click="abrirModalCobro"
           >
-            Cobrar Ahora
+            <Banknote class="h-4 w-4 shrink-0" />
+            <span>Cobrar Ahora</span>
           </button>
         </div>
       </div>
@@ -479,8 +509,9 @@ async function confirmarCobroInmediato(): Promise<void> {
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="productoConfig = null">
             Cancelar
           </button>
-          <button type="button" class="min-h-11 rounded-xl bg-birria-guinda px-5 text-xs font-bold text-amber-100 cursor-pointer" @click="confirmarConfigProducto">
-            Agregar
+          <button type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-birria-guinda px-5 text-xs font-bold text-amber-100 cursor-pointer" @click="confirmarConfigProducto">
+            <Plus class="h-4 w-4 shrink-0" />
+            <span>Agregar</span>
           </button>
         </div>
       </div>
@@ -523,8 +554,9 @@ async function confirmarCobroInmediato(): Promise<void> {
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenes.loading" class="min-h-11 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer" @click="confirmarCobroInmediato">
-            Cobrar e Imprimir
+          <button type="button" :disabled="ordenes.loading" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer" @click="confirmarCobroInmediato">
+            <Printer class="h-4 w-4 shrink-0" />
+            <span>Cobrar e Imprimir</span>
           </button>
         </div>
       </div>

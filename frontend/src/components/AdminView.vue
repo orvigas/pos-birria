@@ -6,8 +6,10 @@ import {
   Package,
   Settings,
   Star,
+  Users,
+  UtensilsCrossed,
   Wallet,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { useAdminStore, type AdminProducto, type AdminUsuario } from '../stores/admin'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
@@ -180,11 +182,12 @@ async function submitUsuario(): Promise<void> {
         <button
           v-if="auth.hasPermission('catalogo.gestionar')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'productos' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'productos'"
         >
-          Productos y Precios
+          <UtensilsCrossed class="h-4 w-4 shrink-0" />
+          <span>Productos y Precios</span>
         </button>
         <button
           v-if="auth.hasPermission('inventario.ver')"
@@ -229,11 +232,12 @@ async function submitUsuario(): Promise<void> {
         <button
           v-if="auth.hasPermission('seguridad.usuarios.gestionar')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'usuarios' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'usuarios'"
         >
-          Usuarios y PIN
+          <Users class="h-4 w-4 shrink-0" />
+          <span>Usuarios y PIN</span>
         </button>
         <button
           v-if="auth.hasPermission('configuracion.gestionar')"

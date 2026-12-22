@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import {
+  CheckCircle2,
+  FolderPlus,
+  Plus,
+  Save,
+  Settings,
+  SlidersHorizontal,
+} from '@lucide/vue'
 import { apiFetch, ApiError } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 
@@ -193,7 +201,10 @@ onMounted(() => {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-800 bg-stone-900/90 p-4">
       <div>
-        <h3 class="text-sm font-bold text-stone-100">Configuración Dinámica del Sistema</h3>
+        <h3 class="inline-flex items-center gap-1.5 text-sm font-bold text-stone-100">
+          <Settings class="h-4 w-4 shrink-0 text-birria-dorado" />
+          <span>Configuración Dinámica del Sistema</span>
+        </h3>
         <p class="text-xs text-stone-400">
           Parámetros globales del negocio, bot de WhatsApp, envíos, cuenta bancaria y tiempos de preparación.
         </p>
@@ -201,18 +212,20 @@ onMounted(() => {
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 cursor-pointer"
           @click="showEstructura = !showEstructura"
         >
-          {{ showEstructura ? 'Ocultar secciones/alta' : '+ Secciones / Parámetros' }}
+          <Plus v-if="!showEstructura" class="h-3.5 w-3.5 shrink-0" />
+          <span>{{ showEstructura ? 'Ocultar secciones/alta' : 'Secciones / Parámetros' }}</span>
         </button>
         <button
           type="button"
           :disabled="saving || loading"
-          class="min-h-10 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-50"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-50"
           @click="guardarLote"
         >
-          {{ saving ? 'Guardando...' : 'Guardar cambios' }}
+          <Save class="h-4 w-4 shrink-0" />
+          <span>{{ saving ? 'Guardando...' : 'Guardar cambios' }}</span>
         </button>
       </div>
     </div>
@@ -248,8 +261,9 @@ onMounted(() => {
           placeholder="Descripción (opcional)"
           class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
         />
-        <button type="submit" class="min-h-10 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer">
-          Crear sección
+        <button type="submit" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer">
+          <FolderPlus class="h-4 w-4 shrink-0" />
+          <span>Crear sección</span>
         </button>
       </form>
 
@@ -304,8 +318,9 @@ onMounted(() => {
             Público
           </label>
         </div>
-        <button type="submit" class="min-h-10 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer">
-          Agregar parámetro
+        <button type="submit" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer">
+          <Plus class="h-4 w-4 shrink-0" />
+          <span>Agregar parámetro</span>
         </button>
       </form>
     </div>
@@ -322,7 +337,10 @@ onMounted(() => {
         class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3"
       >
         <div class="border-b border-stone-800 pb-2">
-          <h4 class="text-sm font-bold text-birria-dorado">{{ bloque.nombre }}</h4>
+          <h4 class="inline-flex items-center gap-1.5 text-sm font-bold text-birria-dorado">
+            <SlidersHorizontal class="h-4 w-4 shrink-0" />
+            <span>{{ bloque.nombre }}</span>
+          </h4>
           <p v-if="bloque.descripcion" class="text-[11px] text-stone-400">{{ bloque.descripcion }}</p>
         </div>
 
@@ -335,11 +353,12 @@ onMounted(() => {
               </div>
               <button
                 type="button"
-                class="min-h-9 min-w-16 rounded-full px-3 text-xs font-extrabold cursor-pointer transition"
+                class="inline-flex min-h-9 min-w-16 items-center justify-center gap-1 rounded-full px-3 text-xs font-extrabold cursor-pointer transition"
                 :class="isBoolTrue(param.llave) ? 'bg-emerald-600 text-white' : 'bg-stone-700 text-stone-300'"
                 @click="toggleBool(param.llave)"
               >
-                {{ isBoolTrue(param.llave) ? 'ACTIVO' : 'APAGADO' }}
+                <CheckCircle2 v-if="isBoolTrue(param.llave)" class="h-3.5 w-3.5 shrink-0" />
+                <span>{{ isBoolTrue(param.llave) ? 'ACTIVO' : 'APAGADO' }}</span>
               </button>
             </div>
 

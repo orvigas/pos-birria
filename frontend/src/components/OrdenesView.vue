@@ -7,7 +7,7 @@ import {
   Printer,
   Receipt,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import ComprobanteViewer from './ComprobanteViewer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {

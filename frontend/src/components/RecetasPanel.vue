@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import {
+  ChefHat,
+  Package,
+  Plus,
+  Save,
+  SlidersHorizontal,
+  Trash2,
+} from '@lucide/vue'
 import { useAdminStore } from '../stores/admin'
 import { useCatalogoStore } from '../stores/catalogo'
 import { useInventarioStore, type RecetaProductoPayload } from '../stores/inventario'
@@ -191,27 +199,30 @@ async function guardarModificador(): Promise<void> {
     <div class="flex flex-wrap gap-2">
       <button
         type="button"
-        class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+        class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
         :class="modo === 'recetas' ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300'"
         @click="modo = 'recetas'"
       >
-        Recetas por Producto Simple
+        <ChefHat class="h-4 w-4 shrink-0" />
+        <span>Recetas por Producto Simple</span>
       </button>
       <button
         type="button"
-        class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+        class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
         :class="modo === 'empaques' ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300'"
         @click="modo = 'empaques'; cargarEmpaques()"
       >
-        Empaques por Canal
+        <Package class="h-4 w-4 shrink-0" />
+        <span>Empaques por Canal</span>
       </button>
       <button
         type="button"
-        class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+        class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
         :class="modo === 'modificadores' ? 'border-birria-dorado bg-birria-dorado/20 text-birria-dorado' : 'border-stone-700 bg-stone-900 text-stone-300'"
         @click="modo = 'modificadores'; cargarModificador()"
       >
-        Insumos de Modificadores
+        <SlidersHorizontal class="h-4 w-4 shrink-0" />
+        <span>Insumos de Modificadores</span>
       </button>
     </div>
 
@@ -284,15 +295,17 @@ async function guardarModificador(): Promise<void> {
           <button
             type="button"
             :disabled="inv.insumos.length === 0"
-            class="min-h-8 rounded-lg border border-birria-ambar/60 bg-birria-guinda px-3 text-[11px] font-bold text-amber-100 cursor-pointer disabled:opacity-40"
+            class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-birria-ambar/60 bg-birria-guinda px-3 text-[11px] font-bold text-amber-100 cursor-pointer disabled:opacity-40"
             @click="agregarFilaReceta"
           >
-            + Agregar insumo
+            <Plus class="h-3.5 w-3.5 shrink-0" />
+            <span>Agregar insumo</span>
           </button>
         </div>
 
-        <div v-if="recetaFilas.length === 0" class="rounded-xl border border-dashed border-stone-800 p-4 text-center text-xs text-stone-500">
-          Este producto aún no tiene ingredientes configurados.
+        <div v-if="recetaFilas.length === 0" class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-stone-800 p-4 text-center text-xs text-stone-500">
+          <ChefHat class="h-5 w-5 text-stone-600" />
+          <p>Este producto aún no tiene ingredientes configurados.</p>
         </div>
 
         <div
@@ -317,10 +330,11 @@ async function guardarModificador(): Promise<void> {
           />
           <button
             type="button"
-            class="min-h-9 rounded-lg border border-red-800/60 px-2.5 text-xs text-red-300 cursor-pointer"
+            class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-800/60 px-2.5 text-xs text-red-300 cursor-pointer"
             @click="recetaFilas.splice(idx, 1)"
           >
-            Quitar
+            <Trash2 class="h-3.5 w-3.5 shrink-0" />
+            <span>Quitar</span>
           </button>
         </div>
       </div>
@@ -329,10 +343,11 @@ async function guardarModificador(): Promise<void> {
         <button
           type="button"
           :disabled="guardando || recetaFilas.length === 0"
-          class="min-h-10 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
           @click="guardarReceta"
         >
-          Guardar Receta
+          <Save class="h-4 w-4 shrink-0" />
+          <span>Guardar Receta</span>
         </button>
       </div>
     </div>
@@ -354,15 +369,17 @@ async function guardarModificador(): Promise<void> {
         </label>
         <button
           type="button"
-          class="min-h-10 rounded-xl border border-birria-ambar/60 bg-birria-guinda px-3 text-xs font-bold text-amber-100 cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-birria-ambar/60 bg-birria-guinda px-3 text-xs font-bold text-amber-100 cursor-pointer"
           @click="agregarFilaEmpaque"
         >
-          + Agregar empaque
+          <Plus class="h-4 w-4 shrink-0" />
+          <span>Agregar empaque</span>
         </button>
       </div>
 
-      <div v-if="empFilas.length === 0" class="rounded-xl border border-dashed border-stone-800 p-4 text-center text-xs text-stone-500">
-        Sin empaques asignados por canal.
+      <div v-if="empFilas.length === 0" class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-stone-800 p-4 text-center text-xs text-stone-500">
+        <Package class="h-5 w-5 text-stone-600" />
+        <p>Sin empaques asignados por canal.</p>
       </div>
 
       <div
@@ -393,10 +410,11 @@ async function guardarModificador(): Promise<void> {
         />
         <button
           type="button"
-          class="min-h-9 rounded-lg border border-red-800/60 px-2.5 text-xs text-red-300 cursor-pointer"
+          class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-800/60 px-2.5 text-xs text-red-300 cursor-pointer"
           @click="empFilas.splice(idx, 1)"
         >
-          Quitar
+          <Trash2 class="h-3.5 w-3.5 shrink-0" />
+          <span>Quitar</span>
         </button>
       </div>
 
@@ -404,10 +422,11 @@ async function guardarModificador(): Promise<void> {
         <button
           type="button"
           :disabled="guardando"
-          class="min-h-10 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
           @click="guardarEmpaques"
         >
-          Guardar Empaques
+          <Save class="h-4 w-4 shrink-0" />
+          <span>Guardar Empaques</span>
         </button>
       </div>
     </div>
@@ -429,15 +448,17 @@ async function guardarModificador(): Promise<void> {
         </label>
         <button
           type="button"
-          class="min-h-10 rounded-xl border border-birria-ambar/60 bg-birria-guinda px-3 text-xs font-bold text-amber-100 cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-birria-ambar/60 bg-birria-guinda px-3 text-xs font-bold text-amber-100 cursor-pointer"
           @click="agregarFilaModificador"
         >
-          + Agregar insumo
+          <Plus class="h-4 w-4 shrink-0" />
+          <span>Agregar insumo</span>
         </button>
       </div>
 
-      <div v-if="modFilas.length === 0" class="rounded-xl border border-dashed border-stone-800 p-4 text-center text-xs text-stone-500">
-        Sin insumos asociados a este modificador.
+      <div v-if="modFilas.length === 0" class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-stone-800 p-4 text-center text-xs text-stone-500">
+        <SlidersHorizontal class="h-5 w-5 text-stone-600" />
+        <p>Sin insumos asociados a este modificador.</p>
       </div>
 
       <div
@@ -462,10 +483,11 @@ async function guardarModificador(): Promise<void> {
         />
         <button
           type="button"
-          class="min-h-9 rounded-lg border border-red-800/60 px-2.5 text-xs text-red-300 cursor-pointer"
+          class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-800/60 px-2.5 text-xs text-red-300 cursor-pointer"
           @click="modFilas.splice(idx, 1)"
         >
-          Quitar
+          <Trash2 class="h-3.5 w-3.5 shrink-0" />
+          <span>Quitar</span>
         </button>
       </div>
 
@@ -473,10 +495,11 @@ async function guardarModificador(): Promise<void> {
         <button
           type="button"
           :disabled="guardando"
-          class="min-h-10 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
           @click="guardarModificador"
         >
-          Guardar Modificador
+          <Save class="h-4 w-4 shrink-0" />
+          <span>Guardar Modificador</span>
         </button>
       </div>
     </div>

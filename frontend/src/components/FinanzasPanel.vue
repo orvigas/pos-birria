@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { AlertTriangle, Wallet } from 'lucide-vue-next'
+import { AlertTriangle, Wallet } from '@lucide/vue'
 import { useAdminStore } from '../stores/admin'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
