@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.5.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.6.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 

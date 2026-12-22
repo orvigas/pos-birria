@@ -130,3 +130,8 @@
 - Se corrigieron dos bloqueadores críticos de producción: instalación del cron `* * * * * php artisan schedule:run` en el VPS (para Outbox de inventario y purga de comprobantes) y signo negativo faltante en el default de `DELIVERY_ORIGIN_LNG` (`deploy/compose.prod.yaml:77`).
 - Se desactivó `POS_SEED_BIRRIA_CATALOGO=false`, se actualizó `negocio.correo` en BD a `.com`, se dio de baja por soft-delete al admin previo `admin@birriaelmuneco.com` en la PWA y se enviaron credenciales + guía de clientes desde `admin@birriaelmuneco.com` a `orvigas@gmail.com` y `orlando@birriaelmuneco.com`.
 - Se sincronizaron los 12 documentos post-`v1.5.0` y se agregó la guía `correo-corporativo` al asistente interactivo offline (`40/40` Vitest, `95.49%` cobertura).
+
+### 2026-12-21 — Contacto desde Configuración (`TKT-034`, `v1.6.0`)
+- Se separó el número del bot de órdenes (`negocio.telefono_bot`) del contacto del negocio, que antes compartían `negocio.telefono_whatsapp`.
+- La landing dejó de tener teléfonos y correo de respaldo en el código.
+- La migración de datos usa los modelos Eloquent para conservar auditoría y solo reemplaza valores que seguían en su default anterior.

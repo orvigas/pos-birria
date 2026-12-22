@@ -25,6 +25,7 @@ import {
   type PublicCatalogoData,
   type PublicProducto,
 } from './catalog'
+import { enlaceWhatsapp, leerContacto } from './contacto'
 
 interface MiniCartItem {
   id: number
@@ -33,7 +34,6 @@ interface MiniCartItem {
   cantidad: number
 }
 
-const DEFAULT_WHATSAPP_NUMBER = '527352782306'
 const catalogo = ref<PublicCatalogoData>({ menus: [], promociones: [] })
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -41,9 +41,7 @@ const menusAbiertos = ref<Record<number, boolean>>({})
 
 const cfgNegocio = computed(() => catalogo.value.configuracion ?? {})
 const negocioNombre = computed(() => cfgNegocio.value['negocio.nombre'] || 'Birriería El Muñeco')
-const whatsappNumber = computed(() => cfgNegocio.value['negocio.telefono_whatsapp'] || DEFAULT_WHATSAPP_NUMBER)
-const telefonoDisplay = computed(() => cfgNegocio.value['negocio.telefono_display'] || '+52 735 278 2306')
-const correoDisplay = computed(() => cfgNegocio.value['negocio.correo'] || 'ordenes@birriaelmuneco.com')
+const contacto = computed(() => leerContacto(cfgNegocio.value))
 const mapsEmbedUrl = computed(() => {
   const lat = cfgNegocio.value['negocio.latitud'] || '18.81823603166285'
   const lng = cfgNegocio.value['negocio.longitud'] || '-98.96914471124853'
@@ -86,7 +84,7 @@ function cambiarCantidadCarrito(prodId: number, delta: number): void {
   }
 }
 
-function whatsappCarritoUrl(): string {
+function whatsappCarritoUrl(): string | undefined {
   const itemsStr = carrito.value.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')
   return whatsappUrl(`Pedido: ${itemsStr}`)
 }
@@ -95,8 +93,8 @@ function whatsappCarritoUrl(): string {
 const productoDetalle = ref<PublicProducto | null>(null)
 const imagenActivaUrl = ref<string>('')
 
-function whatsappUrl(mensaje: string): string {
-  return `https://wa.me/${whatsappNumber.value}?text=${encodeURIComponent(mensaje)}`
+function whatsappUrl(mensaje: string): string | undefined {
+  return enlaceWhatsapp(contacto.value.bot, mensaje)
 }
 
 function toggleMenu(menuId: number): void {
@@ -145,6 +143,7 @@ onMounted(async () => {
         </nav>
 
         <a
+          v-if="contacto.bot"
           :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido.')"
           target="_blank"
           rel="noopener"
@@ -395,16 +394,21 @@ onMounted(async () => {
             Haz tu pedido anticipado por WhatsApp para recoger sin filas o ven a disfrutar en el local.
           </p>
           <div class="space-y-2 text-sm">
-            <p class="flex items-center gap-2">
+            <p v-if="contacto.telefonoHref" class="flex items-center gap-2">
               <Phone class="h-4 w-4 shrink-0 text-amber-300" />
-              <span><strong class="text-amber-300">Teléfono / WhatsApp:</strong> <a :href="`tel:+${whatsappNumber}`" class="underline">{{ telefonoDisplay }}</a></span>
+              <span><strong class="text-amber-300">Teléfono:</strong> <a :href="contacto.telefonoHref" class="underline">{{ contacto.telefonoVisible }}</a></span>
             </p>
-            <p class="flex items-center gap-2">
+            <p v-if="contacto.whatsappNegocio" class="flex items-center gap-2">
+              <MessageCircle class="h-4 w-4 shrink-0 text-amber-300" />
+              <span><strong class="text-amber-300">WhatsApp del negocio:</strong> <a :href="enlaceWhatsapp(contacto.whatsappNegocio)" target="_blank" rel="noopener" class="underline">Escríbenos</a></span>
+            </p>
+            <p v-if="contacto.correo" class="flex items-center gap-2">
               <Mail class="h-4 w-4 shrink-0 text-amber-300" />
-              <span><strong class="text-amber-300">Correo:</strong> {{ correoDisplay }}</span>
+              <span><strong class="text-amber-300">Correo:</strong> <a :href="`mailto:${contacto.correo}`" class="underline">{{ contacto.correo }}</a></span>
             </p>
           </div>
           <a
+            v-if="contacto.bot"
             :href="whatsappUrl(`Hola ${negocioNombre}, quiero hacer un pedido.`)"
             target="_blank"
             rel="noopener"
@@ -508,6 +512,7 @@ onMounted(async () => {
               <span>Agregar al pedido</span>
             </button>
             <a
+              v-if="contacto.bot"
               :href="whatsappUrl(`Pedido: 1x ${productoDetalle.nombre}`)"
               target="_blank"
               rel="noopener"
@@ -568,6 +573,7 @@ onMounted(async () => {
             </span>
           </button>
           <a
+            v-if="contacto.bot"
             :href="whatsappCarritoUrl()"
             target="_blank"
             rel="noopener"

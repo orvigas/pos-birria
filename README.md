@@ -6,7 +6,7 @@ Toda la documentación maestra vive en [.agents/docs/README.md](./.agents/docs/R
 
 ---
 
-## URLs de Producción (`v1.5.1`)
+## URLs de Producción (`v1.6.0`)
 
 - **Landing Pública (clientes):** `https://birriaelmuneco.com` (`www` redirige 308 → apex)
 - **Terminal POS PWA (personal, `noindex`):** `https://pos.birriaelmuneco.com`

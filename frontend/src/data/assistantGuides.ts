@@ -255,6 +255,21 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     ],
   },
   {
+    id: 'datos-contacto',
+    title: 'Cambiar teléfonos y correo de contacto',
+    summary: 'Diferencia el teléfono del bot de órdenes del contacto del negocio.',
+    tab: 'admin',
+    minRole: 'administrador',
+    keywords: ['contacto', 'telefono', 'teléfono', 'bot', 'whatsapp', 'correo', 'landing', 'ticket', 'negocio'],
+    steps: [
+      'Ve a Admin → Configuración → Datos del Negocio.',
+      '"Teléfono del bot de órdenes": a este número llegan los pedidos de la página web. Solo dígitos con lada.',
+      '"Teléfono WhatsApp del negocio": contacto directo con el negocio. Solo dígitos con lada.',
+      '"Teléfono visible en landing y tickets" y "Correo de contacto": lo que ve el cliente.',
+      'Guarda cambios. La página web tarda hasta un minuto; la PWA lo toma al volver a abrirse.',
+    ],
+  },
+  {
     id: 'usuarios-roles-pin',
     title: 'Gestionar usuarios, roles y PIN',
     summary: 'Da de alta personal, asigna permisos y rota PINs de supervisor.',

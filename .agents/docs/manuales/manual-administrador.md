@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.5.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.6.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -16,7 +16,17 @@
 Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `configuracion.parametros` (cacheados en Redis y servidos sin reiniciar contenedores):
 
 ### Datos del Negocio
-- Nombre comercial, teléfono/WhatsApp público, dirección física.
+- Nombre comercial, dirección física y datos de contacto:
+
+| Campo | Llave | Uso |
+|---|---|---|
+| Teléfono del bot de órdenes | `negocio.telefono_bot` | Botones de pedido y carrito de la landing. Solo dígitos con lada. |
+| Teléfono WhatsApp del negocio | `negocio.telefono_whatsapp` | Enlace «WhatsApp del negocio» de la landing. Solo dígitos con lada. |
+| Teléfono visible en landing y tickets | `negocio.telefono_display` | Llamada desde la landing y tickets impresos. |
+| Correo de contacto | `negocio.correo` | Landing. |
+
+- Cambiar el teléfono del bot solo cambia a dónde apuntan los enlaces; **no** cambia el número registrado en Meta.
+- La landing tarda hasta un minuto en mostrar un cambio; la PWA lo toma al volver a abrirse con conexión.
 - **Latitud y Longitud** del local: usadas por el servicio de envíos para calcular distancias desde la sucursal hasta el cliente.
 
 ### Bot WhatsApp y Envíos a Domicilio

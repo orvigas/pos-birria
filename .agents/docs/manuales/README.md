@@ -1,6 +1,6 @@
 # Manuales de Usuario y Operación — `pos-birria`
 
-Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.5.1` en producción):
+Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.6.0` en producción):
 
 ## Manuales de Usuario por Rol
 - **[Manual del Cajero (`cajero`)](./manual-cajero.md):** Inicio de sesión, alertas push/sonoras, apertura/cierre de turno, catálogo agrupado por menú, cobro mixto, operación offline, validación de comprobantes WhatsApp (zoom/rotación), impresión térmica 58mm/80mm y correo corporativo.
@@ -15,6 +15,7 @@ Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.5.1` en prod
   - **Terminal POS (personal):** `https://pos.birriaelmuneco.com` (`noindex, nofollow`, instalable como PWA Offline-First con Web Push VAPID e iconos `@lucide/vue`).
   - **Webmail Corporativo (personal):** `https://webmail.birriaelmuneco.com` (`SnappyMail`).
   - **Admin Correo (solo Administrador):** `https://mail.birriaelmuneco.com/admin` (`Stalwart v1`).
+  - **Contacto del negocio (teléfono y WhatsApp):** `+52 735 159 9988`
   - **Bot WhatsApp:** `+52 1 735 278 2306` (flujo rápido 3–5 pasos, envío a domicilio con GPS/distancia y prepago por depósito/transferencia).
 
 ## Flujo Operativo Rápido por Rol
