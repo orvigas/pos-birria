@@ -1,10 +1,10 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-21
-- **Versión en producción (`main`):** `v1.7.0`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.7.0`)
+- **Versión en producción (`main`):** `v1.7.1`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.7.1`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
-- **Estado Go-Live:** **LISTO PARA CARGAR CATÁLOGO REAL Y COSTOS** (queda 1 tarea operativa del usuario: prueba física de impresora 58mm).
+- **Estado Go-Live:** **LISTO PARA VENDER (`GO` comercial)** — 32 productos reales activos, 16 imágenes, 3 manuales PDF ilustrados enviados por correo, llave `age` configurada en VPS. Quedan solo: instalar `rclone` para R2, cargar insumos/recetas y prueba física de impresora 58mm.
 
 ---
 

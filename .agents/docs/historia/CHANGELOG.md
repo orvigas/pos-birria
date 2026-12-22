@@ -4,6 +4,20 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-21
+
+### Added
+- 18 capturas de pantalla actualizadas de `v1.7.0` en `.agents/docs/manuales/imagenes/` (`1280×800`) incrustadas en los 3 manuales por rol (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md`).
+- Scripts reproducibles 100% open source en `tests/e2e/scripts/`: `capturar-manuales.mjs` (Playwright modo solo lectura + mocks de cierre y comprobante) y `generar-manuales-pdf.mjs` (`marked` + Playwright A4 con portada oficial, tabla de contenidos, paginación y saneamiento de enlaces `.md`).
+- Llave de cifrado `age` (`BACKUP_AGE_PUBLIC_KEY`) configurada en el VPS para respaldos offsite.
+
+### Changed
+- `.gitignore` actualizado para ignorar `.agents/docs/manuales/pdf/` (regenerables al instante sin inflar el repositorio).
+- `CHECKPOINT.md` sincronizado con el estado real de producción `v1.7.1` (32 productos activos, 16 imágenes, auditoría Go-Live completa y PDFs enviados).
+
+### Fixed
+- Corregidos escapes `\$` residuales en `manual-cajero.md` y `manual-administrador.md`.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added
