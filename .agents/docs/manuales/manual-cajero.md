@@ -10,13 +10,19 @@
 3. Ingresa tu correo y contraseña asignados por el Administrador.
 4. Haz clic en **Alertas** (ícono de campana) en la barra superior y acepta permisos de notificación para recibir timbre sonoro y notificaciones Push cuando llegue un pedido de WhatsApp o un comprobante de pago.
 
+![Pantalla de inicio de sesión del POS PWA con logo oficial y terminal CAJA-01](./imagenes/01-pos-login.png)
+
+![Asistente interactivo offline-first bajo demanda (? Ayuda)](./imagenes/06-pos-asistente-ayuda.png)
+
 ---
 
 ## 2. Abrir Turno de Caja (`Caja`)
 1. Ve a la pestaña **Caja**.
 2. Selecciona el **horario vigente** del turno (ej. *Fin de semana* o *Entre semana*).
-3. Captura el **fondo inicial en efectivo** (ej. `\$500.00`).
+3. Captura el **fondo inicial en efectivo** (ej. `$500.00`).
 4. Presiona **Abrir Turno**. El POS descargará y sincronizará el catálogo vigente en local (IndexedDB) para operar incluso si se cae el internet.
+
+![Pestaña Caja: barra superior de alertas/estado de red y apertura de turno](./imagenes/02a-pos-caja-abrir.png)
 
 ---
 
@@ -37,6 +43,8 @@
    - **Guardar comanda abierta:** déjala pendiente en **Órdenes** para agregar más productos o cobrar después.
 5. Al confirmar el cobro, se imprime el ticket térmico (**58mm** por defecto, configurable a **80mm** en el panel de impresora).
 
+![Catálogo agrupado por menú, categorías, buscador y carrito táctil](./imagenes/03-pos-catalogo-menu.png)
+
 ---
 
 ## 4. Pedidos de WhatsApp y Validación de Comprobantes (`Órdenes`)
@@ -49,6 +57,10 @@
    - Si el pago es real: confirma el pago (el POS sugiere un tiempo estimado dinámico de **15–20 min** y notifica automáticamente al cliente por WhatsApp).
    - Si no coincide o es falso: rechaza el pedido indicando el motivo para que el cliente reciba el aviso.
 3. Para pedidos a domicilio, usa el botón **Abrir en Maps** para consultar la ubicación exacta del cliente y ver la tarifa de envío calculada.
+
+![Pestaña Órdenes y panel desplegable de impresora térmica 58mm/80mm](./imagenes/04-pos-ordenes-impresora.png)
+
+![Visor interactivo de comprobantes con zoom, rotación 90° y validación](./imagenes/05-pos-comprobante-visor.png)
 
 ---
 
@@ -74,6 +86,8 @@
 3. Agrega notas si existe algún faltante o sobrante y presiona **Cerrar Turno**.
 4. Conserva el ticket de cierre para entrega de turno.
 
+![Turno abierto en Caja: movimientos de efectivo, aviso de pagos pendientes y arqueo de cierre](./imagenes/02b-pos-caja-cierre.png)
+
 ---
 
 ## Preguntas Frecuentes (FAQ)
@@ -81,3 +95,5 @@
 - **¿Se pierden las ventas si se va el internet?** No; se guardan localmente en IndexedDB y se envían automáticamente al volver la red.
 - **¿No llegan alertas sonoras de WhatsApp?** Presiona **Alertas** en la barra superior y verifica que el navegador no tenga silenciada la pestaña.
 - **¿Cómo entro a mi correo `@birriaelmuneco.com`?** Abre `https://webmail.birriaelmuneco.com` con tu correo completo y tu **contraseña de correo** (es distinta a la del POS).
+
+![Acceso al webmail corporativo SnappyMail](./imagenes/07-webmail-snappymail.png)

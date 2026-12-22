@@ -1,10 +1,10 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-21
-- **Versión en producción (`main`):** `v1.7.0`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.7.0`)
+- **Versión en producción (`main`):** `v1.7.1`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.7.1`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
-- **Estado Go-Live:** **LISTO PARA CARGAR CATÁLOGO REAL Y COSTOS** (queda 1 tarea operativa del usuario: prueba física de impresora 58mm).
+- **Estado Go-Live:** **LISTO PARA VENDER (`GO` comercial)** — 32 productos reales activos, 16 imágenes, 3 manuales PDF ilustrados enviados por correo, llave `age` configurada en VPS. Quedan solo: instalar `rclone` para R2, cargar insumos/recetas y prueba física de impresora 58mm.
 
 ---
 
@@ -49,8 +49,8 @@
 
 ## 3. Siguientes Pasos (Arranque Comercial)
 1. **PTR / rDNS en Hostinger:** ✅ Configurado. El 2026-12-21 el DNS autoritativo (`rdns1.hostinger.com`) ya responde `179.236.68.95 → mail.birriaelmuneco.com`; los resolutores públicos pueden mostrar el valor anterior hasta que venza su caché (TTL de hasta 24 h).
-2. **Carga del Catálogo Real y Costos:**
-   - Limpiar (soft-delete) los 27 productos demo (conservando `SYS-CUSTOM` y `SYS-DELIVERY`).
-   - Capturar en orden: **Insumos + Presentaciones + Costos → Productos + Precios + Menús/Horarios + Fotos → Recetas + Empaques por canal**.
-3. **Prueba física en caja:** impresora térmica 58mm, alertas Web Push y 1 venta offline con reconexión.
-4. *(Opcional)* Definir `BACKUP_AGE_PUBLIC_KEY` en `/opt/pos-birria/.env` para cifrado `age` hacia R2.
+2. **Insumos, Costos y Recetas (Catálogo Real `v1.7.0` ya activo: 32 productos y 16 imágenes):**
+   - Capturar en `Admin → Inventario` y `Admin → Recetas`: **Insumos + Presentaciones + Costos → Recetas + Empaques por canal** (hoy `INSUMOS=0`, `RECETAS=0`).
+   - Completar fotos reales restantes en `Admin → Productos y Precios`.
+3. **Respaldos Offsite R2 (Obligatorio):** configurar `BACKUP_AGE_PUBLIC_KEY` en `/opt/pos-birria/.env` e instalar/configurar `rclone` (`r2:pos-birria-backups`) para que `pos-birria-backup.service` deje de fallar, y posteriormente incluir `pos-media` y `pos-private` en `deploy/backup.sh`.
+4. **Prueba física en caja:** impresora térmica 58mm, alertas Web Push y 1 venta offline con reconexión.

@@ -139,3 +139,8 @@
 ### 2026-12-21 — Nuevos menús de Birria y Molotes (`TKT-035`, `v1.7.0`)
 - La migración `2026_01_01_000015` renombra productos conservando ids e imágenes y reaplica `BirriaCatalogoSeeder`, que sigue siendo la definición del catálogo.
 - Se descubrió que la API aceptaba cualquier modificador en cualquier producto; `CrearOrdenAction` ahora valida `producto_modificador`.
+
+### 2026-12-21 — Manuales Ilustrados con 18 Capturas, Generador de PDFs y Corte Go-Live (`v1.7.1`)
+- Se capturaron 18 pantallas actualizadas de `v1.7.0` vía Playwright (`tests/e2e/scripts/capturar-manuales.mjs`, sin mutar datos en producción) y se incrustaron en los 3 manuales de usuario por rol (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md`).
+- Se implementó `tests/e2e/scripts/generar-manuales-pdf.mjs` (`marked` en `tests/e2e` sin afectar imágenes base GHCR) generando los 3 PDFs oficiales (`Manual-{Cajero,Gerente,Administrador}-v1.7.0.pdf`, `7.9 MB` total), enviados por correo desde `admin@birriaelmuneco.com` a `orlando@birriaelmuneco.com` y `orvigas@gmail.com`.
+- Se completó la auditoría Go-Live (`CI/CD` `v1.7.0` en verde, 4 dominios HTTPS `200`, cron `schedule:run` Outbox cada minuto, cron TLS correo, 32 productos activos, 16 imágenes) y se configuró `BACKUP_AGE_PUBLIC_KEY` en el VPS.
