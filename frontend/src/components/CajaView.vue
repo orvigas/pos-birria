@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { AlertTriangle } from 'lucide-vue-next'
+import { AlertTriangle } from '@lucide/vue'
 import { fetchOrderAlerts } from '../services/notifications'
 import { useAuthStore } from '../stores/auth'
 import { calcularDiferenciaMxn, useCajaStore } from '../stores/caja'
