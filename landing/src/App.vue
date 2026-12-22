@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  ShoppingBag,
+  X,
+} from 'lucide-vue-next'
+import {
   cargarCatalogoPublico,
   formatearDias,
   imagenFallbackProducto,
@@ -112,7 +120,7 @@ onMounted(async () => {
     <header class="sticky top-0 z-40 border-b border-amber-500/20 bg-[#1a0505]/90 backdrop-blur">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <a href="#inicio" class="flex items-center gap-3">
-          <img src="/img/logo-birria.webp" alt="Birriería El Muñeco" class="h-10 w-10 rounded-full object-cover ring-2 ring-amber-400/60" />
+          <img src="/img/logo-birria.webp" alt="Birriería El Muñeco" class="h-11 w-auto object-contain drop-shadow" />
           <div>
             <p class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Tradición al comal</p>
             <p class="text-sm font-extrabold text-amber-50">Birriería El Muñeco</p>
@@ -138,11 +146,15 @@ onMounted(async () => {
     </header>
 
     <!-- Hero -->
-    <section id="inicio" class="relative overflow-hidden border-b border-amber-500/20">
-      <img
-        src="/img/fondo-birria.jpg"
-        alt="Birria tradicional en consomé"
-        class="absolute inset-0 h-full w-full object-cover opacity-25"
+    <section
+      id="inicio"
+      class="relative overflow-hidden border-b border-amber-500/20"
+      style="background: radial-gradient(circle at 70% 35%, #7c1414 0%, #4a0808 55%, #1a0505 100%)"
+    >
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 bg-repeat opacity-15"
+        style="background-image: url('/img/fondo-birria.jpg'); background-size: 240px auto"
       />
       <div class="relative mx-auto max-w-6xl px-4 py-20 sm:py-28">
         <div class="max-w-2xl space-y-6">
@@ -231,8 +243,10 @@ onMounted(async () => {
                 </span>
               </div>
             </div>
-            <span class="text-sm font-bold text-amber-400">
-              {{ menusAbiertos[menu.id] ? 'Ocultar ▲' : 'Explorar ▼' }}
+            <span class="inline-flex items-center gap-1 text-sm font-bold text-amber-400">
+              <span>{{ menusAbiertos[menu.id] ? 'Ocultar' : 'Explorar' }}</span>
+              <ChevronUp v-if="menusAbiertos[menu.id]" class="h-4 w-4" />
+              <ChevronDown v-else class="h-4 w-4" />
             </span>
           </button>
 
@@ -269,13 +283,17 @@ onMounted(async () => {
                     </p>
                   </div>
                   <div class="flex items-center justify-between gap-2 pt-1">
-                    <p class="text-[11px] font-semibold text-amber-300/90">Ver detalle →</p>
+                    <p class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300/90">
+                      <span>Ver detalle</span>
+                      <ArrowRight class="h-3 w-3" />
+                    </p>
                     <button
                       type="button"
-                      class="rounded-lg bg-amber-500/20 border border-amber-400/50 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                      class="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 border border-amber-400/50 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/30 cursor-pointer"
                       @click.stop="agregarAlCarrito(prod)"
                     >
-                      + Agregar
+                      <Plus class="h-3 w-3" />
+                      <span>Agregar</span>
                     </button>
                   </div>
                 </div>
@@ -319,7 +337,10 @@ onMounted(async () => {
             </div>
             <div class="mt-4 flex items-center justify-between border-t border-stone-800 pt-3 text-[11px] text-amber-300">
               <span>{{ promo.menus?.join(' · ') }}</span>
-              <span class="font-bold">Ver detalle →</span>
+              <span class="inline-flex items-center gap-1 font-bold">
+                <span>Ver detalle</span>
+                <ArrowRight class="h-3 w-3" />
+              </span>
             </div>
           </article>
         </div>
@@ -336,7 +357,7 @@ onMounted(async () => {
             Cada olla se prepara a fuego lento con chiles secos tatemados y especias tradicionales. Ya sea en taco suave, quesabirria dorada al comal o consomé recién servido, cuidamos cada porción para que disfrutes el auténtico sazón de Birriería El Muñeco.
           </p>
         </div>
-        <img src="/img/quesabirria.jpg" alt="Quesabirrias doradas al comal" class="h-72 w-full rounded-2xl object-cover ring-1 ring-amber-400/30" />
+        <img src="/img/quesabirria.webp" alt="Quesabirrias doradas al comal" class="h-72 w-full rounded-2xl object-cover ring-1 ring-amber-400/30" />
       </div>
     </section>
 
@@ -392,10 +413,11 @@ onMounted(async () => {
           />
           <button
             type="button"
-            class="absolute right-3 top-3 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-black cursor-pointer"
+            class="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-black cursor-pointer"
             @click="productoDetalle = null"
           >
-            ✕ Cerrar
+            <X class="h-3.5 w-3.5" />
+            <span>Cerrar</span>
           </button>
         </div>
 
@@ -448,10 +470,11 @@ onMounted(async () => {
             </button>
             <button
               type="button"
-              class="rounded-xl border border-amber-500/60 bg-amber-950/60 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-900/60 cursor-pointer"
+              class="inline-flex items-center gap-1 rounded-xl border border-amber-500/60 bg-amber-950/60 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-900/60 cursor-pointer"
               @click="agregarAlCarrito(productoDetalle); productoDetalle = null"
             >
-              + Agregar al pedido
+              <Plus class="h-3.5 w-3.5" />
+              <span>Agregar al pedido</span>
             </button>
             <a
               :href="whatsappUrl(`Pedido: 1x ${productoDetalle.nombre}`)"
@@ -496,20 +519,28 @@ onMounted(async () => {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            class="text-left text-xs text-amber-100 cursor-pointer"
+            class="inline-flex items-center gap-2 text-left text-xs text-amber-100 cursor-pointer"
             @click="carritoAbierto = !carritoAbierto"
           >
-            <span class="font-extrabold text-emerald-300">🛒 {{ totalItemsCarrito }} producto{{ totalItemsCarrito === 1 ? '' : 's' }}</span>
-            <span class="ml-2 font-black tabular-nums text-amber-300">${{ totalPesosCarrito.toFixed(2) }} MXN</span>
-            <span class="ml-2 text-[11px] text-stone-400">{{ carritoAbierto ? 'Ocultar ▼' : 'Ver detalle ▲' }}</span>
+            <span class="inline-flex items-center gap-1 font-extrabold text-emerald-300">
+              <ShoppingBag class="h-4 w-4" />
+              <span>{{ totalItemsCarrito }} producto{{ totalItemsCarrito === 1 ? '' : 's' }}</span>
+            </span>
+            <span class="font-black tabular-nums text-amber-300">${{ totalPesosCarrito.toFixed(2) }} MXN</span>
+            <span class="inline-flex items-center gap-0.5 text-[11px] text-stone-400">
+              <span>{{ carritoAbierto ? 'Ocultar' : 'Ver detalle' }}</span>
+              <ChevronDown v-if="carritoAbierto" class="h-3 w-3" />
+              <ChevronUp v-else class="h-3 w-3" />
+            </span>
           </button>
           <a
             :href="whatsappCarritoUrl()"
             target="_blank"
             rel="noopener"
-            class="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
           >
-            Enviar pedido por WhatsApp →
+            <span>Enviar pedido por WhatsApp</span>
+            <ArrowRight class="h-3.5 w-3.5" />
           </a>
         </div>
       </div>

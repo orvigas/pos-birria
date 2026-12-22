@@ -22,7 +22,14 @@ describe('landing catalog helpers', () => {
       imagen_principal: null,
       imagenes: [],
     }
-    expect(imagenFallbackProducto(base)).toBe('/img/quesabirria.jpg')
+    expect(imagenFallbackProducto(base)).toBe('/img/quesabirria.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Orden de Taco Dorado' })).toBe('/img/tacos-dorados.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Tacos Dorados de Birria' })).toBe('/img/tacos-dorados.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Taco de Birria' })).toBe('/img/tacos.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Tostada de Birria' })).toBe('/img/tostadas.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Pozole Rojo Grande' })).toBe('/img/pozole.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Molote de Papa con Queso' })).toBe('/img/molotes.webp')
+    expect(imagenFallbackProducto({ ...base, nombre: 'Plato de Birria' })).toBe('/img/birria.webp')
 
     const withImg: PublicProducto = {
       ...base,

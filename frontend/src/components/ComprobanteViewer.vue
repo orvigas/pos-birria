@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { X } from 'lucide-vue-next'
 
 const props = defineProps<{
   blobUrl: string | null
@@ -257,10 +258,11 @@ function onPointerUp(event: PointerEvent): void {
 
         <button
           type="button"
-          class="min-h-10 rounded-lg border border-red-700/70 bg-red-950/80 px-4 text-xs font-bold text-red-100 hover:bg-red-900 cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-red-700/70 bg-red-950/80 px-4 text-xs font-bold text-red-100 hover:bg-red-900 cursor-pointer"
           @click="fullscreen = false"
         >
-          ✕ Cerrar pantalla completa
+          <X class="h-4 w-4 shrink-0" />
+          <span>Cerrar pantalla completa</span>
         </button>
       </div>
 
