@@ -4,6 +4,14 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-22
+
+### Added
+- (`TKT-037`) Paridad exacta de impresión Bluetooth 58mm con `finanzas-birria/js/ticket.js`: modo **`Auto`** por defecto (Web Bluetooth BLE automático en Android sin apps externas, HTML en escritorio), **logo monocromático térmico `GS v 0`** (`/logo-ticket-lineart.svg` precacheado offline por Workbox + logo SVG en impresión HTML) y codificación española **CP850 (`ESC t 2`)** con acentos, `ñ`, `¿`, `¡` y `°`.
+
+### Fixed
+- (`TKT-037`) `imprimirWebBluetooth()` ahora reconecta automáticamente si la impresora se durmió (`gatt.connect()`), limpia handles obsoletos si la reconexión falla para reabrir el selector Bluetooth y prioriza escritura BLE `write` con chunks de **64 bytes** (respaldo `writeWithoutResponse` 20 bytes), migrando automáticamente configuraciones legadas `v1.8.0` con `bleChunkSize: 20`.
+
 ## [1.8.0] - 2026-12-22
 
 ### Added

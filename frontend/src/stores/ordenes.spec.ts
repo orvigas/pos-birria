@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { escapeHtml, extractMapsUrl, generarEscPosTicket, type TicketOrden } from '../services/printer'
+import { encodeEscPosCP850, escapeHtml, extractMapsUrl, generarEscPosTicket, type TicketOrden } from '../services/printer'
 import { posDb } from '../db/dexie'
 import { useAuthStore } from './auth'
 import { calcularTotalCarritoCentavos, centavosAPesos, pesosACentavos, useOrdenesStore, type CartItem } from './ordenes'
@@ -229,7 +229,12 @@ describe('ordenes store & thermal printer helpers', () => {
     // Termina en ESC d 4 (rasgado manual sin cuchilla)
     expect(bytes58.slice(-3)).toEqual(new Uint8Array([0x1b, 0x64, 0x04]))
     const text58 = new TextDecoder().decode(bytes58)
-    expect(text58).toContain('BIRRIERIA EL MUNECO')
+    // Encabezado codificado en CP850 (ESC t 2): "BIRRIERÍA EL MUÑECO"
+    const brandBytes = Array.from(encodeEscPosCP850('BIRRIERÍA EL MUÑECO'))
+    const rawBytes = Array.from(bytes58)
+    expect(
+      rawBytes.some((_, idx) => brandBytes.every((b, offset) => rawBytes[idx + offset] === b)),
+    ).toBe(true)
     expect(text58).toContain('ORD-20261216-000001')
     expect(text58).toContain('$95.00 MXN')
     expect(text58).toContain('Cambio:')
