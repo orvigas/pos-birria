@@ -117,3 +117,9 @@
 - Se migró `lucide-vue-next` (deprecado) a **`@lucide/vue@1.94.0`** (ISC, 100% offline-first) en `frontend/` y `landing/`.
 - Se cubrieron los 14 componentes `.vue` (incluyendo los 6 que no tenían iconos, los 7 símbolos Unicode de `ComprobanteViewer`, las 2 sub-tabs faltantes de `AdminView` y los 4 CTAs de WhatsApp + Hero cards responsivas + mini-carrito en `landing/src/App.vue`).
 - Verificación en verde: 0 referencias a `lucide-vue-next`, 0 `<svg>` inline, 0 símbolos Unicode en botones, 6 atributos `data-tour` intactos, `frontend` `40/40` tests (`95.49%` líneas/stmts, `100%` funcs, precache `1151.07 KiB`) y `landing` `2/2` tests (`36.14 kB` gz JS).
+
+### 2026-12-21 — Servidor de Correo Stalwart v1 + SnappyMail y Cuentas de Producción (`TKT-033`)
+- Se añadieron `pos-mail` (`stalwartlabs/stalwart:v1`, `512m`) y `pos-webmail` (`djmaze/snappymail`, `128m`) bajo `profiles: [mail]` en `deploy/compose.prod.yaml` (`mem_limit` total Compose ~3.03 GiB sobre 4 GB RAM).
+- Se implementó `deploy/extract-mail-cert.sh` (validación PEM, SHA-256 idempotente desde `acme.json` de Traefik) y respaldo consistente RocksDB en `deploy/backup.sh` (parada breve con `trap` de reinicio garantizado).
+- Se unificaron las 3 referencias restantes `.mx` → `.com` (`VAPID_SUBJECT`, `ConfiguracionBaseSeeder`, `landing/src/App.vue`) y se preparó localmente `CREDENCIALES-PRODUCCION.txt` (`chmod 600`, gitignored) con las 4 cuentas de correo y 4 usuarios PWA (contraseñas distintas + PINs únicos).
+- Verificaciones en verde: `bash -n`, `compose.prod.yaml config` (con y sin `--profile mail`), pruebas mock E2E de `extract-mail-cert.sh` y `backup.sh`, `landing` `typecheck`/`2/2 tests`/`build` y auditoría de metadatos de credenciales.

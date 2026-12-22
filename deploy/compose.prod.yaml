@@ -8,6 +8,10 @@
 #   - https://${POS_APP_DOMAIN} (noindex):
 #       /api/* y /up  -> pos-api:8000 (priority=200)
 #       resto         -> pos-frontend:8080 (POS PWA Offline-First + /media/*)
+#
+# Servicios opcionales bajo profile `mail` (TKT-033):
+#   - https://${MAIL_DOMAIN:-mail.birriaelmuneco.com}       -> pos-mail:8080 (Stalwart v1 Admin/JMAP)
+#   - https://${WEBMAIL_DOMAIN:-webmail.birriaelmuneco.com} -> pos-webmail:8888 (SnappyMail)
 # ==============================================================================
 name: pos-birria
 
@@ -58,9 +62,17 @@ x-api-env: &api-env
   WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
   WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v21.0}
   WHATSAPP_TERMINAL_CODIGO: ${WHATSAPP_TERMINAL_CODIGO:-CAJA-01}
-  VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:ordenes@birriaelmuneco.mx}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:ordenes@birriaelmuneco.com}
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_HOST: ${MAIL_HOST:-pos-mail}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-ordenes@birriaelmuneco.com}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Birriería El Muñeco}
   DELIVERY_ORIGIN_LAT: ${DELIVERY_ORIGIN_LAT:-18.81823603166285}
   DELIVERY_ORIGIN_LNG: ${DELIVERY_ORIGIN_LNG:-98.96914471124853}
   DELIVERY_ORIGIN_ADDRESS: ${DELIVERY_ORIGIN_ADDRESS:-Birriería El Muñeco, Cuautla, Morelos}
@@ -361,6 +373,79 @@ services:
       - "traefik.http.middlewares.pos-birria-landing-https.redirectscheme.scheme=https"
       - "traefik.http.middlewares.pos-birria-landing-https.redirectscheme.permanent=true"
 
+  pos-mail:
+    image: stalwartlabs/stalwart:v1
+    profiles:
+      - mail
+    ports:
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "993:993"
+    volumes:
+      - pos-mail-etc:/etc/stalwart
+      - pos-mail-data:/var/lib/stalwart
+      - pos-mail-certs:/etc/stalwart/certs:ro
+    networks:
+      - internal
+      - egress
+      - traefik
+    mem_limit: 512m
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging: *logging
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}"
+      - "traefik.http.services.pos-birria-mail.loadbalancer.server.port=8080"
+      # HTTPS (Stalwart Admin / JMAP en mail.birriaelmuneco.com)
+      - "traefik.http.routers.pos-birria-mail.rule=Host(`${MAIL_DOMAIN:-mail.birriaelmuneco.com}`)"
+      - "traefik.http.routers.pos-birria-mail.entrypoints=${TRAEFIK_ENTRYPOINT_HTTPS:-websecure}"
+      - "traefik.http.routers.pos-birria-mail.tls=true"
+      - "traefik.http.routers.pos-birria-mail.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.routers.pos-birria-mail.service=pos-birria-mail"
+      # HTTP -> 301 HTTPS
+      - "traefik.http.routers.pos-birria-mail-http.rule=Host(`${MAIL_DOMAIN:-mail.birriaelmuneco.com}`)"
+      - "traefik.http.routers.pos-birria-mail-http.entrypoints=${TRAEFIK_ENTRYPOINT_HTTP:-web}"
+      - "traefik.http.routers.pos-birria-mail-http.middlewares=pos-birria-mail-https"
+      - "traefik.http.routers.pos-birria-mail-http.service=pos-birria-mail"
+      - "traefik.http.middlewares.pos-birria-mail-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.pos-birria-mail-https.redirectscheme.permanent=true"
+
+  pos-webmail:
+    image: djmaze/snappymail
+    profiles:
+      - mail
+    environment:
+      MEMORY_LIMIT: 128M
+      UPLOAD_MAX_SIZE: 25M
+    volumes:
+      - pos-webmail-data:/var/lib/snappymail
+    networks:
+      - internal
+      - traefik
+    mem_limit: 128m
+    stop_grace_period: 15s
+    restart: unless-stopped
+    logging: *logging
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}"
+      - "traefik.http.services.pos-birria-webmail.loadbalancer.server.port=8888"
+      # HTTPS (SnappyMail Webmail en webmail.birriaelmuneco.com)
+      - "traefik.http.routers.pos-birria-webmail.rule=Host(`${WEBMAIL_DOMAIN:-webmail.birriaelmuneco.com}`)"
+      - "traefik.http.routers.pos-birria-webmail.entrypoints=${TRAEFIK_ENTRYPOINT_HTTPS:-websecure}"
+      - "traefik.http.routers.pos-birria-webmail.tls=true"
+      - "traefik.http.routers.pos-birria-webmail.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.routers.pos-birria-webmail.service=pos-birria-webmail"
+      # HTTP -> 301 HTTPS
+      - "traefik.http.routers.pos-birria-webmail-http.rule=Host(`${WEBMAIL_DOMAIN:-webmail.birriaelmuneco.com}`)"
+      - "traefik.http.routers.pos-birria-webmail-http.entrypoints=${TRAEFIK_ENTRYPOINT_HTTP:-web}"
+      - "traefik.http.routers.pos-birria-webmail-http.middlewares=pos-birria-webmail-https"
+      - "traefik.http.routers.pos-birria-webmail-http.service=pos-birria-webmail"
+      - "traefik.http.middlewares.pos-birria-webmail-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.pos-birria-webmail-https.redirectscheme.permanent=true"
+
 networks:
   internal:
     internal: true
@@ -375,3 +460,7 @@ volumes:
   pos-redis-data:
   pos-media:
   pos-private:
+  pos-mail-etc:
+  pos-mail-data:
+  pos-mail-certs:
+  pos-webmail-data:
