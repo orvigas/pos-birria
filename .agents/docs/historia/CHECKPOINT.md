@@ -4,7 +4,7 @@
 - **Versión en producción (`main`):** `v1.6.0`
 - **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.6.0`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
-- **Estado Go-Live:** **LISTO PARA CARGAR CATÁLOGO REAL Y COSTOS** (quedan solo 2 tareas operativas del usuario: PTR/rDNS en Hostinger y prueba física de impresora 58mm).
+- **Estado Go-Live:** **LISTO PARA CARGAR CATÁLOGO REAL Y COSTOS** (queda 1 tarea operativa del usuario: prueba física de impresora 58mm).
 
 ---
 
@@ -47,7 +47,7 @@
 ---
 
 ## 3. Siguientes Pasos (Arranque Comercial)
-1. **PTR / rDNS en Hostinger (2 min):** pedir a soporte o configurar en hPanel (VPS → IP) que `179.236.68.95` apunte a `mail.birriaelmuneco.com` (evita que Gmail/Outlook envíen correos salientes a Spam).
+1. **PTR / rDNS en Hostinger:** ✅ Configurado. El 2026-12-21 el DNS autoritativo (`rdns1.hostinger.com`) ya responde `179.236.68.95 → mail.birriaelmuneco.com`; los resolutores públicos pueden mostrar el valor anterior hasta que venza su caché (TTL de hasta 24 h).
 2. **Carga del Catálogo Real y Costos:**
    - Limpiar (soft-delete) los 27 productos demo (conservando `SYS-CUSTOM` y `SYS-DELIVERY`).
    - Capturar en orden: **Insumos + Presentaciones + Costos → Productos + Precios + Menús/Horarios + Fotos → Recetas + Empaques por canal**.

@@ -39,7 +39,8 @@ Toda la documentación maestra vive en [.agents/docs/README.md](./.agents/docs/R
 
 - **Backend (Laravel + PostgreSQL 16 `pos_birria_test`, `pcov` en `Dockerfile.test`):**
   ```bash
-  docker run --rm --network pos-birria_internal-network -v "$(pwd)/backend:/app" -w /app -e APP_ENV=testing pos-birria-pos-api php artisan test
+  docker build -t pos-birria-pos-api-test -f backend/Dockerfile.test backend
+  docker run --rm --network pos-birria_internal-network -v "$(pwd)/backend:/app" -w /app -e APP_ENV=testing pos-birria-pos-api-test php artisan test
   ```
 - **Frontend POS PWA (Vitest + cobertura `>= 95%`):**
   ```bash
