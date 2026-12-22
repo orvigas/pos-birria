@@ -205,6 +205,17 @@ describe('printer service', () => {
 
     localStorage.setItem('pos_birria_printer_settings_v1', '{json-roto')
     expect(loadPrinterSettings()).toEqual(DEFAULT_PRINTER_SETTINGS)
+
+    // Migración v1.8.0: bleChunkSize: 20 sin _v se limpia para permitir 64 B automáticos en write
+    localStorage.setItem(
+      'pos_birria_printer_settings_v1',
+      JSON.stringify({ paperWidth: '58mm', printMethod: 'bluetooth', bleChunkSize: 20 }),
+    )
+    expect(loadPrinterSettings().bleChunkSize).toBeUndefined()
+
+    // Override explícito guardado en v2 sí conserva bleChunkSize: 20
+    savePrinterSettings({ ...DEFAULT_PRINTER_SETTINGS, bleChunkSize: 20 })
+    expect(loadPrinterSettings().bleChunkSize).toBe(20)
   })
 
   it('detecta capacidades del dispositivo (WebBluetooth, WebSerial, Android y móvil)', () => {
@@ -258,11 +269,11 @@ describe('printer service', () => {
     const thanks = encodeEscPosCP850('¡Gracias!')
     expect(thanks[0]).toBe(0xad) // ¡
 
-    const spanish = encodeEscPosCP850('áéíóúüñÁÉÍÓÚÜÑ¿¡°\u00a0')
+    const spanish = encodeEscPosCP850('áéíóúüñÁÉÍÓÚÜÑ¿¡°\u00a0\u202f')
     expect(Array.from(spanish)).toEqual([
       0xa0, 0x82, 0xa1, 0xa2, 0xa3, 0x81, 0xa4,
       0xb5, 0x90, 0xd6, 0xe0, 0xe9, 0x9a, 0xa5,
-      0xa8, 0xad, 0xf8, 0x20,
+      0xa8, 0xad, 0xf8, 0x20, 0x20,
     ])
 
     // Fallback NFD a ASCII y carácter fuera de rango
@@ -300,6 +311,11 @@ describe('printer service', () => {
   })
 
   it('rasteriza logo SVG a GS v 0 con caché y cae limpiamente en error o sin canvas', async () => {
+    // Dimensiones inválidas (0, negativas o NaN) devuelven vacío sin emitir GS v 0 corrupto
+    expect((await rasterizarLogoEscPos('/logo-ticket-lineart.svg', 0)).length).toBe(0)
+    expect((await rasterizarLogoEscPos('/logo-ticket-lineart.svg', -16)).length).toBe(0)
+    expect((await rasterizarLogoEscPos('/logo-ticket-lineart.svg', Number.NaN)).length).toBe(0)
+
     // En jsdom por defecto (sin canvas 2D) retorna vacío sin lanzar error
     const emptyNoCanvas = await rasterizarLogoEscPos('/logo-ticket-lineart.svg', 16)
     expect(emptyNoCanvas.length).toBe(0)
@@ -497,6 +513,28 @@ describe('printer service', () => {
     expect(lostCharRes.ok).toBe(false)
     expect(lostCharRes.message).toContain('al reconectar')
     expect(getBluetoothPrinterStatus().connected).toBe(false)
+
+    // Si gatt.connect() falla al auto-reconectar (impresora apagada/cambiada), limpia caché y reabre selector
+    const mockStale = createMockBleDevice({ name: 'Impresora Vieja' })
+    const mockFresh = createMockBleDevice({ name: 'Impresora Nueva' })
+    const reqFallback = vi
+      .fn()
+      .mockResolvedValueOnce(mockStale.device)
+      .mockResolvedValueOnce(mockFresh.device)
+    setNavigatorProp('bluetooth', { requestDevice: reqFallback })
+    await conectarBluetooth()
+    mockStale.gatt.connected = false
+    mockStale.device.emit('gattserverdisconnected')
+    mockStale.gatt.connect.mockRejectedValueOnce(new Error('GATT Server is disconnected'))
+
+    const recoveredPickRes = await imprimirWebBluetooth(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth' },
+      { chunkDelayMs: 0 },
+    )
+    expect(recoveredPickRes.ok).toBe(true)
+    expect(reqFallback).toHaveBeenCalledTimes(2)
+    expect(getBluetoothPrinterStatus().deviceName).toBe('Impresora Nueva')
 
     // Si solo soporta writeWithoutResponse -> usa writeValueWithoutResponse con chunks de 20 bytes por defecto
     desconectarBluetooth()

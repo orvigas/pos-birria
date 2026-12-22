@@ -146,6 +146,7 @@ const GS = 0x1d
 
 const CP850_MAP: Record<string, number> = {
   '\u00a0': 0x20,
+  '\u202f': 0x20,
   á: 0xa0,
   é: 0x82,
   í: 0xa1,
@@ -224,13 +225,17 @@ export function loadPrinterSettings(): PrinterSettings {
   try {
     const raw = localStorage.getItem(PRINTER_STORAGE_KEY)
     if (!raw) return { ...DEFAULT_PRINTER_SETTINGS }
-    const parsed = JSON.parse(raw) as Partial<PrinterSettings>
+    const parsed = JSON.parse(raw) as Partial<PrinterSettings> & { _v?: number }
     const printMethod: PrintMethod =
       typeof parsed.printMethod === 'string' &&
       (VALID_PRINT_METHODS as readonly string[]).includes(parsed.printMethod)
         ? (parsed.printMethod as PrintMethod)
         : DEFAULT_PRINTER_SETTINGS.printMethod
-    const bleChunkSize = resolveOptionalBleChunkSize(parsed.bleChunkSize)
+    const isLegacyV1DefaultChunk =
+      parsed._v !== 2 && parsed.bleChunkSize === DEFAULT_BLE_CHUNK_SIZE
+    const bleChunkSize = isLegacyV1DefaultChunk
+      ? undefined
+      : resolveOptionalBleChunkSize(parsed.bleChunkSize)
     const settings: PrinterSettings = {
       paperWidth: parsed.paperWidth === '80mm' ? '80mm' : '58mm',
       printMethod,
@@ -256,7 +261,7 @@ export function loadPrinterSettings(): PrinterSettings {
 
 export function savePrinterSettings(settings: PrinterSettings): void {
   if (typeof localStorage === 'undefined') return
-  localStorage.setItem(PRINTER_STORAGE_KEY, JSON.stringify(settings))
+  localStorage.setItem(PRINTER_STORAGE_KEY, JSON.stringify({ ...settings, _v: 2 }))
 }
 
 export function escapeHtml(value: string): string {
@@ -498,7 +503,10 @@ export async function rasterizarLogoEscPos(
   src = '/logo-ticket-lineart.svg',
   size = 96,
 ): Promise<Uint8Array> {
-  const key = `${src}:${size}`
+  const safeSize = Number.isFinite(size) ? Math.floor(size) : 0
+  if (safeSize <= 0) return new Uint8Array(0)
+
+  const key = `${src}:${safeSize}`
   const cached = logoRasterCache.get(key)
   if (cached) return cached
 
@@ -507,8 +515,8 @@ export async function rasterizarLogoEscPos(
   }
 
   try {
-    const w = Math.ceil(size / 8) * 8
-    const h = size
+    const w = Math.ceil(safeSize / 8) * 8
+    const h = safeSize
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
@@ -747,19 +755,30 @@ async function ensureBluetoothCharacteristic(): Promise<BleGattCharacteristic> {
   }
 
   if (connectedDevice?.gatt) {
-    const server = connectedDevice.gatt.connected
-      ? connectedDevice.gatt
-      : await connectedDevice.gatt.connect()
-    const characteristic = await findWritableCharacteristic(server)
-    if (!characteristic) {
-      connectedDevice.gatt.disconnect()
+    try {
+      const server = connectedDevice.gatt.connected
+        ? connectedDevice.gatt
+        : await connectedDevice.gatt.connect()
+      const characteristic = await findWritableCharacteristic(server)
+      if (!characteristic) {
+        connectedDevice.gatt.disconnect()
+        clearCachedBluetoothConnection()
+        notifyBluetoothStatusListeners()
+        throw new Error('No se encontró un servicio BLE de impresión al reconectar.')
+      }
+      connectedCharacteristic = characteristic
+      notifyBluetoothStatusListeners()
+      return characteristic
+    } catch (err) {
+      if (connectedDevice?.gatt?.connected) {
+        connectedDevice.gatt.disconnect()
+      }
       clearCachedBluetoothConnection()
       notifyBluetoothStatusListeners()
-      throw new Error('No se encontró un servicio BLE de impresión al reconectar.')
+      if (err instanceof Error && err.message.includes('al reconectar')) {
+        throw err
+      }
     }
-    connectedCharacteristic = characteristic
-    notifyBluetoothStatusListeners()
-    return characteristic
   }
 
   await conectarBluetooth()
