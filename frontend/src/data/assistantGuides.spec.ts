@@ -47,6 +47,12 @@ describe('assistantGuides', () => {
     const byClabeAdmin = searchAssistantGuides('CLABE', 'admin', ['administrador'])
     expect(byClabeAdmin.some((g) => g.id === 'config-envios-banco')).toBe(true)
 
+    const byBot = searchAssistantGuides('teléfono del bot', 'admin', ['administrador'])
+    expect(byBot.some((g) => g.id === 'datos-contacto')).toBe(true)
+
+    const byBotCajero = searchAssistantGuides('teléfono del bot', 'admin', ['cajero'])
+    expect(byBotCajero.some((g) => g.id === 'datos-contacto')).toBe(false)
+
     const byMail = searchAssistantGuides('webmail correo', 'caja', ['cajero'])
     expect(byMail.some((g) => g.id === 'correo-corporativo')).toBe(true)
   })

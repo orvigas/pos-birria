@@ -4,6 +4,23 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-21
+
+### Added
+- (`TKT-034`) Parámetro `negocio.telefono_bot` para separar el número del bot de órdenes del contacto del negocio.
+- (`TKT-034`) Enlace «WhatsApp del negocio» y correo como enlace `mailto:` en la landing.
+- (`TKT-034`) Guía `datos-contacto` en el asistente interactivo.
+
+### Changed
+- (`TKT-034`) `negocio.telefono_whatsapp` → `527351599988` y `negocio.telefono_display` → `+52 735 159 9988` mediante la migración `2026_01_01_000014` (respeta valores editados a mano).
+- (`TKT-034`) Los pedidos de la landing usan `negocio.telefono_bot`.
+
+### Fixed
+- (`TKT-034`) Instalaciones que conservaban `ordenes@birriaelmuneco.mx` pasan a `.com`.
+
+### Removed
+- (`TKT-034`) Teléfonos y correo escritos en el código de la landing; si la configuración no carga, se ocultan.
+
 ## [1.5.1] - 2026-12-21
 
 ### Added

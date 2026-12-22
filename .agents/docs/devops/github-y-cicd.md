@@ -8,7 +8,7 @@
 
 1. **`feat/<TKT-XXX-descripcion>`**: Todo ticket aprobado se desarrolla en su propia rama saliendo de `develop`.
 2. **`develop`**: Rama de integración. Todo push/PR ejecuta `CI — pos-birria`.
-3. **`main`**: Rama de producción (`v0.1.0` → `v1.5.1`). Solo recibe merges `--no-ff` desde `develop` con autorización explícita del usuario.
+3. **`main`**: Rama de producción (`v0.1.0` → `v1.6.0`). Solo recibe merges `--no-ff` desde `develop` con autorización explícita del usuario.
 
 ---
 
