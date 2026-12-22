@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
 ### Added
 - (`TKT-031`) Identidad visual oficial de *Birriería El Muñeco* (sin los diseños azules de *Fonda Eva / molotes*): logo ornamentado `logo-birria.webp` en header/hero/login, iconos PWA completos (`192`, `512`, `maskable`, `apple-touch-icon`, `logo-birria-og.jpg`) y `birria.png` para favicons `16–32 px`; recortes WebP (`1024×540`) de platillos desde `Publicidad/*.png` (`birria`, `quesabirria`, `tacos`, `tacos-dorados`, `tostadas`, `pozole`, `molotes`); fondo repetible sutil `fondo-birria` sobre gradiente guinda profundo en Landing Hero y POS Login; fuentes auto-hospedadas `@fontsource/epilogue` y `@fontsource/plus-jakarta-sans` (solo subset `latin`, 0 CDN); e iconos vectoriales offline-first **`lucide-vue-next`** reemplazando todos los emojis en Landing, POS PWA y Admin.
 
