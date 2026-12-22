@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-21
+
 ### Added
 - (`TKT-033`) Servidor de correo self-hosted **Stalwart Mail Server v1** (`stalwartlabs/stalwart:v1`, `512m`) + webmail **SnappyMail** (`djmaze/snappymail`, `128m`) bajo `profiles: [mail]` en `deploy/compose.prod.yaml` (rutas verificadas `/etc/stalwart`, `/var/lib/stalwart` y `/var/lib/snappymail`, sin `${VAR:?error}`, puertos `25/465/587/993` y subdominios HTTPS `mail.birriaelmuneco.com` / `webmail.birriaelmuneco.com`).
 - (`TKT-033`) Variables opcionales `MAIL_*` en `x-api-env` (`deploy/compose.prod.yaml`) y `deploy/env.production.example` (default seguro `MAIL_MAILER=log`), extractor TLS idempotente `deploy/extract-mail-cert.sh` (valida PEM antes de escribir desde Traefik `acme.json` y reinicia `pos-mail` solo al rotar), y respaldo consistente de RocksDB en `deploy/backup.sh` (`stop` breve dentro de `trap` → `tar.gz` → `age` → R2).
