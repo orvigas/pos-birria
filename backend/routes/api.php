@@ -15,6 +15,7 @@ use App\Modules\Configuracion\Http\Controllers\ConfiguracionPublicaController;
 use App\Modules\Finanzas\Http\Controllers\FinanzasCatalogoController;
 use App\Modules\Finanzas\Http\Controllers\GastoController;
 use App\Modules\Finanzas\Http\Controllers\MermaController;
+use App\Modules\Finanzas\Http\Controllers\ReporteFinancieroController;
 use App\Modules\Inventario\Http\Controllers\InsumoController;
 use App\Modules\Inventario\Http\Controllers\InventarioCatalogoController;
 use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
@@ -168,6 +169,11 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('/{gasto}', [GastoController::class, 'show'])->name('show');
                 Route::put('/{gasto}', [GastoController::class, 'update'])->name('update');
                 Route::delete('/{gasto}', [GastoController::class, 'destroy'])->name('destroy');
+            });
+
+            Route::prefix('reportes')->name('reportes.')->group(function (): void {
+                Route::get('/resumen', [ReporteFinancieroController::class, 'resumen'])->name('resumen');
+                Route::get('/exportar-csv', [ReporteFinancieroController::class, 'exportarCsv'])->name('exportar-csv');
             });
         });
     });

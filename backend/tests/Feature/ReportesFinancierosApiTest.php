@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Modules\Catalogo\Enums\TipoProducto;
+use App\Modules\Catalogo\Models\Horario;
+use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Finanzas\Actions\RegistrarGastoAction;
+use App\Modules\Finanzas\Actions\RegistrarMermaAction;
+use App\Modules\Finanzas\Models\GastoCategoria;
+use App\Modules\Finanzas\Models\GastoTipo;
+use App\Modules\Finanzas\Models\MermaMotivo;
+use App\Modules\Finanzas\Models\Periodicidad;
+use App\Modules\Inventario\Actions\RegistrarMovimientoInventarioAction;
+use App\Modules\Inventario\Enums\TipoMovimientoInventario;
+use App\Modules\Inventario\Models\Insumo;
+use App\Modules\Inventario\Models\InsumoCategoria;
+use App\Modules\Inventario\Models\UnidadMedida;
+use App\Modules\Pos\Enums\EstadoTurnoCaja;
+use App\Modules\Pos\Models\CanalVenta;
+use App\Modules\Pos\Models\EstadoOrden;
+use App\Modules\Pos\Models\MetodoPago;
+use App\Modules\Pos\Models\Orden;
+use App\Modules\Pos\Models\OrdenItem;
+use App\Modules\Pos\Models\OrdenPago;
+use App\Modules\Pos\Models\TurnoCaja;
+use App\Modules\Seguridad\Models\Terminal;
+use App\Modules\Seguridad\Models\Usuario;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class ReportesFinancierosApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Usuario $gerente;
+
+    private Usuario $cajero;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->gerente = Usuario::factory()->create();
+        $this->gerente->assignRole('gerente');
+
+        $this->cajero = Usuario::factory()->create();
+        $this->cajero->assignRole('cajero');
+    }
+
+    public function test_cajero_no_puede_ver_reportes_financieros(): void
+    {
+        $this->actingAs($this->cajero, 'sanctum')
+            ->getJson('/api/v1/finanzas/reportes/resumen')
+            ->assertStatus(403)
+            ->assertHeader('Content-Type', 'application/problem+json');
+    }
+
+    public function test_resumen_pnl_exacto_bcmath_y_exportacion_csv_utf8(): void
+    {
+        $hoy = now()->toDateString();
+        $horario = Horario::query()->create([
+            'nombre' => 'Turno Reportes',
+            'hora_inicio' => '08:00:00',
+            'hora_fin' => '18:00:00',
+            'activo' => true,
+        ]);
+        $terminal = Terminal::query()->where('codigo', 'CAJA-01')->firstOrFail();
+        $turno = TurnoCaja::query()->create([
+            'terminal_id' => $terminal->id,
+            'usuario_apertura_id' => $this->gerente->id,
+            'horario_id' => $horario->id,
+            'fondo_inicial_mxn' => '500.00',
+            'estado' => EstadoTurnoCaja::Abierto,
+        ]);
+
+        $canalMesa = CanalVenta::query()->where('codigo', 'MESA')->firstOrFail();
+        $cobrada = EstadoOrden::query()->where('codigo', 'COBRADA')->firstOrFail();
+        $efectivo = MetodoPago::query()->where('es_efectivo', true)->firstOrFail();
+
+        $taco = Producto::query()->create([
+            'sku' => 'REP-TACO-01',
+            'tipo' => TipoProducto::Simple,
+            'nombre' => 'Taco Reporte',
+            'precio_base_mxn' => '100.00',
+            'tasa_iva' => '0.0000',
+            'activo' => true,
+        ]);
+
+        // Venta: $300.00
+        $orden = Orden::query()->create([
+            'client_uuid' => (string) Str::uuid(),
+            'folio' => 'REP-001',
+            'turno_caja_id' => $turno->id,
+            'canal_venta_id' => $canalMesa->id,
+            'estado_id' => $cobrada->id,
+            'usuario_id' => $this->gerente->id,
+            'subtotal_mxn' => '300.00',
+            'impuestos_mxn' => '0.00',
+            'descuento_mxn' => '0.00',
+            'total_mxn' => '300.00',
+            'cobrado_en' => now(),
+        ]);
+        OrdenItem::query()->create([
+            'orden_id' => $orden->id,
+            'producto_id' => $taco->id,
+            'nombre_snapshot' => $taco->nombre,
+            'cantidad' => 3,
+            'precio_unitario_mxn' => '100.00',
+            'tasa_iva_snapshot' => '0.0000',
+        ]);
+        OrdenPago::query()->create([
+            'orden_id' => $orden->id,
+            'metodo_pago_id' => $efectivo->id,
+            'monto_mxn' => '300.00',
+            'monto_recibido_mxn' => '300.00',
+            'usuario_id' => $this->gerente->id,
+        ]);
+
+        // Costo de insumos vendidos: 100g * $0.50 = $50.00
+        $cat = InsumoCategoria::query()->firstOrFail();
+        $gramo = UnidadMedida::query()->where('codigo', 'g')->firstOrFail();
+        $insumo = Insumo::query()->create([
+            'categoria_id' => $cat->id,
+            'unidad_base_id' => $gramo->id,
+            'nombre' => 'Carne Reporte',
+            'costo_unitario_promedio_mxn' => '0.5000',
+        ]);
+        app(RegistrarMovimientoInventarioAction::class)->execute(
+            $insumo,
+            TipoMovimientoInventario::SalidaVentaPos,
+            '-100.0000',
+            '0.5000',
+        );
+
+        // Merma: 20g * $0.50 = $10.00
+        $motivo = MermaMotivo::query()->firstOrFail();
+        app(RegistrarMermaAction::class)->registrarMermaInsumo(
+            $insumo,
+            $motivo->id,
+            '20.0000',
+            $gramo->id,
+            $this->gerente->id,
+        );
+
+        // Gasto fijo: $40.00, Gasto variable: $20.00
+        $catGasto = GastoCategoria::query()->firstOrFail();
+        $tipoFijo = GastoTipo::query()->where('nombre', 'Fijo')->firstOrFail();
+        $tipoVar = GastoTipo::query()->where('nombre', 'Variable')->firstOrFail();
+        $unico = Periodicidad::query()->where('nombre', 'Único')->firstOrFail();
+
+        $gastoAction = app(RegistrarGastoAction::class);
+        $gastoAction->execute([
+            'fecha' => $hoy,
+            'concepto' => 'Renta diaria',
+            'categoria_id' => $catGasto->id,
+            'tipo_gasto_id' => $tipoFijo->id,
+            'periodicidad_id' => $unico->id,
+            'metodo_pago_id' => $efectivo->id,
+            'monto_mxn' => '40.00',
+        ], $this->gerente->id);
+        $gastoAction->execute([
+            'fecha' => $hoy,
+            'concepto' => 'Hielo',
+            'categoria_id' => $catGasto->id,
+            'tipo_gasto_id' => $tipoVar->id,
+            'periodicidad_id' => $unico->id,
+            'metodo_pago_id' => $efectivo->id,
+            'monto_mxn' => '20.00',
+        ], $this->gerente->id);
+
+        // Utilidad bruta: 300 - 50 = 250.00
+        // Utilidad neta: 250 - 10 (merma) - 60 (gastos) = 180.00 (60.00%)
+        $this->actingAs($this->gerente, 'sanctum')
+            ->getJson("/api/v1/finanzas/reportes/resumen?desde={$hoy}&hasta={$hoy}")
+            ->assertOk()
+            ->assertJsonPath('data.pnl.ventas_totales_mxn', '300.00')
+            ->assertJsonPath('data.pnl.costo_insumos_mxn', '50.00')
+            ->assertJsonPath('data.pnl.utilidad_bruta_mxn', '250.00')
+            ->assertJsonPath('data.pnl.mermas_mxn', '10.00')
+            ->assertJsonPath('data.pnl.gastos_fijos_mxn', '40.00')
+            ->assertJsonPath('data.pnl.gastos_variables_mxn', '20.00')
+            ->assertJsonPath('data.pnl.utilidad_neta_mxn', '180.00')
+            ->assertJsonPath('data.pnl.margen_neto_porcentaje', '60.00')
+            ->assertJsonPath('data.top_productos.0.nombre', 'Taco Reporte')
+            ->assertJsonStructure([
+                'links' => ['self', 'exportar_resumen_csv', 'exportar_ventas_csv', 'exportar_gastos_csv', 'exportar_mermas_csv'],
+            ]);
+
+        // Exportación CSV UTF-8 con BOM
+        $csvRes = $this->actingAs($this->gerente, 'sanctum')
+            ->get("/api/v1/finanzas/reportes/exportar-csv?desde={$hoy}&hasta={$hoy}&tipo=resumen");
+        $csvRes->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $csvRes->headers->get('Content-Type'));
+        $contenido = $csvRes->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $contenido);
+        $this->assertStringContainsString('180.00', $contenido);
+    }
+}
