@@ -4,6 +4,17 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- (`TKT-026`) Cobertura automatizada de pruebas en CI: `backend/Dockerfile.test` con `pcov` (sin afectar la imagen de producción), reporte Clover y pruebas unitarias adicionales (`DeliveryQuoteServiceTest`, `QuickOrderParserTest`) alcanzando `80.6%` en backend (`95/95` tests PG16, Pint y Larastan nivel 6). En frontend, `@vitest/coverage-v8` + `@vue/test-utils` + `jsdom` con umbral estricto `>= 95%` en `vitest.config.ts` (`95.49%` líneas/stmts, `100%` funciones, `40/40` tests).
+- (`TKT-027`) Suite E2E con Playwright (`tests/e2e/playwright.config.ts`, `specs/pos-flujos-criticos.spec.ts` contra `http://app.pos-birria.localhost`) y 3 escenarios reproducibles de estrés/carga local con **k6** (`tests/load/publico.js`, `pos_sync_y_alertas.js`, `pos_ordenes_concurrencia.js`). Validado en local: `p(95) = 15.38ms`, `94.8 req/s`, `0%` errores 5xx, caché `ETag`/`304` y protección `429` (`throttle:publico`).
+- (`TKT-028`) Manuales completos de usuario por rol en `.agents/docs/manuales/` (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md`), archivo de la especificación inicial obsoleta (`historia/archivo-arquitectura-inicial.md`), registro retroactivo de `TKT-013` y sincronización integral de la documentación técnica post-`v1.0.0`.
+- (`TKT-029`) Asistente interactivo en tiempo real 100% open source y offline-first dentro del POS (`minisearch` + `driver.js`): botón flotante **`? Ayuda`** en `App.vue`, `AssistantDrawer.vue` con búsqueda en texto libre (fuzzy matching), sugerencias contextuales por vista/rol, guías paso a paso y tours visuales con atributos `data-tour` en la navegación, estado de red y alertas (`assistantGuides.spec.ts`).
+
+### Changed
+- Regla obligatoria pre-release añadida en `AGENTS.md` y `.agents/skills/technical-documentarian/SKILL.md`: antes de cada release se debe actualizar toda la documentación técnica, `CHANGELOG.md`, manuales de usuario y guías/tours del asistente interactivo.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added

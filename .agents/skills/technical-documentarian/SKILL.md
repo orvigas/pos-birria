@@ -13,13 +13,13 @@ Actúa como **Documentador Técnico y Gestor de Releases** una vez que `qa-engin
 - Lee [.agents/docs/historia/CHANGELOG.md](../../docs/historia/CHANGELOG.md), [.agents/docs/historia/historia-proyecto.md](../../docs/historia/historia-proyecto.md) y [.agents/docs/devops/github-y-cicd.md](../../docs/devops/github-y-cicd.md).
 
 ## Procedimiento
-1. **Actualizar Historia y Documentación:**
-   - Registra decisiones e hitos en `historia-proyecto.md`.
-   - Crea o actualiza manuales de usuario/operación en `.agents/docs/manuales/` si cambió la UI o flujo operativo.
-   - Actualiza `.agents/docs/base-de-datos/modelo-5fn.md` o contratos si hubo cambios técnicos.
-   - Actualiza `CHANGELOG.md` con versión SemVer tentativa y lista de cambios (`Added`, `Changed`, `Fixed`).
-   - Marca el ticket en estado `Documentado`.
+1. **Actualizar Historia, Documentación Técnica, Manuales y Asistente (Checklist Obligatorio Pre-Release):**
+   - **Documentación técnica:** actualiza `historia-proyecto.md`, `.agents/docs/README.md`, `stack-e-infraestructura.md`, `modulos-e-independencia.md`, `github-y-cicd.md`, `modelo-5fn.md`, `CHECKPOINT.md` y contratos REST/Outbox si hubo cambios.
+   - **CHANGELOG:** actualiza `CHANGELOG.md` con versión SemVer y lista de cambios (`Added`, `Changed`, `Fixed`, `Removed`).
+   - **Manuales de usuario:** crea o actualiza los manuales por rol en `.agents/docs/manuales/` (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md` y `manuales/README.md`) cuando cambie cualquier flujo operativo, pantalla, botón o permiso.
+   - **Asistente interactivo (`TKT-029`):** actualiza y sincroniza la base de conocimiento del asistente en `frontend/src/data/assistantGuides.ts` (preguntas, palabras clave, pasos, `minRole` y tours `driver.js` / atributos `data-tour` en las vistas afectadas) para que coincida siempre con los manuales de usuario, y verifica que `assistantGuides.spec.ts` y la cobertura ≥ 95% sigan en verde.
+   - **Tickets:** marca los tickets incluidos en estado `Documentado` e indexados en `.agents/docs/tickets/README.md`.
 2. **Puerta de Autorización de Release (OBLIGATORIO):**
-   - Presenta al usuario un resumen claro de **qué publicará el release** (tickets incluidos, resultados de QA, cambios en `CHANGELOG.md`, migraciones o variables de entorno nuevas en VPS).
-   - **No hagas merge a `main` ni push de tag/release sin autorización explícita del usuario.**
+   - Presenta al usuario un resumen claro de **qué publicará el release** (tickets incluidos, resultados de QA, cambios en `CHANGELOG.md`, manuales/asistente actualizados, migraciones o variables de entorno nuevas en VPS).
+   - **No hagas merge a `main` ni push de tag/release sin haber completado el checklist anterior ni sin autorización explícita del usuario.**
    - Tras recibir autorización, integra `develop → main`, etiqueta la versión (`vX.Y.Z`) y sube a GitHub para que **GitHub Actions** despliegue en el VPS.
