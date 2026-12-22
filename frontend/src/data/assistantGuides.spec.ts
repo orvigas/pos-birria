@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import {
+  contextualGuides,
+  guidesForRole,
+  highestRole,
+  searchAssistantGuides,
+} from './assistantGuides'
+
+describe('assistantGuides', () => {
+  it('determina el rol más alto correctamente', () => {
+    expect(highestRole(['cajero'])).toBe('cajero')
+    expect(highestRole(['cajero', 'gerente'])).toBe('gerente')
+    expect(highestRole(['cajero', 'administrador'])).toBe('administrador')
+    expect(highestRole([])).toBe('cajero')
+  })
+
+  it('filtra guías según jerarquía de roles', () => {
+    const cajeroIds = guidesForRole(['cajero']).map((g) => g.id)
+    expect(cajeroIds).toContain('abrir-turno')
+    expect(cajeroIds).not.toContain('inventario-y-compras')
+    expect(cajeroIds).not.toContain('config-envios-banco')
+
+    const gerenteIds = guidesForRole(['gerente']).map((g) => g.id)
+    expect(gerenteIds).toContain('inventario-y-compras')
+    expect(gerenteIds).toContain('reportes-pl-csv')
+    expect(gerenteIds).not.toContain('config-envios-banco')
+
+    const adminIds = guidesForRole(['administrador']).map((g) => g.id)
+    expect(adminIds).toContain('config-envios-banco')
+    expect(adminIds).toContain('usuarios-roles-pin')
+  })
+
+  it('devuelve sugerencias contextuales por pestaña cuando no hay consulta', () => {
+    const cajaGuides = contextualGuides('caja', ['cajero'])
+    expect(cajaGuides.some((g) => g.id === 'abrir-turno')).toBe(true)
+    expect(cajaGuides.some((g) => g.id === 'modo-offline')).toBe(true)
+    expect(searchAssistantGuides('', 'ordenes', ['cajero']).some((g) => g.id === 'validar-comprobante-wa')).toBe(true)
+  })
+
+  it('encuentra guías con búsqueda en texto libre y fuzzy matching', () => {
+    const byReceipt = searchAssistantGuides('comprovante zoom', 'caja', ['cajero'])
+    expect(byReceipt.some((g) => g.id === 'validar-comprobante-wa')).toBe(true)
+
+    const byClabeCajero = searchAssistantGuides('CLABE', 'admin', ['cajero'])
+    expect(byClabeCajero).toHaveLength(0)
+
+    const byClabeAdmin = searchAssistantGuides('CLABE', 'admin', ['administrador'])
+    expect(byClabeAdmin.some((g) => g.id === 'config-envios-banco')).toBe(true)
+  })
+})

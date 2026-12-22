@@ -30,7 +30,7 @@ Despliegue en **VPS Hostinger (Ubuntu 24.04, 1 vCPU, 4 GB RAM)** sobre **Traefik
 | `pos-api` | `ghcr.io/orvigas/pos-birria-api` | `internal` + `traefik-public` + `egress` (`mem_limit: 768m`, `read_only`) | API REST Laravel 13 + Octane (`/api/*` y `/up` en ambos dominios, `priority=200`, 0 CORS) + `pos-media` (`rw`) + `pos-private` (`rw`, comprobantes privados). |
 | `pos-migrate` | Misma imagen `pos-api` | `internal` (`profile: migrate`, `read_only`) | Ejecuta `migrate --force`, `db:seed --force` y `pos:bootstrap-admin`. |
 | `pos-worker` | Misma imagen `pos-api` | `internal` + `egress` (`mem_limit: 384m`) | Ejecuta `queue:work` (`whatsapp,push,outbox,default`) y tareas programadas (`pos:procesar-outbox-inventario`, `pos:purgar-comprobantes`). |
-| `pos-db` | `postgres:16.8-alpine` | `internal` (`mem_limit: 1024m`) | PostgreSQL 16 tuneado (`shared_buffers=256MB`, `max_connections=40`), esquemas `seguridad`, `auditoria`, `catalogo`, `pos`, `configuracion`, `inventario`, `recetas`. |
+| `pos-db` | `postgres:16.8-alpine` | `internal` (`mem_limit: 1024m`) | PostgreSQL 16 tuneado (`shared_buffers=256MB`, `max_connections=40`), esquemas `seguridad`, `auditoria`, `catalogo`, `pos`, `configuracion`, `inventario`, `recetas`, `finanzas`. |
 | `pos-redis` | `redis:7.4-alpine` | `internal` (`mem_limit: 128m`, `volatile-lru`) | Caché versionada, sesiones del bot WhatsApp, rate-limiting y colas. |
 
 ---

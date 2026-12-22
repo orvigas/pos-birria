@@ -38,8 +38,8 @@ Ningún cambio funcional debe saltarse etapas ni publicarse sin completar el pip
 4. **Aseguramiento de Calidad (`qa-engineer`):**
    - Ejecuta pruebas unitarias, integración API, E2E y escenarios offline/concurrencia.
    - **No pasa a documentación si falla cualquier criterio.**
-5. **Documentación (`technical-documentarian`):**
-   - Actualiza `.agents/docs/historia/historia-proyecto.md`, manuales en `.agents/docs/manuales/`, `.agents/docs/historia/CHANGELOG.md` y el estado del ticket.
+5. **Documentación (`technical-documentarian`) — Checklist Obligatorio Pre-Release:**
+   - **Antes de cada release**, actualiza obligatoriamente: (a) toda la documentación técnica (`historia-proyecto.md`, `README.md`, arquitectura, `modelo-5fn.md`, `github-y-cicd.md`, `CHECKPOINT.md`), (b) `.agents/docs/historia/CHANGELOG.md` (SemVer), (c) manuales de usuario por rol en `.agents/docs/manuales/` (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md`), (d) el asistente interactivo en `frontend/src/data/assistantGuides.ts` (guías, palabras clave, roles y tours `driver.js`/`data-tour` alineados con los manuales, con tests en verde) y (e) el estado de los tickets.
 6. **Autorización de Release (Obligatoria):**
-   - Presenta al usuario el resumen exacto de lo que publicará el release (tickets, pruebas QA, cambios en `CHANGELOG.md` y migraciones/env).
+   - Presenta al usuario el resumen exacto de lo que publicará el release (tickets, pruebas QA, cambios en `CHANGELOG.md`, manuales/asistente sincronizados y migraciones/env).
    - **Solo con autorización explícita del usuario** se integra `develop → main` y se dispara el despliegue en **GitHub Actions** hacia el VPS.

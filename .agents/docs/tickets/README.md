@@ -22,6 +22,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-010](./TKT-010-dual-frontend-landing-pos.md) | Topología Dual Frontend (`birriaelmuneco.com` + `pos.`) | Fase 1 | Publicado (`v0.2.0`) |
 | [TKT-011](./TKT-011-modelo-5fn-imagenes-y-admin-galeria.md) | Modelo 5FN de Imágenes y Galería en Admin | Fase 1 | Publicado (`v0.2.0`) |
 | [TKT-012](./TKT-012-landing-page-dinamica-menus-promociones.md) | Endpoint Público de Catálogo y Landing Dinámica | Fase 1 | Publicado (`v0.2.0`) |
+| `TKT-013` | Sincronización de Documentación `v0.2.0` (rama `docs/TKT-013-sync-documentacion-v020`, `0a3f5be`) | Fase 1 | Histórico (sin archivo dedicado) |
 | [TKT-014](./TKT-014-whatsapp-bot-meta-cloud-api.md) | Bot WhatsApp Meta Cloud API (FSM Interactivo 6 Estados) | Fase 1.5 | Publicado (`v0.3.0`) |
 | [TKT-015](./TKT-015-notificaciones-tiempo-real-y-web-push-cajero.md) | Alertas en Tiempo Real + Web Push VAPID para Cajero | Fase 1.5 | Publicado (`v0.3.0`) |
 | [TKT-016](./TKT-016-impresion-58mm-y-notas-pos.md) | Impresión Térmica 58mm/80mm Configurable + Notas y Maps en POS | Fase 1.5 | Publicado (`v0.4.0`) |
@@ -39,6 +40,10 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-F2-03](./TKT-F2-03-api-ui-inventario-y-recetas.md) | API RESTful (HATEOAS + Paginación) y UI Admin de Inventario y Recetas | Fase 2 | Publicado (`v0.7.0`) |
 | [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Finanzas 5FN, API RESTful HATEOAS y UI Admin (Mermas y Gastos) | Fase 3 | Publicado (`v0.8.0`) |
 | [TKT-F3-02](./TKT-F3-02-dashboard-financiero-csv.md) | Dashboard Financiero (P&L), Utilidad Real y Exportación CSV | Fase 3 | Publicado (`v1.0.0`) |
+| [TKT-026](./TKT-026-cobertura-95.md) | Hardening: Cobertura Unitaria/Funcional (`pcov` + Vitest 95%) | Hardening | Documentado (en `develop`) |
+| [TKT-027](./TKT-027-playwright-y-k6.md) | Hardening: Pruebas E2E (Playwright) y Estrés (k6 local) | Hardening | Documentado (en `develop`) |
+| [TKT-028](./TKT-028-docs-y-manuales-por-rol.md) | Hardening: Depuración de Documentación y Manuales por Rol | Hardening | Documentado (en `develop`) |
+| [TKT-029](./TKT-029-asistente-interactivo-pos.md) | Hardening: Asistente Interactivo (`minisearch` + `driver.js`) | Hardening | Documentado (en `develop`) |
 
 ---
 

@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-21
 - **Versión en producción (`main`):** `v1.0.0`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.0.0`)
+- **Rama de desarrollo (`develop`):** Hardening `v1.1.0` (`TKT-026`, `TKT-027` integrados; `TKT-028` en curso; pendiente `TKT-029`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---

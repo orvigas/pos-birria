@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import AdminView from './components/AdminView.vue'
+import AssistantDrawer from './components/AssistantDrawer.vue'
 import CajaView from './components/CajaView.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
@@ -21,6 +22,7 @@ const system = useSystemStore()
 const auth = useAuthStore()
 const ordenes = useOrdenesStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'admin'>('caja')
+const assistantOpen = ref(false)
 const negocioNombre = ref(loadBusinessConfig().nombre)
 
 const waPendientesCount = ref(0)
@@ -173,6 +175,7 @@ onUnmounted(() => {
           <nav v-if="auth.isAuthenticated" class="flex items-center gap-1.5">
             <button
               type="button"
+              data-tour="nav-caja"
               class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
               :class="activeTab === 'caja' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'caja'"
@@ -181,6 +184,7 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
+              data-tour="nav-catalogo"
               class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
               :class="activeTab === 'catalogo' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'catalogo'"
@@ -189,6 +193,7 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
+              data-tour="nav-ordenes"
               class="relative min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
               :class="activeTab === 'ordenes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'ordenes'"
@@ -212,6 +217,7 @@ onUnmounted(() => {
                 auth.hasPermission('finanzas.ver')
               "
               type="button"
+              data-tour="nav-admin"
               class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
               :class="activeTab === 'admin' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'admin'"
@@ -221,6 +227,7 @@ onUnmounted(() => {
           </nav>
 
           <span
+            data-tour="status-red"
             class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
             :class="system.isOnline ? 'border border-emerald-700/50 bg-emerald-950 text-emerald-300' : 'border border-amber-700/50 bg-amber-950 text-amber-300'"
           >
@@ -232,6 +239,7 @@ onUnmounted(() => {
             <button
               v-if="pushSupported"
               type="button"
+              data-tour="btn-alertas"
               :disabled="pushBusy"
               class="min-h-11 rounded-xl border px-3 text-xs font-semibold cursor-pointer"
               :class="pushActive ? 'border-emerald-700/60 bg-emerald-950/80 text-emerald-300' : 'border-amber-600/60 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60'"
@@ -304,5 +312,22 @@ onUnmounted(() => {
       <OrdenesView v-else-if="activeTab === 'ordenes'" />
       <AdminView v-else />
     </main>
+
+    <button
+      v-if="auth.isAuthenticated"
+      type="button"
+      class="fixed bottom-4 right-4 z-40 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-birria-ambar/70 bg-birria-guinda px-4 text-xs font-bold text-amber-100 shadow-lg hover:bg-birria-guinda-light cursor-pointer"
+      aria-label="Abrir ayuda interactiva"
+      @click="assistantOpen = true"
+    >
+      ? Ayuda
+    </button>
+
+    <AssistantDrawer
+      :open="assistantOpen"
+      :active-tab="activeTab"
+      :roles="auth.usuario?.roles ?? []"
+      @close="assistantOpen = false"
+    />
   </div>
 </template>

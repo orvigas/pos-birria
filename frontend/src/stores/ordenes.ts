@@ -193,12 +193,16 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       if (!res.notModified && res.data) {
         catalogos.value = res.data.data
         catalogosEtag.value = res.etag ?? undefined
-        await posDb.catalog.put({
-          key: POS_CATALOGOS_KEY,
-          payload: res.data.data,
-          etag: res.etag ?? undefined,
-          updatedAt: new Date().toISOString(),
-        })
+        try {
+          await posDb.catalog.put({
+            key: POS_CATALOGOS_KEY,
+            payload: res.data.data,
+            etag: res.etag ?? undefined,
+            updatedAt: new Date().toISOString(),
+          })
+        } catch {
+          // IndexedDB no disponible en este entorno
+        }
       }
       if (canalVentaId.value === null && catalogos.value.canales_venta.length > 0) {
         canalVentaId.value = catalogos.value.canales_venta[0]?.id ?? null

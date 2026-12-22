@@ -39,16 +39,16 @@ Construir un **Sistema de Punto de Venta (POS) PWA** robusto, modular e independ
 
 ---
 
-### Fase 2 — Recetas e Inventario de Materia Prima (Enchufable — Capa de Datos y Outbox en Producción `v0.6.0`)
+### Fase 2 — Recetas e Inventario de Materia Prima (En Producción `v0.6.0`–`v0.7.0`)
 Se acopla al núcleo de Fase 1 consumiendo `pos.outbox_events` (`pos.orden.cobrada`, `pos.orden.cancelada`, `pos.orden_item.cancelado`) sin modificar la lógica del POS:
 
 - **Inventario (`inventario` — `TKT-F2-01`):** Materia prima e insumos agrupados por categorías (*Ingrediente, Topping, Aditivo, Embalaje, Bebida*), unidades de medida, conversiones globales (SI) y presentaciones específicas por insumo (`Bolsa 500 g`, `Caja 24 pzas`), proveedores, costos y ledger inmutable de movimientos (`saldos` + `movimientos` + puente idempotente 5FN `movimiento_origen_pos`).
 - **Recetas (`recetas` — `TKT-F2-02`):** Composición exacta de cada producto `simple` (`recetas`, `receta_items`), empaque condicional por canal de venta (`receta_empaque_canal` con precedencia de empaque para combos), delta de insumos para modificadores (`modificador_insumos`) y consumidor programado `pos:procesar-outbox-inventario` (`FOR UPDATE SKIP LOCKED`, `bcmath`, reversos solo cuando `reingresa_stock = true`).
-- **Pendiente (`TKT-F2-03`):** API y UI administrativa de Inventario y Recetas en el POS.
+- **API y UI Operativa (`TKT-F2-03`):** API RESTful HATEOAS paginada y vistas administrativas `📦 Inventario` y `📖 Recetas` en el POS.
 
 ---
 
-### Fase 3 — Finanzas Operativas: Mermas y Gastos (Enchufable)
+### Fase 3 — Finanzas Operativas: Mermas, Gastos y Reportes (En Producción `v0.8.0`–`v1.0.0`)
 - **Mermas (`finanzas.mermas`):** Mermas de materia prima (`merma_insumos`) o de producto preparado (`merma_productos`, que descuenta ingredientes vía `recetas`).
 - **Gastos Fijos y Variables (`finanzas.gastos`):** Clasificación normalizada por categoría, tipo (*Fijo / Variable*) y periodicidad, con puente `gasto_caja_movimientos` cuando se pagan desde efectivo de caja.
-- **Reportes y KPIs:** Punto de equilibrio, P&L y rentabilidad real por producto (cruzando ventas de `pos` con costo de `recetas`, `mermas` y `gastos`).
+- **Reportes y KPIs (`TKT-F3-02`):** Dashboard financiero P&L exacto con `bcmath`, ventas por canal/método de pago, Top 10 productos y exportación CSV UTF-8 BOM.

@@ -1,0 +1,80 @@
+# Manual de Usuario — Cajero (`cajero`)
+
+> **Versión:** `v1.1.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+
+---
+
+## 1. Inicio de Sesión y Activación de Alertas
+1. Abre `https://pos.birriaelmuneco.com` (instálalo como PWA en tu tablet/PC si aún no lo has hecho).
+2. Selecciona o confirma tu terminal (por defecto **`CAJA-01`**).
+3. Ingresa tu correo y contraseña asignados por el Administrador.
+4. Haz clic en **`🔔 Alertas`** en la barra superior y acepta permisos de notificación para recibir timbre sonoro y notificaciones Push cuando llegue un pedido de WhatsApp o un comprobante de pago.
+
+---
+
+## 2. Abrir Turno de Caja (`Caja`)
+1. Ve a la pestaña **Caja**.
+2. Selecciona el **horario vigente** del turno (ej. *Fin de semana* o *Entre semana*).
+3. Captura el **fondo inicial en efectivo** (ej. `\$500.00`).
+4. Presiona **Abrir Turno**. El POS descargará y sincronizará el catálogo vigente en local (IndexedDB) para operar incluso si se cae el internet.
+
+---
+
+## 3. Tomar Pedidos y Cobrar (`Catálogo`)
+1. El sistema preselecciona automáticamente el **menú vigente del turno**.
+   - Puedes cambiar a **`Todos los menús`** o a cualquier otro menú con un toque.
+   - Combina el filtro de menú con **Alimentos / Bebidas / Promociones / Extras** y la barra de búsqueda.
+   - Los productos compartidos (como agua o refresco) aparecen en cada menú al que pertenecen.
+2. Toca un producto para agregarlo al carrito:
+   - Si es **combo**, elige las opciones de cada grupo.
+   - Si tiene **modificadores** (ej. *sin cebolla*, *extra salsa*), selecciónalos.
+   - Para cargos manuales o especiales autorizados, usa **`SYS-CUSTOM`**.
+3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente).
+4. Opciones de cierre:
+   - **Cobrar ahora:** admite **pagos mixtos** (efectivo + tarjeta + transferencia). El sistema calcula el cambio exacto.
+   - **Guardar comanda abierta:** déjala pendiente en **Órdenes** para agregar más productos o cobrar después.
+5. Al confirmar el cobro, se imprime el ticket térmico (**58mm** por defecto, configurable a **80mm** en el panel de impresora).
+
+---
+
+## 4. Pedidos de WhatsApp y Validación de Comprobantes (`Órdenes`)
+1. Los pedidos nuevos del bot llegan a la pestaña **Órdenes** (sonará el timbre y aparecerá insignia en la pestaña).
+2. Estado **`PENDIENTE_PAGO`:**
+   - Abre el botón **`🧾 Validar comprobante`**.
+   - En el visor puedes usar **zoom (50%–400%)**, arrastrar (pan), **rotar 90°** y **pantalla completa** para leer folios o claves rastreo pequeñas.
+   - El sistema alerta automáticamente si el comprobante tiene un hash **duplicado**.
+   - **Verifica SIEMPRE en la app bancaria** que el dinero haya caído en la cuenta de *Birriería El Muñeco*.
+   - Si el pago es real: confirma el pago (el POS sugiere un tiempo estimado dinámico de **15–20 min** y notifica automáticamente al cliente por WhatsApp).
+   - Si no coincide o es falso: rechaza el pedido indicando el motivo para que el cliente reciba el aviso.
+3. Para pedidos a domicilio, usa el botón **`📍 Abrir en Maps`** para consultar la ubicación exacta del cliente y ver la tarifa de envío calculada.
+
+---
+
+## 5. Cancelaciones y Modo Offline
+- **Cancelaciones (totales o parciales):** requieren ingresar un motivo obligatorio y el **PIN de autorización** de un Gerente o Administrador.
+- **Operación sin Internet (Offline-First):**
+  - Si aparece el indicador **`Sin conexión`**, puedes seguir tomando pedidos, cobrando e imprimiendo tickets con normalidad.
+  - Las ventas se guardan de forma segura en el dispositivo (`pending_sales`).
+  - Al recuperar conexión, el POS sincroniza automáticamente todas las ventas pendientes sin duplicarlas (idempotencia por `client_uuid`).
+
+---
+
+## 6. Impresión Térmica (58mm / 80mm)
+- Perfil predeterminado: **58mm** (papel angosto con avance de rasgado manual `ESC d 4`).
+- Perfil opcional: **80mm** (impresoras anchas con corte automático).
+- Cambia el ancho o prueba la impresora desde el panel de configuración de impresora del POS.
+
+---
+
+## 7. Cierre de Turno (`Caja`)
+1. Antes de cerrar, revisa el aviso de **órdenes pendientes de pago** (`PENDIENTE_PAGO`).
+2. Captura el **conteo real de efectivo** (arqueo).
+3. Agrega notas si existe algún faltante o sobrante y presiona **Cerrar Turno**.
+4. Conserva el ticket de cierre para entrega de turno.
+
+---
+
+## Preguntas Frecuentes (FAQ)
+- **¿Por qué no puedo cancelar una orden?** Las cancelaciones requieren el PIN de un Gerente o Administrador.
+- **¿Se pierden las ventas si se va el internet?** No; se guardan localmente en IndexedDB y se envían automáticamente al volver la red.
+- **¿No llegan alertas sonoras de WhatsApp?** Presiona `🔔 Alertas` en la barra superior y verifica que el navegador no tenga silenciada la pestaña.
