@@ -51,7 +51,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-034](./TKT-034-contacto-desde-configuracion.md) | Datos de Contacto desde Configuración (Bot y Negocio Separados) | Fase 1 | Publicado (`v1.6.0`) |
 | [TKT-035](./TKT-035-menus-birria-y-molotes.md) | Nuevos Menús de Birria y Molotes y Extra Solo en Molotes | Fase 1 | Publicado (`v1.7.0`) |
 | [TKT-036](./TKT-036-impresion-bluetooth-android.md) | Impresión Térmica Bluetooth 58mm en Android PWA (Híbrido BLE + RawBT) | Fase 1 | Publicado (`v1.8.0`) |
-| [TKT-037](./TKT-037-paridad-bluetooth-finanzas-birria.md) | Paridad Exacta de Impresión Bluetooth 58mm con `finanzas-birria` (Auto + CP850 + Logo Raster) | Fase 1 | En Desarrollo |
+| [TKT-037](./TKT-037-paridad-bluetooth-finanzas-birria.md) | Paridad Exacta de Impresión Bluetooth 58mm con `finanzas-birria` (Auto + CP850 + Logo Raster) | Fase 1 | Documentado |
 
 ---
 

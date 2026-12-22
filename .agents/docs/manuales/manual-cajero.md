@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.8.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.8.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -74,13 +74,14 @@
 ---
 
 ## 6. Impresión Térmica (58mm / 80mm) y Bluetooth en Android
-- Perfil predeterminado: **58mm** (papel angosto con avance de rasgado manual `ESC d 4`). Perfil opcional: **80mm** (impresoras anchas con corte automático).
+- Perfil predeterminado: **58mm** (papel angosto con avance de rasgado manual `ESC d 4`), con **logo monocromático oficial** (*Birriería El Muñeco*) y codificación española **CP850** (`á, é, í, ó, ú, ñ, ¿, ¡`). Perfil opcional: **80mm** (impresoras anchas con corte automático).
 - Métodos disponibles en el panel **Impresora** (botón **`58mm`** en la pestaña **Órdenes**):
-  1. **Android Bluetooth / RawBT (SPP + BLE):** recomendado para impresoras térmicas genéricas en Android (`BlueTooth Printer`, `MPT-II`, `PT-210`, `XP-58`). Empareja tu impresora en Android, instálala en la app gratuita **RawBT** y el POS enviará el ticket ESC/POS directo sin diálogo del navegador.
-  2. **Bluetooth Directo (BLE):** imprime directo desde Chrome Android/Escritorio sin apps externas si tu impresora soporta **BLE GATT**. Pulsa **Conectar** una vez (requiere permiso de *Dispositivos cercanos* / *Ubicación* en Android) y verás el estado en vivo.
-  3. **USB Directo (WebSerial — Escritorio):** solo navegadores Chrome/Edge en PC/Mac.
-  4. **Diálogo del Navegador (HTML):** respaldo universal en cualquier dispositivo.
-- Usa el botón **Ticket de prueba** en el panel de impresora para validar tu conexión antes de abrir turno. Si la impresión automática al cobrar falla (por ejemplo si se desconectó el Bluetooth), aparece un aviso con botón rápido **Reimprimir ticket** en **Catálogo**.
+  1. **Auto (Bluetooth en Android / Navegador) — Predeterminado:** en Chrome Android imprime directo vía **Web Bluetooth (BLE)** sin apps externas; si la impresora aún no está vinculada abre el selector Bluetooth para elegir `"BlueTooth Printer"` y si se durmió la reconecta automáticamente antes de imprimir (en PC/Mac o navegadores sin BLE usa el diálogo del navegador).
+  2. **Bluetooth Directo (BLE):** fuerza impresión directa vía Web Bluetooth GATT en Android o Escritorio (con estado en vivo y botones **Conectar / Desconectar**).
+  3. **Android Bluetooth / RawBT (SPP):** respaldo opcional para impresoras Bluetooth Classic sin BLE mediante la app gratuita **RawBT**.
+  4. **USB Directo (WebSerial — Escritorio):** solo navegadores Chrome/Edge en PC/Mac.
+  5. **Diálogo del Navegador (HTML):** respaldo universal en cualquier dispositivo (también incluye el logo oficial del negocio).
+- Usa el botón **Ticket de prueba** en el panel de impresora para validar tu conexión antes de abrir turno. Si la impresión automática al cobrar falla (por ejemplo si se apagó o desconectó el Bluetooth), aparece un aviso con botón rápido **Reimprimir ticket** en **Catálogo**.
 
 ---
 
