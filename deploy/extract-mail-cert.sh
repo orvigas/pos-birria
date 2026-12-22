@@ -78,6 +78,9 @@ KEY_B64=$(jq -r --arg d "$MAIL_DOMAIN" '
 
 printf '%s' "$CERT_B64" | base64 -d >"$TMP_DIR/cert.pem"
 printf '%s' "$KEY_B64" | base64 -d >"$TMP_DIR/key.pem"
+[[ -s "$TMP_DIR/cert.pem" && -s "$TMP_DIR/key.pem" ]] || fail "certificado o llave vacíos tras decodificar base64 para $MAIL_DOMAIN"
+grep -q 'BEGIN CERTIFICATE' "$TMP_DIR/cert.pem" || fail "cert.pem decodificado no contiene un bloque PEM válido"
+grep -qE 'BEGIN ([A-Z0-9 ]+)?PRIVATE KEY' "$TMP_DIR/key.pem" || fail "key.pem decodificado no contiene una llave privada PEM válida"
 chmod 644 "$TMP_DIR/cert.pem"
 chmod 600 "$TMP_DIR/key.pem"
 
