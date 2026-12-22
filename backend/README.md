@@ -1,58 +1,75 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Backend — `pos-birria`
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST del POS de Birriería El Muñeco: **Laravel 13 + PHP 8.4 + FrankenPHP (Octane)**, **PostgreSQL 16** en 5FN y **Redis 7**. Sirve a la PWA (`frontend/`), a la landing (`landing/`) y al bot de WhatsApp.
 
-## About Laravel
+Todo se ejecuta en Docker: no necesitas PHP ni Composer en tu equipo. La documentación completa está en [`.agents/docs`](../.agents/docs/README.md).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Estructura
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+El código es un monolito modular en `app/Modules/<Modulo>`, con esquemas de PostgreSQL separados:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Módulo | Responsabilidad |
+|---|---|
+| `Seguridad` | Usuarios, roles, PIN, terminales y Web Push |
+| `Catalogo` | Horarios, menús, categorías, productos e imágenes |
+| `Configuracion` | Secciones y parámetros dinámicos |
+| `Pos` | Turnos de caja, órdenes, pagos, cancelaciones y Outbox |
+| `WhatsApp` | Bot con Meta Cloud API y cotización de envíos |
+| `Auditoria` | `audit_logs` y `correlation_id` |
+| `Recetas`, `Inventario` | Fase 2 |
+| `Finanzas` | Fase 3 |
 
-## Learning Laravel
+Los módulos de Fase 1 nunca dependen de Fase 2 o 3; se comunican mediante `pos.outbox_events`. Detalles en [módulos e independencia](../.agents/docs/arquitectura/modulos-e-independencia.md) y [modelo 5FN](../.agents/docs/base-de-datos/modelo-5fn.md).
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Desarrollo local
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Desde la raíz del repositorio:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env          # solo la primera vez
+docker compose up -d --build
+docker compose exec pos-api php artisan migrate
+docker compose exec pos-api php artisan db:seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+- API: `http://api.pos-birria.localhost/api/v1`
+- El código va dentro de la imagen: tras un cambio, reconstruye con `docker compose up -d --build pos-api pos-worker`.
 
-## Contributing
+## Pruebas y calidad
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Las pruebas usan PostgreSQL real (base `pos_birria_test`) y requieren la imagen de pruebas, que incluye las dependencias de desarrollo y `pcov`. La imagen de `pos-api` es de producción y no sirve para esto.
 
-## Code of Conduct
+Desde la raíz, con el stack levantado:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+# Crear o actualizar la imagen de pruebas (después de `docker compose build`)
+docker build -t pos-birria-pos-api-test -f backend/Dockerfile.test backend
 
-## Security Vulnerabilities
+# Atajo para ejecutar comandos con tu código actual
+run() { docker run --rm --network pos-birria_internal-network -v "$PWD/backend:/app" -w /app -e APP_ENV=testing pos-birria-pos-api-test "$@"; }
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+run php artisan test
+run php artisan test --filter=ConfiguracionApiTest
+run ./vendor/bin/pint --test
+run ./vendor/bin/phpstan analyse --memory-limit=1G
+```
 
-## License
+El CI ejecuta las mismas tres comprobaciones en cada push a `develop` y `main`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Comandos propios
+
+| Comando | Uso |
+|---|---|
+| `pos:bootstrap-admin` | Crea el primer administrador |
+| `pos:vapid-keys` | Genera las llaves de Web Push |
+| `pos:procesar-outbox-inventario` | Descuenta inventario desde el Outbox (programado cada minuto) |
+| `pos:purgar-comprobantes` | Elimina comprobantes vencidos (programado cada semana) |
+
+## Reglas al contribuir
+
+- **Octane:** no guardes estado por request en singletons ni propiedades estáticas.
+- **Transacciones:** cobros, cancelaciones y movimientos de caja van en `DB::transaction()`.
+- **Idempotencia:** las órdenes del POS usan `client_uuid`.
+- **Dinero:** nunca `float`; usa `NUMERIC(12,2)` y `bcmath`.
+- **Seeders:** usan `firstOrCreate` y no sobrescriben datos de producción. Para cambiar un valor existente, escribe una migración.
+- **Flujo:** cada cambio funcional parte de un ticket y una rama `feat/TKT-XXX-slug` desde `develop` (ver [`AGENTS.md`](../AGENTS.md)).

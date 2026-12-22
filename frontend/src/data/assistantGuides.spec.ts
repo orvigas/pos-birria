@@ -53,6 +53,11 @@ describe('assistantGuides', () => {
     const byBotCajero = searchAssistantGuides('teléfono del bot', 'admin', ['cajero'])
     expect(byBotCajero.some((g) => g.id === 'datos-contacto')).toBe(false)
 
+    const byExtra = searchAssistantGuides('consomé de cortesía', 'catalogo', ['cajero'])
+    const pasos = byExtra.find((g) => g.id === 'tomar-pedido-menu')?.steps.join(' ')
+    expect(pasos).toContain('consomé de cortesía (8 oz)')
+    expect(pasos).toContain('solo existe para molotes')
+
     const byMail = searchAssistantGuides('webmail correo', 'caja', ['cajero'])
     expect(byMail.some((g) => g.id === 'correo-corporativo')).toBe(true)
   })

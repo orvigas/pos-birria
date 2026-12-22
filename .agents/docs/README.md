@@ -14,8 +14,8 @@ Bienvenido al centro de documentación técnica, funcional y operativa de **Birr
 | **Base de Datos** | [modelo-5fn.md](./base-de-datos/modelo-5fn.md) | Diseño relacional completo hasta **Quinta Forma Normal (5FN)** con DDL de Fases 1, 2 y 3. |
 | **DevOps y CI/CD** | [github-y-cicd.md](./devops/github-y-cicd.md) | Flujo GitHub (`feat/* → develop → main`), imágenes base privadas en GHCR y protocolo de Release. |
 | **Producción VPS** | [despliegue-produccion.md](./devops/despliegue-produccion.md) | Despliegue en `/opt/pos-birria`, stack de correo (`--profile mail`), `schedule:run`, respaldos R2 y rollback. |
-| **Historia** | [historia-proyecto.md](./historia/historia-proyecto.md) | Evolución del sistema, decisiones de arquitectura e hitos (hasta `v1.6.0`). |
-| **Releases** | [CHANGELOG.md](./historia/CHANGELOG.md) | Registro oficial de cambios por versión (SemVer, `v0.1.0` → `v1.6.0`). |
+| **Historia** | [historia-proyecto.md](./historia/historia-proyecto.md) | Evolución del sistema, decisiones de arquitectura e hitos (hasta `v1.7.0`). |
+| **Releases** | [CHANGELOG.md](./historia/CHANGELOG.md) | Registro oficial de cambios por versión (SemVer, `v0.1.0` → `v1.7.0`). |
 | **Checkpoint** | [CHECKPOINT.md](./historia/CHECKPOINT.md) | Estado operativo en producción (9 contenedores), correo y checklist Go-Live. |
 | **Tickets** | [tickets/README.md](./tickets/README.md) | Plantilla e índice de tickets aprobados (`TKT-001` → `TKT-033`). |
 | **Manuales** | [manuales/README.md](./manuales/README.md) | Manuales de usuario por rol (`cajero`, `gerente`, `administrador`) y operación. |

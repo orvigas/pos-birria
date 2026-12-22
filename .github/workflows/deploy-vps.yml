@@ -51,7 +51,7 @@ jobs:
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.meta.outputs.sha }}
 
@@ -62,10 +62,10 @@ jobs:
           echo "sum=$SUM" >> "$GITHUB_OUTPUT"
 
       - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Login en GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -127,7 +127,7 @@ jobs:
 
       - name: Build & Push pos-birria-api-base
         if: steps.bases.outputs.api_rebuild == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile.base
@@ -140,7 +140,7 @@ jobs:
 
       - name: Build & Push pos-birria-frontend-base
         if: steps.bases.outputs.fe_rebuild == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile.base
@@ -153,7 +153,7 @@ jobs:
 
       - name: Build & Push pos-birria-landing-base
         if: steps.bases.outputs.land_rebuild == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./landing
           file: ./landing/Dockerfile.base
@@ -167,7 +167,7 @@ jobs:
       - name: Build & Push pos-birria-api
         id: build-api
         if: github.event_name != 'schedule'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
@@ -184,7 +184,7 @@ jobs:
       - name: Build & Push pos-birria-frontend (POS PWA /api/v1)
         id: build-frontend
         if: github.event_name != 'schedule'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
@@ -202,7 +202,7 @@ jobs:
       - name: Build & Push pos-birria-landing (Landing Pública /api/v1)
         id: build-landing
         if: github.event_name != 'schedule'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./landing
           file: ./landing/Dockerfile

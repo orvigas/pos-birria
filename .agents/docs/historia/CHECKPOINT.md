@@ -1,10 +1,10 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-21
-- **Versión en producción (`main`):** `v1.6.0`
-- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.6.0`)
+- **Versión en producción (`main`):** `v1.7.0`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.7.0`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
-- **Estado Go-Live:** **LISTO PARA CARGAR CATÁLOGO REAL Y COSTOS** (quedan solo 2 tareas operativas del usuario: PTR/rDNS en Hostinger y prueba física de impresora 58mm).
+- **Estado Go-Live:** **LISTO PARA CARGAR CATÁLOGO REAL Y COSTOS** (queda 1 tarea operativa del usuario: prueba física de impresora 58mm).
 
 ---
 
@@ -35,7 +35,7 @@
 
 ---
 
-## 2. Releases Completados (`v0.1.0` → `v1.6.0`)
+## 2. Releases Completados (`v0.1.0` → `v1.7.0`)
 - **`v0.1.0`–`v1.0.0`:** Fases 1, 1.5, 2 y 3 completas (Auth Sanctum/RBAC/PIN, Catálogo 5FN + Galería + Landing, Bot WhatsApp prepago/GPS/envíos, Configuración dinámica 5FN, Comprobantes WebP con zoom/rotación, Inventario/Recetas Outbox, Finanzas Mermas/Gastos y Dashboard P&L + CSV).
 - **`v1.1.0` (`TKT-026`–`TKT-029`):** Hardening (cobertura `pcov` + Vitest ≥ 95%, Playwright + k6 local, manuales por rol, asistente interactivo offline `minisearch` + `driver.js`).
 - **`v1.2.0` (`TKT-030`):** 3 imágenes base privadas en GHCR (`api-base`, `frontend-base`, `landing-base`) + caché de Composer en CI + fallback local `compose.yaml`.
@@ -43,11 +43,12 @@
 - **`v1.4.0` (`TKT-032`):** Migración a `@lucide/vue` e iconografía completa en los 14 componentes `.vue`.
 - **`v1.5.0`–`v1.5.1` (`TKT-033`):** Servidor de correo Stalwart v1 + SnappyMail, backup RocksDB, extractor TLS, cuentas de producción verificadas, cron `schedule:run`, fix `DELIVERY_ORIGIN_LNG` y sincronización documental total.
 - **`v1.6.0` (`TKT-034`):** teléfono del bot separado del contacto del negocio (`negocio.telefono_bot`), landing sin datos de contacto en el código y migración `2026_01_01_000014`.
+- **`v1.7.0` (`TKT-035`):** nuevos menús de Birria y Molotes, extra de queso solo en molotes (validado en servidor) y migración `2026_01_01_000015`.
 
 ---
 
 ## 3. Siguientes Pasos (Arranque Comercial)
-1. **PTR / rDNS en Hostinger (2 min):** pedir a soporte o configurar en hPanel (VPS → IP) que `179.236.68.95` apunte a `mail.birriaelmuneco.com` (evita que Gmail/Outlook envíen correos salientes a Spam).
+1. **PTR / rDNS en Hostinger:** ✅ Configurado. El 2026-12-21 el DNS autoritativo (`rdns1.hostinger.com`) ya responde `179.236.68.95 → mail.birriaelmuneco.com`; los resolutores públicos pueden mostrar el valor anterior hasta que venza su caché (TTL de hasta 24 h).
 2. **Carga del Catálogo Real y Costos:**
    - Limpiar (soft-delete) los 27 productos demo (conservando `SYS-CUSTOM` y `SYS-DELIVERY`).
    - Capturar en orden: **Insumos + Presentaciones + Costos → Productos + Precios + Menús/Horarios + Fotos → Recetas + Empaques por canal**.

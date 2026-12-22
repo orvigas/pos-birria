@@ -135,3 +135,7 @@
 - Se separó el número del bot de órdenes (`negocio.telefono_bot`) del contacto del negocio, que antes compartían `negocio.telefono_whatsapp`.
 - La landing dejó de tener teléfonos y correo de respaldo en el código.
 - La migración de datos usa los modelos Eloquent para conservar auditoría y solo reemplaza valores que seguían en su default anterior.
+
+### 2026-12-21 — Nuevos menús de Birria y Molotes (`TKT-035`, `v1.7.0`)
+- La migración `2026_01_01_000015` renombra productos conservando ids e imágenes y reaplica `BirriaCatalogoSeeder`, que sigue siendo la definición del catálogo.
+- Se descubrió que la API aceptaba cualquier modificador en cualquier producto; `CrearOrdenAction` ahora valida `producto_modificador`.

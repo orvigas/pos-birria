@@ -38,8 +38,8 @@ class BirriaCatalogoSeeder extends Seeder
 
         // 1. Horarios y días
         $horarioFinde = Horario::query()->updateOrCreate(
-            ['nombre' => 'Fin de semana (8:00-15:00)'],
-            ['hora_inicio' => '08:00:00', 'hora_fin' => '15:00:00', 'activo' => true],
+            ['nombre' => 'Fin de semana (8:30-15:00)'],
+            ['hora_inicio' => '08:30:00', 'hora_fin' => '15:00:00', 'activo' => true],
         );
         foreach ([6, 7] as $dia) {
             HorarioDia::query()->firstOrCreate(['horario_id' => $horarioFinde->id, 'dia_semana' => $dia]);
@@ -47,7 +47,7 @@ class BirriaCatalogoSeeder extends Seeder
 
         $horarioSemana = Horario::query()->updateOrCreate(
             ['nombre' => 'Martes a Viernes'],
-            ['hora_inicio' => '13:00:00', 'hora_fin' => '21:00:00', 'activo' => true],
+            ['hora_inicio' => '08:30:00', 'hora_fin' => '15:00:00', 'activo' => true],
         );
         foreach ([2, 3, 4, 5] as $dia) {
             HorarioDia::query()->firstOrCreate(['horario_id' => $horarioSemana->id, 'dia_semana' => $dia]);
@@ -66,42 +66,47 @@ class BirriaCatalogoSeeder extends Seeder
         $menuBirria->horarios()->syncWithoutDetaching([$horarioFinde->id]);
         $menuMolotes->horarios()->syncWithoutDetaching([$horarioSemana->id]);
 
-        // 3. Modificador: Queso extra ($5)
+        // 3. Modificador: Extra de queso ($5), disponible solo en los molotes
         $quesoExtra = Modificador::query()->updateOrCreate(
-            ['nombre' => 'Queso extra'],
+            ['nombre' => 'Extra de queso'],
             ['precio_extra_mxn' => '5.00', 'activo' => true],
         );
 
         // 4. Productos simples — Birria
         $productosBirria = [
-            ['nombre' => 'Taco de Birria', 'precio' => '32.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Quesabirria Individual', 'precio' => '38.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Orden de Quesabirrias', 'precio' => '95.00', 'cat' => 'Alimentos'], // simple (decisión confirmada)
-            ['nombre' => 'Consomé Chico', 'precio' => '30.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Consomé Grande', 'precio' => '55.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Consomé 1/2 Litro', 'precio' => '65.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Taco de Birria', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Quesabirria', 'precio' => '45.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Birria Grande', 'precio' => '115.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Birria Chica', 'precio' => '75.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Birriamen', 'precio' => '120.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Consomé (sin carne)', 'precio' => '45.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Orden de 3 Quesabirrias', 'precio' => '135.00', 'cat' => 'Alimentos', 'descripcion' => '3 quesabirrias con consomé de cortesía (8 oz).'],
             ['nombre' => 'Birria 1/2 Kilo', 'precio' => '240.00', 'cat' => 'Alimentos'],
             ['nombre' => 'Birria 1 Kilo', 'precio' => '460.00', 'cat' => 'Alimentos'],
         ];
 
         // 5. Productos simples — Molotes
         $productosMolotes = [
-            ['nombre' => 'Molote de Tinga', 'precio' => '30.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Molote de Papa con Chorizo', 'precio' => '30.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Molote de Quesillo', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Tinga de Pollo', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Picadillo', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Papas con Chorizo', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Setas', 'precio' => '30.00', 'cat' => 'Alimentos'],
             ['nombre' => 'Molote de Champiñones', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Huitlacoche', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Queso', 'precio' => '30.00', 'cat' => 'Alimentos'],
+            ['nombre' => 'Molote de Birria', 'precio' => '30.00', 'cat' => 'Alimentos'],
             ['nombre' => 'Molote de Rajas con Queso', 'precio' => '30.00', 'cat' => 'Alimentos'],
             ['nombre' => 'Molote de Requesón', 'precio' => '30.00', 'cat' => 'Alimentos'],
             ['nombre' => 'Molote de Chicharrón Prensado', 'precio' => '32.00', 'cat' => 'Alimentos'],
-            ['nombre' => 'Molote de Birria', 'precio' => '38.00', 'cat' => 'Alimentos'],
             ['nombre' => 'Molote Combinado', 'precio' => '35.00', 'cat' => 'Alimentos'],
         ];
 
         // 6. Bebidas deduplicadas (compartidas entre ambos menús)
         $bebidas = [
-            ['nombre' => 'Agua 1/2 Litro', 'precio' => '20.00', 'cat' => 'Bebidas'],
-            ['nombre' => 'Agua 1 Litro', 'precio' => '35.00', 'cat' => 'Bebidas'],
-            ['nombre' => 'Refresco', 'precio' => '28.00', 'cat' => 'Bebidas'],
+            ['nombre' => 'Refresco', 'precio' => '30.00', 'cat' => 'Bebidas'],
+            ['nombre' => 'Agua Fresca 1/2 Litro', 'precio' => '25.00', 'cat' => 'Bebidas'],
+            ['nombre' => 'Agua Fresca 1 Litro', 'precio' => '45.00', 'cat' => 'Bebidas'],
+            ['nombre' => 'Agua Natural 1/2 Litro', 'precio' => '15.00', 'cat' => 'Bebidas'],
             ['nombre' => 'Café de Olla', 'precio' => '25.00', 'cat' => 'Bebidas'],
         ];
 
@@ -109,8 +114,8 @@ class BirriaCatalogoSeeder extends Seeder
         $orden = 1;
 
         foreach ($productosBirria as $item) {
-            $p = $this->upsertProducto($item['nombre'], $item['precio'], TipoProducto::Simple, $categorias[$item['cat']]->id);
-            $p->modificadores()->syncWithoutDetaching([$quesoExtra->id]);
+            $p = $this->upsertProducto($item['nombre'], $item['precio'], TipoProducto::Simple, $categorias[$item['cat']]->id, $item['descripcion'] ?? null);
+            $p->modificadores()->detach($quesoExtra->id);
             $menuBirria->productos()->syncWithoutDetaching([$p->id => ['orden_display' => $orden++, 'activo' => true]]);
             $catalogo[$item['nombre']] = $p;
         }
@@ -125,50 +130,50 @@ class BirriaCatalogoSeeder extends Seeder
             $moloteIds[] = $p->id;
         }
 
-        $bebidaIds = [];
         foreach ($bebidas as $item) {
             $p = $this->upsertProducto($item['nombre'], $item['precio'], TipoProducto::Simple, $categorias[$item['cat']]->id);
             $menuBirria->productos()->syncWithoutDetaching([$p->id => ['orden_display' => $orden++, 'activo' => true]]);
             $menuMolotes->productos()->syncWithoutDetaching([$p->id => ['orden_display' => $ordenMolote++, 'activo' => true]]);
             $catalogo[$item['nombre']] = $p;
-            $bebidaIds[] = $p->id;
         }
 
         // 7. Combos (1 nivel plano: fijos + grupos elegibles)
         $registrarCombo = app(RegistrarComponentesComboAction::class);
 
         $paqueteFamiliar = $this->upsertProducto(
-            'Paquete Familiar 6 Quesabirrias + 1/2L Consomé',
-            '260.00',
+            'Festín Familiar: 6 Quesabirrias, 2 Consomés y 2 L de Agua',
+            '329.00',
             TipoProducto::Combo,
             $categorias['Promociones']->id,
+            '2 órdenes de 3 quesabirrias, cada una con su consomé de cortesía, y 2 aguas frescas de 1 litro.',
         );
         $menuBirria->productos()->syncWithoutDetaching([$paqueteFamiliar->id => ['orden_display' => $orden++, 'activo' => true]]);
         $registrarCombo->execute(
             combo: $paqueteFamiliar,
             componentesFijos: [
-                new ComboComponenteDTO($catalogo['Quesabirria Individual']->id, 6),
-                new ComboComponenteDTO($catalogo['Consomé 1/2 Litro']->id, 1),
+                new ComboComponenteDTO($catalogo['Orden de 3 Quesabirrias']->id, 2),
+                new ComboComponenteDTO($catalogo['Agua Fresca 1 Litro']->id, 2),
             ],
         );
 
         $comboPareja = $this->upsertProducto(
-            'Combo Pareja Birriera',
-            '210.00',
+            'Dúo Birriero: 2 Órdenes de Quesabirrias + 1 Taco',
+            '285.00',
             TipoProducto::Combo,
             $categorias['Promociones']->id,
+            '2 órdenes de 3 quesabirrias con su consomé de cortesía y 1 taco de birria.',
         );
         $menuBirria->productos()->syncWithoutDetaching([$comboPareja->id => ['orden_display' => $orden++, 'activo' => true]]);
         $registrarCombo->execute(
             combo: $comboPareja,
             componentesFijos: [
-                new ComboComponenteDTO($catalogo['Orden de Quesabirrias']->id, 2),
+                new ComboComponenteDTO($catalogo['Orden de 3 Quesabirrias']->id, 2),
                 new ComboComponenteDTO($catalogo['Taco de Birria']->id, 1),
             ],
         );
 
         $comboSemana = $this->upsertProducto(
-            'Combo Entre Semana',
+            'Antojo Entre Semana: 2 Molotes + Bebida',
             '80.00',
             TipoProducto::Combo,
             $categorias['Promociones']->id,
@@ -187,13 +192,16 @@ class BirriaCatalogoSeeder extends Seeder
                     nombre: 'Elige 1 Bebida',
                     cantidadRequerida: 1,
                     ordenDisplay: 2,
-                    opciones: array_map(fn (int $id): ComboGrupoOpcionDTO => new ComboGrupoOpcionDTO($id), $bebidaIds),
+                    opciones: array_map(
+                        fn (string $nombre): ComboGrupoOpcionDTO => new ComboGrupoOpcionDTO($catalogo[$nombre]->id),
+                        ['Refresco', 'Agua Fresca 1/2 Litro', 'Café de Olla'],
+                    ),
                 ),
             ],
         );
 
         $trioMolotes = $this->upsertProducto(
-            'Trío de Molotes',
+            'Tripleta Molotera: 3 Molotes a tu Gusto',
             '85.00',
             TipoProducto::Combo,
             $categorias['Promociones']->id,
@@ -212,7 +220,7 @@ class BirriaCatalogoSeeder extends Seeder
         );
     }
 
-    private function upsertProducto(string $nombre, string $precio, TipoProducto $tipo, int $categoriaId): Producto
+    private function upsertProducto(string $nombre, string $precio, TipoProducto $tipo, int $categoriaId, ?string $descripcion = null): Producto
     {
         $producto = Producto::query()->updateOrCreate(
             ['nombre' => $nombre],
@@ -221,6 +229,7 @@ class BirriaCatalogoSeeder extends Seeder
                 'precio_base_mxn' => $precio,
                 'tasa_iva' => '0.0000',
                 'activo' => true,
+                ...($descripcion !== null ? ['descripcion' => $descripcion] : []),
             ],
         );
 

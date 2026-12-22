@@ -1,6 +1,6 @@
 # Manuales de Usuario y Operación — `pos-birria`
 
-Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.6.0` en producción):
+Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.7.0` en producción):
 
 ## Manuales de Usuario por Rol
 - **[Manual del Cajero (`cajero`)](./manual-cajero.md):** Inicio de sesión, alertas push/sonoras, apertura/cierre de turno, catálogo agrupado por menú, cobro mixto, operación offline, validación de comprobantes WhatsApp (zoom/rotación), impresión térmica 58mm/80mm y correo corporativo.
