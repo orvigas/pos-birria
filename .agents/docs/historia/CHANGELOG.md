@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
 ### Added
 - (`TKT-F3-02`) Cierre de Fase 3 — Dashboard Financiero (P&L) y Exportación CSV sin migraciones nuevas: `GenerarResumenFinancieroAction` (cruce exacto `bcmath` de ventas cobradas, costo de insumos neto de reversos, utilidad bruta, mermas, gastos fijos/variables, utilidad neta, margen %, desglose por canal/método de pago y Top 10 productos), `ReporteFinancieroController` (`GET /api/v1/finanzas/reportes/resumen` con HATEOAS `links` y `GET /exportar-csv` `StreamedResponse` con BOM UTF-8 y sanitización contra formula injection) y vista `Admin → 📊 Reportes` (`ReportesPanel.vue`) en Tailwind puro.
 

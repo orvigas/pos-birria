@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-21
-- **Versión en producción (`main`):** `v0.8.0`
-- **Rama de desarrollo (`develop`):** incluye `TKT-F3-02` (Dashboard Financiero P&L y CSV — Cierre de Fase 3) listo para release `v1.0.0`
+- **Versión en producción (`main`):** `v1.0.0`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v1.0.0`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---

@@ -1,6 +1,6 @@
 # TKT-F3-02: Dashboard Financiero, Utilidad Real (P&L) y Exportación CSV (Cierre Fase 3 → `v1.0.0`)
 
-- **Estado:** Documentado (en `develop`, listo para release `v1.0.0`)
+- **Estado:** Publicado (`v1.0.0`)
 - **Fase:** Fase 3
 - **Módulos afectados:** `finanzas` (lectura sobre `pos`, `inventario`, `finanzas`), `frontend`
 - **Solicitado / Validado:** 2026-12-21
