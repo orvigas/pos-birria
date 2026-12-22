@@ -1,6 +1,6 @@
 # TKT-F3-01: Capa de Datos `finanzas` en 5FN — Mermas y Gastos (Fase 3 — Enchufable)
 
-- **Estado:** Documentado (en `develop`, listo para release `v0.8.0`)
+- **Estado:** Publicado (`v0.8.0`)
 - **Fase:** Fase 3
 - **Módulos afectados:** `finanzas`, `seguridad` (permisos RBAC), `inventario`, `recetas`, `pos`, `frontend`
 - **Solicitado / Validado:** 2026-12-21

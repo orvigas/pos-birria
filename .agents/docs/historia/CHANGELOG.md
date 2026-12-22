@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
 ### Added
 - (`TKT-F3-01`) Fase 3 — Esquema 5FN `finanzas` (9 tablas + 9 modelos Eloquent + `FinanzasBaseSeeder` incluido en `DatabaseSeeder` junto con `InventarioBaseSeeder`), permisos RBAC `finanzas.ver` y `finanzas.gestionar` para `administrador` y `gerente`, `RegistrarMermaAction` (mermas de insumo con conversión SI o de producto `simple` descontando receta en `inventario.movimientos` como `salida_merma` con costo `bcmath`), `RegistrarGastoAction` (gastos fijos/variables con retiro atómico opcional en `pos.caja_movimientos` vía `gasto_caja_movimientos`), API 100% RESTful Nivel 2.5 (`/api/v1/finanzas/catalogos`, `/mermas`, `/gastos` con HATEOAS `links`, paginación dual `page`/`cursor`, RFC 8288 `Link`, Weak `ETag`/`304`, `Location` y RFC 9457) y vista `Admin → 💸 Finanzas` (`FinanzasPanel.vue`).
 

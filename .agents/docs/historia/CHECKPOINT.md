@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-21
-- **Versión en producción (`main`):** `v0.7.0`
-- **Rama de desarrollo (`develop`):** incluye `TKT-F3-01` (Fase 3: Finanzas 5FN, API RESTful HATEOAS y UI de Mermas y Gastos) listo para release `v0.8.0`
+- **Versión en producción (`main`):** `v0.8.0`
+- **Rama de desarrollo (`develop`):** sincronizada con `main` (`v0.8.0`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 
 ---
