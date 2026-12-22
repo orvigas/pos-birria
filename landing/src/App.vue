@@ -43,7 +43,7 @@ const cfgNegocio = computed(() => catalogo.value.configuracion ?? {})
 const negocioNombre = computed(() => cfgNegocio.value['negocio.nombre'] || 'Birriería El Muñeco')
 const whatsappNumber = computed(() => cfgNegocio.value['negocio.telefono_whatsapp'] || DEFAULT_WHATSAPP_NUMBER)
 const telefonoDisplay = computed(() => cfgNegocio.value['negocio.telefono_display'] || '+52 735 278 2306')
-const correoDisplay = computed(() => cfgNegocio.value['negocio.correo'] || 'ordenes@birriaelmuneco.mx')
+const correoDisplay = computed(() => cfgNegocio.value['negocio.correo'] || 'ordenes@birriaelmuneco.com')
 const mapsEmbedUrl = computed(() => {
   const lat = cfgNegocio.value['negocio.latitud'] || '18.81823603166285'
   const lng = cfgNegocio.value['negocio.longitud'] || '-98.96914471124853'
