@@ -8,7 +8,7 @@
 
 1. **`feat/<TKT-XXX-descripcion>`**: Todo ticket aprobado se desarrolla en su propia rama saliendo de `develop`.
 2. **`develop`**: Rama de integración. Todo push/PR ejecuta `CI — pos-birria`.
-3. **`main`**: Rama de producción (`v0.1.0`, `v0.1.1`, `v0.2.0`). Solo recibe merges `--no-ff` desde `develop` con autorización explícita del usuario.
+3. **`main`**: Rama de producción (`v0.1.0` → `v1.0.0`). Solo recibe merges `--no-ff` desde `develop` con autorización explícita del usuario.
 
 ---
 
@@ -16,8 +16,8 @@
 
 1. **CI (`.github/workflows/ci.yml`) — 4 jobs en paralelo:**
    - `docker-validate`: `bash -n deploy/deploy.sh`, `bash -n deploy/backup.sh`, `docker compose config` (local y `deploy/compose.prod.yaml`).
-   - `backend`: PHP 8.4 + PostgreSQL 16 + Redis 7 → `pint --test`, `phpstan analyse` (Larastan nivel 6), `route:cache`, `php artisan test --stop-on-failure`.
-   - `frontend`: Node 22 → `npm ci`, `npm run typecheck`, `npm run build` (PWA Workbox), `npm test` (Vitest).
+   - `backend`: PHP 8.4 (`gd, exif, zip`, `coverage: pcov`) + PostgreSQL 16 + Redis 7 → `pint --test`, `phpstan analyse` (Larastan nivel 6), `route:cache`, `php artisan test --stop-on-failure` (reporte de cobertura `pcov`).
+   - `frontend`: Node 22 → `npm ci`, `npm run typecheck`, `npm run build` (PWA Workbox), `npm run test:coverage` (Vitest + umbral 95%).
    - `landing`: Node 22 → `npm ci`, `npm run typecheck`, `npm run build`, `npm test` (Vitest).
 2. **CD (`.github/workflows/deploy-vps.yml`) — Condicionado a `CI — pos-birria` exitoso en `main` (`workflow_run`):**
    - Construye y publica 3 imágenes inmutables por digest en **GHCR**: `pos-birria-api`, `pos-birria-frontend` y `pos-birria-landing` (ambos frontends con `VITE_API_BASE_URL=/api/v1`).

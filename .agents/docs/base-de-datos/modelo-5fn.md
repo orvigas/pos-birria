@@ -7,7 +7,7 @@ El diseño evita redundancias, anomalías de actualización, dependencias transi
 1. **Descomposición `Horario ↔ Menú ↔ Categoría ↔ Producto`:**
    - En lugar de una tabla ternaria `(horario_id, menu_id, producto_id)` o duplicar productos por turno, se usan tres relaciones binarias independientes: `catalogo.horario_menus`, `catalogo.menu_productos` y `catalogo.producto_categorias`. El `JOIN` reconstruye los productos activos por horario sin duplicar identidad en `catalogo.productos`.
 2. **Descomposición `Usuario ↔ Rol ↔ Permiso`:**
-   - `seguridad.usuario_roles` + `seguridad.rol_permisos` eliminan la dependencia de unión ternaria.
+   - Implementada mediante **Spatie Laravel-Permission** dentro del esquema `seguridad` (`seguridad.roles`, `seguridad.permissions`, `seguridad.model_has_roles`, `seguridad.model_has_permissions`, `seguridad.role_has_permissions`), eliminando la dependencia de unión ternaria.
 3. **Separación `Receta Base` vs `Empaque por Canal` (Fase 2):**
    - Los ingredientes de preparación dependen de `(receta_id, insumo_id)` (`recetas.receta_items`), mientras el embalaje depende de `(producto_id, canal_venta_id, insumo_id)` (`recetas.receta_empaque_canal`).
 4. **Separación `Conversiones Globales` vs `Presentaciones por Insumo` (Fase 2):**

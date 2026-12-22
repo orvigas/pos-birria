@@ -1,8 +1,13 @@
 # Manuales de Usuario y Operación — `pos-birria`
 
-Guías operativas activas de **Birriería El Muñeco POS PWA** (`v0.6.0` en producción):
+Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.0.0` en producción, hardening `v1.1.0` en `develop`):
 
-## Guías Disponibles
+## Manuales de Usuario por Rol
+- **[Manual del Cajero (`cajero`)](./manual-cajero.md):** Inicio de sesión, alertas push/sonoras, apertura/cierre de turno, catálogo agrupado por menú, cobro mixto, operación offline, validación de comprobantes WhatsApp (zoom/rotación) e impresión térmica 58mm/80mm.
+- **[Manual del Gerente (`gerente`)](./manual-gerente.md):** Todo lo de caja + autorizaciones con PIN, productos/precios/galería, inventario y compras con conversión SI, recetas y costeo, mermas/gastos y reportes financieros P&L con exportación CSV.
+- **[Manual del Administrador (`administrador`)](./manual-administrador.md):** Todo lo anterior + gestión de usuarios/roles/PIN, configuración dinámica por bloques (negocio, envíos, cuenta bancaria, retención de comprobantes) y operación de producción.
+
+## Guías Técnicas y de Operación
 - **Operación y Despliegue en Producción (VPS):** [despliegue-produccion.md](../devops/despliegue-produccion.md) — desmantelamiento, configuración `/opt/pos-birria`, CI/CD, respaldos offsite (`age` + R2) y rollback.
 - **Checkpoint y Continuidad:** [CHECKPOINT.md](../historia/CHECKPOINT.md) — estado actual de servicios, volúmenes y siguientes fases.
 - **Acceso a Producción:**
