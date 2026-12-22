@@ -2,14 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BLE_PRINTER_SERVICE_UUIDS,
   DEFAULT_BLE_CHUNK_SIZE,
+  DEFAULT_BLE_WRITE_CHUNK_SIZE,
   DEFAULT_PRINTER_SETTINGS,
   buildRawBtIntentUrl,
+  clearLogoRasterCache,
   conectarBluetooth,
   desconectarBluetooth,
+  encodeEscPosCP850,
   escapeHtml,
   extractMapsUrl,
   formatRow,
   generarEscPosTicket,
+  generarEscPosTicketConLogo,
   generarTicketPrueba,
   getBluetoothPrinterStatus,
   imprimirRawBt,
@@ -18,10 +22,12 @@ import {
   imprimirWebBluetooth,
   imprimirWebSerial,
   isAndroidDevice,
+  isMobileDevice,
   isWebBluetoothSupported,
   isWebSerialSupported,
   loadPrinterSettings,
   onBluetoothStatusChange,
+  rasterizarLogoEscPos,
   savePrinterSettings,
   uint8ArrayToBase64,
   wrapText,
@@ -151,6 +157,7 @@ describe('printer service', () => {
   beforeEach(() => {
     localStorage.clear()
     desconectarBluetooth()
+    clearLogoRasterCache()
     setNavigatorProp('bluetooth', undefined)
     setNavigatorProp('serial', undefined)
     setNavigatorProp('userAgent', originalUserAgent)
@@ -159,12 +166,16 @@ describe('printer service', () => {
 
   afterEach(() => {
     desconectarBluetooth()
+    clearLogoRasterCache()
   })
 
-  it('guarda y carga configuración de impresora validando los 4 métodos y bleChunkSize', () => {
+  it('guarda y carga configuración de impresora validando los 5 métodos y bleChunkSize', () => {
     expect(loadPrinterSettings()).toEqual(DEFAULT_PRINTER_SETTINGS)
+    expect(DEFAULT_PRINTER_SETTINGS.printMethod).toBe('auto')
+    expect(DEFAULT_BLE_CHUNK_SIZE).toBe(20)
+    expect(DEFAULT_BLE_WRITE_CHUNK_SIZE).toBe(64)
 
-    for (const method of ['html', 'bluetooth', 'rawbt', 'webserial'] as const) {
+    for (const method of ['auto', 'bluetooth', 'rawbt', 'webserial', 'html'] as const) {
       savePrinterSettings({
         ...DEFAULT_PRINTER_SETTINGS,
         paperWidth: '80mm',
@@ -188,18 +199,19 @@ describe('printer service', () => {
       JSON.stringify({ printMethod: 'invalido', bleChunkSize: 0, baudRate: 1234 }),
     )
     const fallback = loadPrinterSettings()
-    expect(fallback.printMethod).toBe('html')
-    expect(fallback.bleChunkSize).toBe(DEFAULT_BLE_CHUNK_SIZE)
+    expect(fallback.printMethod).toBe('auto')
+    expect(fallback.bleChunkSize).toBeUndefined()
     expect(fallback.baudRate).toBe(9600)
 
     localStorage.setItem('pos_birria_printer_settings_v1', '{json-roto')
     expect(loadPrinterSettings()).toEqual(DEFAULT_PRINTER_SETTINGS)
   })
 
-  it('detecta capacidades del dispositivo (WebBluetooth, WebSerial y Android)', () => {
+  it('detecta capacidades del dispositivo (WebBluetooth, WebSerial, Android y móvil)', () => {
     expect(isWebBluetoothSupported()).toBe(false)
     expect(isWebSerialSupported()).toBe(false)
     expect(isAndroidDevice()).toBe(false)
+    expect(isMobileDevice()).toBe(false)
 
     setNavigatorProp('bluetooth', { requestDevice: vi.fn() })
     setNavigatorProp('serial', { requestPort: vi.fn() })
@@ -211,6 +223,11 @@ describe('printer service', () => {
     expect(isWebBluetoothSupported()).toBe(true)
     expect(isWebSerialSupported()).toBe(true)
     expect(isAndroidDevice()).toBe(true)
+    expect(isMobileDevice()).toBe(true)
+
+    setNavigatorProp('userAgent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')
+    expect(isAndroidDevice()).toBe(false)
+    expect(isMobileDevice()).toBe(true)
   })
 
   it('sanitiza HTML, envuelve texto largo, formatea filas y extrae URLs de Maps', () => {
@@ -233,7 +250,29 @@ describe('printer service', () => {
     expect(extractMapsUrl(null)).toBeNull()
   })
 
-  it('genera ticket de prueba y bytes ESC/POS para 58mm y 80mm', () => {
+  it('codifica texto en CP850 (ESC t 2) preservando acentos, ñ, ¡, ¿ y °', () => {
+    const brand = encodeEscPosCP850('BIRRIERÍA EL MUÑECO')
+    expect(Array.from(brand)).toContain(0xd6) // Í
+    expect(Array.from(brand)).toContain(0xa5) // Ñ
+
+    const thanks = encodeEscPosCP850('¡Gracias!')
+    expect(thanks[0]).toBe(0xad) // ¡
+
+    const spanish = encodeEscPosCP850('áéíóúüñÁÉÍÓÚÜÑ¿¡°\u00a0')
+    expect(Array.from(spanish)).toEqual([
+      0xa0, 0x82, 0xa1, 0xa2, 0xa3, 0x81, 0xa4,
+      0xb5, 0x90, 0xd6, 0xe0, 0xe9, 0x9a, 0xa5,
+      0xa8, 0xad, 0xf8, 0x20,
+    ])
+
+    // Fallback NFD a ASCII y carácter fuera de rango
+    const fallback = encodeEscPosCP850('ç')
+    expect(fallback[0]).toBe('c'.charCodeAt(0))
+    // Emoji / Unicode no-CP850 en wrapText se sanitiza limpiamente
+    expect(wrapText('Birria 🌮', 20)).toEqual(['Birria'])
+  })
+
+  it('genera ticket de prueba y bytes ESC/POS CP850 para 58mm y 80mm', () => {
     const prueba = generarTicketPrueba()
     expect(prueba.folio).toBe('PRUEBA-001')
     expect(prueba.items.length).toBeGreaterThan(0)
@@ -245,6 +284,11 @@ describe('printer service', () => {
     })
     expect(bytes58).toBeInstanceOf(Uint8Array)
     expect(bytes58.length).toBeGreaterThan(50)
+    // ESC @ + ESC t 2 (CP850)
+    expect(Array.from(bytes58.slice(0, 5))).toEqual([0x1b, 0x40, 0x1b, 0x74, 0x02])
+    // Contiene ¡ (0xad) de "¡Gracias por su preferencia!" y é (0x82) de "Consomé"
+    expect(Array.from(bytes58)).toContain(0xad)
+    expect(Array.from(bytes58)).toContain(0x82)
 
     const bytes80 = generarEscPosTicket(ordenFixture, {
       ...DEFAULT_PRINTER_SETTINGS,
@@ -253,6 +297,91 @@ describe('printer service', () => {
       escPosFont: 'B',
     })
     expect(bytes80.length).toBeGreaterThan(50)
+  })
+
+  it('rasteriza logo SVG a GS v 0 con caché y cae limpiamente en error o sin canvas', async () => {
+    // En jsdom por defecto (sin canvas 2D) retorna vacío sin lanzar error
+    const emptyNoCanvas = await rasterizarLogoEscPos('/logo-ticket-lineart.svg', 16)
+    expect(emptyNoCanvas.length).toBe(0)
+
+    // Mock de canvas 2D + Image exitosa
+    const pixelData = new Uint8ClampedArray(16 * 16 * 4)
+    // Primer pixel negro opaco -> bit 0x80 en primer byte raster
+    pixelData[0] = 0
+    pixelData[1] = 0
+    pixelData[2] = 0
+    pixelData[3] = 255
+    // Segundo pixel blanco opaco -> bit 0
+    pixelData[4] = 255
+    pixelData[5] = 255
+    pixelData[6] = 255
+    pixelData[7] = 255
+
+    const mockCtx = {
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      getImageData: vi.fn(() => ({ data: pixelData })),
+    }
+    const origCreateElement = document.createElement.bind(document)
+    const createElSpy = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+      if (tag === 'canvas') {
+        return {
+          width: 0,
+          height: 0,
+          getContext: vi.fn(() => mockCtx),
+        } as unknown as HTMLCanvasElement
+      }
+      return origCreateElement(tag)
+    }) as typeof document.createElement)
+
+    const OriginalImage = globalThis.Image
+    class MockImageSuccess {
+      crossOrigin = ''
+      onload: (() => void) | null = null
+      onerror: ((err: unknown) => void) | null = null
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    globalThis.Image = MockImageSuccess as unknown as typeof Image
+
+    try {
+      const raster = await rasterizarLogoEscPos('/logo-ticket-lineart.svg', 16)
+      // GS v 0 m xL xH yL yH = 0x1d 0x76 0x30 0x00 0x02 0x00 0x10 0x00
+      expect(Array.from(raster.slice(0, 8))).toEqual([0x1d, 0x76, 0x30, 0x00, 2, 0, 16, 0])
+      expect(raster[8]).toBe(0x80)
+      expect(raster.length).toBe(8 + 2 * 16)
+
+      // Segunda llamada usa caché (no vuelve a invocar getImageData)
+      const cached = await rasterizarLogoEscPos('/logo-ticket-lineart.svg', 16)
+      expect(cached).toBe(raster)
+      expect(mockCtx.getImageData).toHaveBeenCalledTimes(1)
+
+      // generarEscPosTicketConLogo antepone initCenter + raster + LF
+      const fullWithLogo = await generarEscPosTicketConLogo(ordenFixture, DEFAULT_PRINTER_SETTINGS, '/logo-ticket-lineart.svg')
+      expect(Array.from(fullWithLogo.slice(0, 8))).toEqual([0x1b, 0x40, 0x1b, 0x74, 0x02, 0x1b, 0x61, 0x01])
+      expect(Array.from(fullWithLogo.slice(8, 12))).toEqual([0x1d, 0x76, 0x30, 0x00])
+
+      // Error al cargar imagen retorna Uint8Array(0) sin lanzar
+      clearLogoRasterCache()
+      class MockImageError {
+        crossOrigin = ''
+        onload: (() => void) | null = null
+        onerror: ((err: unknown) => void) | null = null
+        set src(_value: string) {
+          queueMicrotask(() => this.onerror?.(new Error('404')))
+        }
+      }
+      globalThis.Image = MockImageError as unknown as typeof Image
+      const failed = await rasterizarLogoEscPos('/missing.svg', 16)
+      expect(failed.length).toBe(0)
+      const fallbackTicket = await generarEscPosTicketConLogo(ordenFixture, DEFAULT_PRINTER_SETTINGS, '/missing.svg')
+      expect(fallbackTicket).toEqual(generarEscPosTicket(ordenFixture, DEFAULT_PRINTER_SETTINGS))
+    } finally {
+      globalThis.Image = OriginalImage
+      createElSpy.mockRestore()
+    }
   })
 
   it('convierte Uint8Array a Base64 de forma segura y construye Intent URI oficial de RawBT', () => {
@@ -291,55 +420,107 @@ describe('printer service', () => {
     expect(failRes.message).toContain('Intent bloqueado')
   })
 
-  it('conecta, descubre características, imprime en chunks y desconecta vía Web Bluetooth BLE', async () => {
+  it('auto-conecta, auto-reconecta, prioriza write (64 B) sobre writeWithoutResponse (20 B) y maneja cancelación BLE', async () => {
     // Sin soporte en navegador
     await expect(conectarBluetooth()).rejects.toThrow(/no soporta Web Bluetooth/i)
     const noSupportPrint = await imprimirWebBluetooth(ordenFixture)
     expect(noSupportPrint.ok).toBe(false)
     expect(noSupportPrint.methodUsed).toBe('bluetooth')
 
-    // Con soporte pero sin conectar
-    const mock1 = createMockBleDevice({ name: 'MPT-II BLE' })
+    // Usuario cancela el selector Bluetooth (NotFoundError) -> error claro sin fallback
+    const cancelErr = Object.assign(new Error('User cancelled'), { name: 'NotFoundError' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockRejectedValue(cancelErr) })
+    const cancelRes = await imprimirWebBluetooth(ordenFixture)
+    expect(cancelRes).toEqual({
+      ok: false,
+      methodUsed: 'bluetooth',
+      fallbackUsed: false,
+      message: 'Selección de impresora Bluetooth cancelada.',
+    })
+
+    // Error genérico de conexión BLE durante auto-conexión
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockRejectedValue(new Error('Bluetooth apagado')) })
+    const errConnRes = await imprimirWebBluetooth(ordenFixture)
+    expect(errConnRes.ok).toBe(false)
+    expect(errConnRes.message).toContain('Bluetooth apagado')
+
+    // Auto-conexión directa al imprimir (sin llamar conectarBluetooth() antes) + prioridad write (64 B)
+    const mock1 = createMockBleDevice({ name: 'BlueTooth Printer' })
     const requestDevice = vi.fn().mockResolvedValue(mock1.device)
     setNavigatorProp('bluetooth', { requestDevice })
 
-    const notConnected = await imprimirWebBluetooth(ordenFixture)
-    expect(notConnected.ok).toBe(false)
-    expect(notConnected.message).toContain('no conectada')
-
-    // Conectar exitosamente
-    const status = await conectarBluetooth()
-    expect(requestDevice).toHaveBeenCalledWith({
-      acceptAllDevices: true,
-      optionalServices: [...BLE_PRINTER_SERVICE_UUIDS],
-    })
-    expect(status).toEqual({
-      supported: true,
-      connected: true,
-      deviceName: 'MPT-II BLE',
-    })
-    expect(getBluetoothPrinterStatus()).toEqual(status)
-
-    // Imprimir en chunks con writeValueWithoutResponse
+    const writeWithResp = mock1.chars[0].writeValueWithResponse as ReturnType<typeof vi.fn>
     const writeNoResp = mock1.chars[0].writeValueWithoutResponse as ReturnType<typeof vi.fn>
-    const res = await imprimirWebBluetooth(
+    const autoConnRes = await imprimirWebBluetooth(
       ordenFixture,
-      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth', bleChunkSize: 20 },
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth' },
       { chunkDelayMs: 0 },
     )
-    expect(res.ok).toBe(true)
-    expect(res.methodUsed).toBe('bluetooth')
-    expect(res.fallbackUsed).toBe(false)
-    expect(writeNoResp.mock.calls.length).toBeGreaterThan(3)
-    for (const [chunk] of writeNoResp.mock.calls) {
-      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(20)
+    expect(autoConnRes.ok).toBe(true)
+    expect(autoConnRes.methodUsed).toBe('bluetooth')
+    expect(autoConnRes.fallbackUsed).toBe(false)
+    expect(requestDevice).toHaveBeenCalledTimes(1)
+    expect(writeWithResp).toHaveBeenCalled()
+    expect(writeNoResp).not.toHaveBeenCalled()
+    for (const [chunk] of writeWithResp.mock.calls) {
+      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(64)
     }
+    expect((writeWithResp.mock.calls[0][0] as Uint8Array).length).toBe(64)
 
-    // Evento gattserverdisconnected limpia estado
+    // Evento gattserverdisconnected limpia characteristic pero mantiene dispositivo en caché para auto-reconexión
     mock1.gatt.connected = false
     mock1.device.emit('gattserverdisconnected')
     expect(getBluetoothPrinterStatus().connected).toBe(false)
     expect(getBluetoothPrinterStatus().deviceName).toBeNull()
+
+    // Siguiente impresión auto-reconecta con gatt.connect() SIN reabrir requestDevice
+    mock1.gatt.connect.mockClear()
+    const autoReconnRes = await imprimirWebBluetooth(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth' },
+      { chunkDelayMs: 0 },
+    )
+    expect(autoReconnRes.ok).toBe(true)
+    expect(requestDevice).toHaveBeenCalledTimes(1)
+    expect(mock1.gatt.connect).toHaveBeenCalledTimes(1)
+    expect(getBluetoothPrinterStatus().connected).toBe(true)
+
+    // Si al auto-reconectar ya no existe característica escribible -> limpia conexión y reporta error
+    mock1.gatt.connected = false
+    mock1.device.emit('gattserverdisconnected')
+    mock1.service.getCharacteristics.mockResolvedValueOnce([])
+    const lostCharRes = await imprimirWebBluetooth(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth' },
+      { chunkDelayMs: 0 },
+    )
+    expect(lostCharRes.ok).toBe(false)
+    expect(lostCharRes.message).toContain('al reconectar')
+    expect(getBluetoothPrinterStatus().connected).toBe(false)
+
+    // Si solo soporta writeWithoutResponse -> usa writeValueWithoutResponse con chunks de 20 bytes por defecto
+    desconectarBluetooth()
+    const writeOnlyNoResp = vi.fn().mockResolvedValue(undefined)
+    const mockNoResp = createMockBleDevice({
+      name: 'MPT-II BLE',
+      characteristics: [
+        {
+          properties: { writeWithoutResponse: true, write: false },
+          writeValueWithoutResponse: writeOnlyNoResp,
+        },
+      ],
+    })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockNoResp.device) })
+    const noRespRes = await imprimirWebBluetooth(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth' },
+      { chunkDelayMs: 0 },
+    )
+    expect(noRespRes.ok).toBe(true)
+    expect(writeOnlyNoResp.mock.calls.length).toBeGreaterThan(3)
+    for (const [chunk] of writeOnlyNoResp.mock.calls) {
+      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(20)
+    }
   })
 
   it('soporta fallback de descubrimiento BLE por UUID, writeValueWithResponse, writeValue y errores BLE', async () => {
@@ -431,6 +612,46 @@ describe('printer service', () => {
     expect(imprimirTicketHtml(ordenFixture, { ...DEFAULT_PRINTER_SETTINGS, paperWidth: '58mm' })).toBe(true)
     expect(imprimirTicketHtml(ordenFixture, { ...DEFAULT_PRINTER_SETTINGS, paperWidth: '80mm' })).toBe(true)
     expect(writeDoc).toHaveBeenCalledTimes(2)
+    expect(writeDoc.mock.calls[0][0]).toContain('/logo-ticket-lineart.svg')
+
+    // Modo 'auto' en escritorio (sin móvil) -> usa HTML
+    const autoDesktopRes = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'auto',
+    })
+    expect(autoDesktopRes.ok).toBe(true)
+    expect(autoDesktopRes.methodUsed).toBe('html')
+    expect(autoDesktopRes.fallbackUsed).toBe(false)
+
+    // Modo 'auto' en escritorio con popup bloqueado -> ok: false
+    openSpy.mockReturnValueOnce(null)
+    const autoBlockedRes = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'auto',
+    })
+    expect(autoBlockedRes.ok).toBe(false)
+    expect(autoBlockedRes.methodUsed).toBe('html')
+
+    // Modo 'auto' en Android + Web Bluetooth -> usa Bluetooth BLE directamente sin abrir diálogo HTML
+    openSpy.mockClear()
+    setNavigatorProp(
+      'userAgent',
+      'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36',
+    )
+    const mockAutoBle = createMockBleDevice({ name: 'BlueTooth Printer' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockAutoBle.device) })
+    const autoAndroidRes = await imprimirTicket(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'auto' },
+      { bleChunkDelayMs: 0 },
+    )
+    expect(autoAndroidRes.ok).toBe(true)
+    expect(autoAndroidRes.methodUsed).toBe('bluetooth')
+    expect(autoAndroidRes.fallbackUsed).toBe(false)
+    expect(openSpy).not.toHaveBeenCalled()
+    desconectarBluetooth()
+    setNavigatorProp('bluetooth', undefined)
+    setNavigatorProp('userAgent', originalUserAgent)
 
     // Popup bloqueado en HTML
     openSpy.mockReturnValueOnce(null)

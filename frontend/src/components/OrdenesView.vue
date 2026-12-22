@@ -364,8 +364,9 @@ async function sincronizarAhora(): Promise<void> {
             class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
             @change="updatePrinterSettings"
           >
-            <option value="rawbt">Android Bluetooth / RawBT (SPP + BLE)</option>
+            <option value="auto">Auto (Bluetooth en Android / Navegador)</option>
             <option value="bluetooth">Bluetooth Directo (BLE)</option>
+            <option value="rawbt">Android Bluetooth / RawBT (SPP + BLE)</option>
             <option value="webserial">USB Directo (WebSerial — Escritorio)</option>
             <option value="html">Diálogo del Navegador (HTML)</option>
           </select>
@@ -408,7 +409,7 @@ async function sincronizarAhora(): Promise<void> {
 
       <!-- Controles y guía contextual por método -->
       <div
-        v-if="printerSettings.printMethod === 'bluetooth'"
+        v-if="printerSettings.printMethod === 'bluetooth' || (printerSettings.printMethod === 'auto' && webBluetoothSupported)"
         class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-950/70 p-3"
       >
         <div class="space-y-0.5">
@@ -426,7 +427,7 @@ async function sincronizarAhora(): Promise<void> {
               Este navegador no soporta Web Bluetooth. En Android usa Chrome o cambia a <strong>RawBT</strong>.
             </template>
             <template v-else>
-              En Android activa Ubicación y permiso de Dispositivos cercanos. Si tu impresora es Bluetooth Classic (SPP, ej. <em>BlueTooth Printer</em>) y no aparece o falla aquí, usa <strong>Android Bluetooth / RawBT</strong>.
+              Al imprimir en <strong>Auto</strong> (Android) o <strong>Bluetooth Directo (BLE)</strong>, Chrome abrirá el selector automáticamente y reconectará si la impresora entra en reposo. Si tu impresora es solo Classic SPP sin BLE, cambia a <strong>Android Bluetooth / RawBT</strong>.
             </template>
           </p>
         </div>
