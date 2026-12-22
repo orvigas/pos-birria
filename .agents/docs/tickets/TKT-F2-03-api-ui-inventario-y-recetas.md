@@ -1,6 +1,6 @@
 # TKT-F2-03: API RESTful (HATEOAS + Paginación) y UI Admin de Inventario y Recetas (Fase 2)
 
-- **Estado:** Documentado (en `develop`, listo para release `v0.7.0`)
+- **Estado:** Publicado (`v0.7.0`)
 - **Fase:** Fase 2
 - **Módulos afectados:** `seguridad` (permisos RBAC), `inventario`, `recetas`, `frontend`
 - **Solicitado / Validado:** 2026-12-21
