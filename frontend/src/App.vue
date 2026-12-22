@@ -1,5 +1,17 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  Bell,
+  BellRing,
+  BookOpen,
+  CircleHelp,
+  ClipboardList,
+  LogOut,
+  Settings,
+  Store,
+  Wifi,
+  WifiOff,
+} from 'lucide-vue-next'
 import AdminView from './components/AdminView.vue'
 import AssistantDrawer from './components/AssistantDrawer.vue'
 import CajaView from './components/CajaView.vue'
@@ -161,47 +173,67 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-birria-guinda-dark via-stone-950 to-stone-950 text-stone-100">
-    <header class="border-b border-birria-ambar/20 bg-stone-950/80 px-4 py-3 backdrop-blur">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-widest text-birria-dorado">
-            {{ negocioNombre }}
-          </p>
-          <p class="text-sm font-bold text-stone-100">POS PWA Offline-First</p>
+  <div
+    class="relative min-h-screen text-stone-100"
+    :class="!auth.isAuthenticated ? 'overflow-hidden' : 'bg-gradient-to-b from-birria-guinda-dark via-stone-950 to-stone-950'"
+    :style="!auth.isAuthenticated ? 'background: radial-gradient(circle at 50% 35%, #7c1414 0%, #490808 55%, #1a0505 100%)' : undefined"
+  >
+    <div
+      v-if="!auth.isAuthenticated"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 bg-repeat opacity-15"
+      style="background-image: url('/fondo-birria.webp'); background-size: 240px auto"
+    />
+    <header class="relative z-10 border-b border-birria-ambar/20 bg-stone-950/80 px-4 py-3 backdrop-blur">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div class="flex items-center gap-2.5">
+          <img
+            src="/logo-birria.webp"
+            alt="Birriería El Muñeco"
+            class="h-10 w-auto shrink-0 object-contain"
+          />
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-birria-dorado">
+              {{ negocioNombre }}
+            </p>
+            <p class="text-sm font-bold text-stone-100">POS PWA Offline-First</p>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
-          <nav v-if="auth.isAuthenticated" class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <nav v-if="auth.isAuthenticated" class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               data-tour="nav-caja"
-              class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'caja' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'caja'"
             >
-              Caja
+              <Store class="h-4 w-4 shrink-0" />
+              <span>Caja</span>
             </button>
             <button
               type="button"
               data-tour="nav-catalogo"
-              class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'catalogo' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'catalogo'"
             >
-              Catálogo
+              <BookOpen class="h-4 w-4 shrink-0" />
+              <span>Catálogo</span>
             </button>
             <button
               type="button"
               data-tour="nav-ordenes"
-              class="relative min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="relative inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'ordenes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'ordenes'"
             >
-              Órdenes{{ ordenes.pendientesCount > 0 ? ` (${ordenes.pendientesCount})` : '' }}
+              <ClipboardList class="h-4 w-4 shrink-0" />
+              <span>Órdenes{{ ordenes.pendientesCount > 0 ? ` (${ordenes.pendientesCount})` : '' }}</span>
               <span
                 v-if="waPendientesCount > 0"
-                class="ml-1.5 inline-flex items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-stone-950 animate-pulse"
+                class="ml-0.5 inline-flex items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-stone-950 animate-pulse"
                 title="Pedidos pendientes de WhatsApp"
               >
                 WA {{ waPendientesCount }}
@@ -218,11 +250,12 @@ onUnmounted(() => {
               "
               type="button"
               data-tour="nav-admin"
-              class="min-h-11 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
               :class="activeTab === 'admin' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
               @click="activeTab = 'admin'"
             >
-              Admin
+              <Settings class="h-4 w-4 shrink-0" />
+              <span>Admin</span>
             </button>
           </nav>
 
@@ -231,7 +264,8 @@ onUnmounted(() => {
             class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
             :class="system.isOnline ? 'border border-emerald-700/50 bg-emerald-950 text-emerald-300' : 'border border-amber-700/50 bg-amber-950 text-amber-300'"
           >
-            <span class="h-2 w-2 rounded-full" :class="system.isOnline ? 'bg-emerald-400' : 'bg-amber-400'" />
+            <Wifi v-if="system.isOnline" class="h-3.5 w-3.5 shrink-0" />
+            <WifiOff v-else class="h-3.5 w-3.5 shrink-0" />
             {{ system.isOnline ? 'En línea' : 'Offline' }}
           </span>
 
@@ -241,12 +275,14 @@ onUnmounted(() => {
               type="button"
               data-tour="btn-alertas"
               :disabled="pushBusy"
-              class="min-h-11 rounded-xl border px-3 text-xs font-semibold cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold cursor-pointer"
               :class="pushActive ? 'border-emerald-700/60 bg-emerald-950/80 text-emerald-300' : 'border-amber-600/60 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60'"
               :title="pushActive ? 'Notificaciones Push activas' : 'Activar alertas Web Push para pedidos WhatsApp'"
               @click="activarAlertasPush"
             >
-              {{ pushActive ? '🔔 Activas' : '🔔 Alertas' }}
+              <BellRing v-if="pushActive" class="h-4 w-4 shrink-0" />
+              <Bell v-else class="h-4 w-4 shrink-0" />
+              <span>{{ pushActive ? 'Activas' : 'Alertas' }}</span>
             </button>
             <span class="hidden text-xs text-stone-300 md:inline">
               {{ auth.usuario?.nombre }} · {{ auth.terminal?.codigo }}
@@ -254,10 +290,11 @@ onUnmounted(() => {
             <button
               type="button"
               :disabled="auth.loading"
-              class="min-h-11 rounded-xl border border-stone-700 bg-stone-900 px-3.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
               @click="auth.logout"
             >
-              Salir
+              <LogOut class="h-4 w-4 shrink-0" />
+              <span>Salir</span>
             </button>
           </template>
         </div>
@@ -279,8 +316,9 @@ onUnmounted(() => {
     >
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/50 bg-emerald-950/90 px-4 py-3 text-sm text-emerald-100 shadow-lg">
         <div>
-          <p class="font-bold text-emerald-300">
-            🔔 Nuevo pedido de WhatsApp ({{ waPendientesCount }} pendiente{{ waPendientesCount === 1 ? '' : 's' }})
+          <p class="inline-flex items-center gap-1.5 font-bold text-emerald-300">
+            <BellRing class="h-4 w-4 shrink-0" />
+            <span>Nuevo pedido de WhatsApp ({{ waPendientesCount }} pendiente{{ waPendientesCount === 1 ? '' : 's' }})</span>
           </p>
           <p class="text-xs text-emerald-100/90">
             {{ waBannerOrden.folio }} · {{ waBannerOrden.referencia_cliente || 'Cliente WhatsApp' }} · ${{ waBannerOrden.total_mxn }} MXN
@@ -305,7 +343,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <main class="mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
+    <main class="relative z-10 mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
       <LoginView v-if="!auth.isAuthenticated" />
       <CajaView v-else-if="activeTab === 'caja'" />
       <CatalogoView v-else-if="activeTab === 'catalogo'" />
@@ -320,7 +358,8 @@ onUnmounted(() => {
       aria-label="Abrir ayuda interactiva"
       @click="assistantOpen = true"
     >
-      ? Ayuda
+      <CircleHelp class="h-4 w-4 shrink-0" />
+      <span>Ayuda</span>
     </button>
 
     <AssistantDrawer

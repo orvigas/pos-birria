@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { AlertTriangle } from 'lucide-vue-next'
 import { fetchOrderAlerts } from '../services/notifications'
 import { useAuthStore } from '../stores/auth'
 import { calcularDiferenciaMxn, useCajaStore } from '../stores/caja'
@@ -247,9 +248,10 @@ async function handleCerrarTurno() {
           <h3 class="text-base font-bold text-stone-100">Arqueo y Cierre de Turno</h3>
           <p
             v-if="pendientesPagoWhatsapp > 0"
-            class="mt-3 rounded-xl border border-amber-600/70 bg-amber-950/70 px-3 py-2 text-xs font-semibold text-amber-200"
+            class="mt-3 flex items-start gap-2 rounded-xl border border-amber-600/70 bg-amber-950/70 px-3 py-2 text-xs font-semibold text-amber-200"
           >
-            ⚠️ Hay {{ pendientesPagoWhatsapp }} comprobante(s) de WhatsApp pendiente(s) de validar en este turno. Revísalo(s) en la pestaña Órdenes antes de cerrar caja.
+            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            <span>Hay {{ pendientesPagoWhatsapp }} comprobante(s) de WhatsApp pendiente(s) de validar en este turno. Revísalo(s) en la pestaña Órdenes antes de cerrar caja.</span>
           </p>
           <form class="mt-4 space-y-3" @submit.prevent="handleCerrarTurno">
             <input

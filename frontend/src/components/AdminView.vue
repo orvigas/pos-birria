@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import {
+  BarChart3,
+  BookOpen,
+  Package,
+  Settings,
+  Star,
+  Wallet,
+} from 'lucide-vue-next'
 import { useAdminStore, type AdminProducto, type AdminUsuario } from '../stores/admin'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
@@ -181,38 +189,42 @@ async function submitUsuario(): Promise<void> {
         <button
           v-if="auth.hasPermission('inventario.ver')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'inventario' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'inventario'"
         >
-          📦 Inventario
+          <Package class="h-4 w-4 shrink-0" />
+          <span>Inventario</span>
         </button>
         <button
           v-if="auth.hasPermission('recetas.gestionar')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'recetas' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'recetas'"
         >
-          📖 Recetas
+          <BookOpen class="h-4 w-4 shrink-0" />
+          <span>Recetas</span>
         </button>
         <button
           v-if="auth.hasPermission('finanzas.ver')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'finanzas' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'finanzas'"
         >
-          💸 Finanzas
+          <Wallet class="h-4 w-4 shrink-0" />
+          <span>Finanzas</span>
         </button>
         <button
           v-if="auth.hasPermission('finanzas.ver')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'reportes' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'reportes'"
         >
-          📊 Reportes
+          <BarChart3 class="h-4 w-4 shrink-0" />
+          <span>Reportes</span>
         </button>
         <button
           v-if="auth.hasPermission('seguridad.usuarios.gestionar')"
@@ -226,11 +238,12 @@ async function submitUsuario(): Promise<void> {
         <button
           v-if="auth.hasPermission('configuracion.gestionar')"
           type="button"
-          class="min-h-10 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
           :class="subTab === 'configuracion' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
           @click="subTab = 'configuracion'"
         >
-          ⚙️ Configuración
+          <Settings class="h-4 w-4 shrink-0" />
+          <span>Configuración</span>
         </button>
       </div>
     </div>
@@ -384,7 +397,10 @@ async function submitUsuario(): Promise<void> {
               >
                 Usar default
               </button>
-              <span v-else class="rounded bg-birria-guinda px-2 py-1 font-bold text-amber-100">★ Default</span>
+              <span v-else class="inline-flex items-center gap-1 rounded bg-birria-guinda px-2 py-1 font-bold text-amber-100">
+                <Star class="h-3 w-3 shrink-0 fill-amber-300 text-amber-300" />
+                <span>Default</span>
+              </span>
               <button type="button" class="text-red-400 hover:underline cursor-pointer" @click="onEliminarImagen(img.id)">Quitar</button>
             </div>
           </div>

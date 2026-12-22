@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  MapPin,
+  Printer,
+  Receipt,
+  X,
+} from 'lucide-vue-next'
 import ComprobanteViewer from './ComprobanteViewer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
@@ -217,10 +225,11 @@ async function sincronizarAhora(): Promise<void> {
         </button>
         <button
           type="button"
-          class="min-h-11 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-amber-200 cursor-pointer"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-amber-200 cursor-pointer"
           @click="showPrinterConfig = !showPrinterConfig"
         >
-          🖨️ {{ printerSettings.paperWidth }}
+          <Printer class="h-4 w-4 shrink-0" />
+          <span>{{ printerSettings.paperWidth }}</span>
         </button>
         <button
           type="button"
@@ -362,9 +371,10 @@ async function sincronizarAhora(): Promise<void> {
             :href="extractMapsUrl(orden.notas) ?? '#'"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex min-h-8 items-center rounded-lg border border-emerald-700/60 bg-emerald-950/70 px-2.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-900/70"
+            class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-700/60 bg-emerald-950/70 px-2.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-900/70"
           >
-            📍 Abrir en Maps
+            <MapPin class="h-3.5 w-3.5 shrink-0" />
+            <span>Abrir en Maps</span>
           </a>
         </div>
 
@@ -372,10 +382,11 @@ async function sincronizarAhora(): Promise<void> {
           <button
             v-if="orden.estado?.codigo === 'PENDIENTE_PAGO'"
             type="button"
-            class="min-h-10 rounded-xl bg-amber-500 px-3.5 text-xs font-extrabold text-stone-950 hover:bg-amber-400 cursor-pointer"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 text-xs font-extrabold text-stone-950 hover:bg-amber-400 cursor-pointer"
             @click="abrirValidacion(orden)"
           >
-            🧾 Validar comprobante
+            <Receipt class="h-4 w-4 shrink-0" />
+            <span>Validar comprobante</span>
           </button>
           <button
             v-if="orden.estado?.codigo === 'ABIERTA' || orden.estado?.codigo === 'EN_COCINA'"
@@ -424,16 +435,18 @@ async function sincronizarAhora(): Promise<void> {
               </span>
             </p>
           </div>
-          <button type="button" class="text-xs text-stone-400 hover:text-stone-200 cursor-pointer" @click="cerrarValidacion">
-            ✕ Cerrar
+          <button type="button" class="inline-flex items-center gap-1 text-xs text-stone-400 hover:text-stone-200 cursor-pointer" @click="cerrarValidacion">
+            <X class="h-3.5 w-3.5 shrink-0" />
+            <span>Cerrar</span>
           </button>
         </div>
 
         <p
           v-if="ordenValidando.comprobante_pago?.hash_duplicado"
-          class="rounded-xl border border-red-600/80 bg-red-950/80 px-3.5 py-2.5 text-xs font-bold text-red-200"
+          class="flex items-start gap-2 rounded-xl border border-red-600/80 bg-red-950/80 px-3.5 py-2.5 text-xs font-bold text-red-200"
         >
-          ⚠️ ALERTA: Este mismo archivo de comprobante ya fue utilizado anteriormente en otra orden. Verifica con cuidado en tu app bancaria.
+          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
+          <span>ALERTA: Este mismo archivo de comprobante ya fue utilizado anteriormente en otra orden. Verifica con cuidado en tu app bancaria.</span>
         </p>
 
         <ComprobanteViewer
@@ -472,10 +485,11 @@ async function sincronizarAhora(): Promise<void> {
           <button
             type="button"
             :disabled="ordenesStore.loading"
-            class="min-h-11 rounded-xl bg-emerald-600 px-5 text-xs font-extrabold text-white hover:bg-emerald-500 cursor-pointer"
+            class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-extrabold text-white hover:bg-emerald-500 cursor-pointer"
             @click="aprobarPago"
           >
-            ✅ Aprobar pago y avisar cliente
+            <CheckCircle2 class="h-4 w-4 shrink-0" />
+            <span>Aprobar pago y avisar cliente</span>
           </button>
         </div>
 

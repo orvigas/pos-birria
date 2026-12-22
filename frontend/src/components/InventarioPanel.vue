@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { X } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useInventarioStore, type InsumoItem } from '../stores/inventario'
 
@@ -376,7 +377,9 @@ function etiquetaTipoMovimiento(tipo: string): string {
           <h3 class="text-sm font-bold text-birria-dorado">
             Movimiento · {{ insumoMov.nombre }}
           </h3>
-          <button type="button" class="text-xs text-stone-400 cursor-pointer" @click="insumoMov = null">✕</button>
+          <button type="button" aria-label="Cerrar" class="inline-flex items-center text-xs text-stone-400 hover:text-stone-200 cursor-pointer" @click="insumoMov = null">
+            <X class="h-4 w-4 shrink-0" />
+          </button>
         </div>
 
         <p class="text-xs text-stone-400">
@@ -478,7 +481,10 @@ function etiquetaTipoMovimiento(tipo: string): string {
               Saldo actual: {{ insumoKardex.saldo_actual }} {{ insumoKardex.unidad_base?.codigo }}
             </p>
           </div>
-          <button type="button" class="text-xs text-stone-400 cursor-pointer" @click="insumoKardex = null">✕ Cerrar</button>
+          <button type="button" class="inline-flex items-center gap-1 text-xs text-stone-400 hover:text-stone-200 cursor-pointer" @click="insumoKardex = null">
+            <X class="h-3.5 w-3.5 shrink-0" />
+            <span>Cerrar</span>
+          </button>
         </div>
 
         <div v-if="inv.kardex.length === 0" class="rounded-xl border border-dashed border-stone-800 p-6 text-center text-xs text-stone-500">
