@@ -21,6 +21,7 @@ import {
   isWebBluetoothSupported,
   isWebSerialSupported,
   loadPrinterSettings,
+  onBluetoothStatusChange,
   savePrinterSettings,
   uint8ArrayToBase64,
   wrapText,
@@ -498,13 +499,107 @@ describe('printer service', () => {
     expect(bleRes.fallbackUsed).toBe(false)
     expect(openSpy).not.toHaveBeenCalled()
 
-    // RawBT vía imprimirTicket (verifica que no abre diálogo HTML)
-    const rawbtRes = await imprimirTicket(ordenFixture, {
-      ...DEFAULT_PRINTER_SETTINGS,
-      printMethod: 'rawbt',
-    })
+    // RawBT vía imprimirTicket (verifica Intent URI exacto y que no abre diálogo HTML)
+    const openedUris: string[] = []
+    const rawbtRes = await imprimirTicket(
+      ordenFixture,
+      {
+        ...DEFAULT_PRINTER_SETTINGS,
+        printMethod: 'rawbt',
+      },
+      { rawbtOpenUri: (uri) => openedUris.push(uri) },
+    )
+    expect(rawbtRes.ok).toBe(true)
     expect(rawbtRes.methodUsed).toBe('rawbt')
     expect(rawbtRes.fallbackUsed).toBe(false)
+    expect(openedUris).toHaveLength(1)
+    expect(openedUris[0]).toMatch(
+      /^intent:base64,[A-Za-z0-9+/=]+#Intent;scheme=rawbt;package=ru\.a402d\.rawbtprinter;end;$/,
+    )
     expect(openSpy).not.toHaveBeenCalled()
+  })
+
+  it('reconectar al mismo dispositivo BLE no lo desconecta y notifica estado en vivo', async () => {
+    const events: Array<{ connected: boolean; deviceName: string | null }> = []
+    const unsubscribe = onBluetoothStatusChange((st) => {
+      events.push({ connected: st.connected, deviceName: st.deviceName })
+    })
+
+    const mockSame = createMockBleDevice({ name: 'BlueTooth Printer' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockSame.device) })
+
+    const first = await conectarBluetooth()
+    expect(first.connected).toBe(true)
+    expect(mockSame.disconnect).not.toHaveBeenCalled()
+
+    // Reconectar exactamente al mismo objeto device (comportamiento real de Chrome Web Bluetooth)
+    const second = await conectarBluetooth()
+    expect(second.connected).toBe(true)
+    expect(second.deviceName).toBe('BlueTooth Printer')
+    expect(mockSame.disconnect).not.toHaveBeenCalled()
+
+    // Desconexión física por evento notifica en vivo
+    mockSame.gatt.connected = false
+    mockSame.device.emit('gattserverdisconnected')
+    expect(getBluetoothPrinterStatus().connected).toBe(false)
+    expect(events[events.length - 1]).toEqual({ connected: false, deviceName: null })
+
+    // Reconectar y desconectar manualmente
+    await conectarBluetooth()
+    desconectarBluetooth()
+    expect(events[events.length - 1]).toEqual({ connected: false, deviceName: null })
+
+    const countBeforeUnsub = events.length
+    unsubscribe()
+    await conectarBluetooth()
+    expect(events.length).toBe(countBeforeUnsub)
+  })
+
+  it('serializa impresiones BLE concurrentes mediante mutex y aborta si se desconecta en cola', async () => {
+    const orderLog: string[] = []
+    let callIndex = 0
+    const writeNoResp = vi.fn(async (chunk: Uint8Array) => {
+      const idx = ++callIndex
+      orderLog.push(`start-${idx}-${chunk.length}`)
+      await new Promise((r) => setTimeout(r, 2))
+      orderLog.push(`end-${idx}-${chunk.length}`)
+    })
+
+    const mockBle = createMockBleDevice({
+      name: 'MPT-II',
+      characteristics: [
+        {
+          properties: { writeWithoutResponse: true },
+          writeValueWithoutResponse: writeNoResp,
+        },
+      ],
+    })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockBle.device) })
+    await conectarBluetooth()
+
+    // Dos trabajos concurrentes no deben intercalar chunks (sin "GATT operation already in progress")
+    const [r1, r2] = await Promise.all([
+      imprimirWebBluetooth(ordenFixture, { bleChunkSize: 200 }, { chunkDelayMs: 0 }),
+      imprimirWebBluetooth(ordenFixture, { bleChunkSize: 200 }, { chunkDelayMs: 0 }),
+    ])
+    expect(r1.ok).toBe(true)
+    expect(r2.ok).toBe(true)
+    for (let i = 0; i < orderLog.length; i += 2) {
+      expect(orderLog[i]).toMatch(/^start-/)
+      expect(orderLog[i + 1]).toMatch(/^end-/)
+    }
+
+    // Si se desconecta mientras el segundo trabajo espera en cola, aborta limpiamente
+    writeNoResp.mockImplementationOnce(async () => {
+      await new Promise((r) => setTimeout(r, 5))
+      desconectarBluetooth()
+    })
+    const shortTicket = generarTicketPrueba()
+    const p1 = imprimirWebBluetooth(shortTicket, { bleChunkSize: 512 }, { chunkDelayMs: 0 })
+    const p2 = imprimirWebBluetooth(shortTicket, { bleChunkSize: 512 }, { chunkDelayMs: 0 })
+    const [resA, resB] = await Promise.all([p1, p2])
+    expect(resA.ok).toBe(true)
+    expect(resB.ok).toBe(false)
+    expect(resB.message).toContain('desconectó')
   })
 })

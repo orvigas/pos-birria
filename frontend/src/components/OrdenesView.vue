@@ -18,12 +18,11 @@ import {
   generarTicketPrueba,
   getBluetoothPrinterStatus,
   imprimirTicket,
-  imprimirWebSerial,
-  imprimirTicketHtml,
   isAndroidDevice,
   isWebBluetoothSupported,
   isWebSerialSupported,
   loadPrinterSettings,
+  onBluetoothStatusChange,
   savePrinterSettings,
   type BluetoothPrinterStatus,
   type PrinterSettings,
@@ -77,8 +76,10 @@ async function imprimirOrden(orden: OrdenDetalle): Promise<void> {
   const result = await imprimirTicket(orden, printerSettings.value)
   refreshBleStatus()
   if (!result.ok) {
+    mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir el ticket.'
   } else if (result.fallbackUsed && result.message) {
+    mensaje.value = null
     printerError.value = result.message
   } else if (result.message) {
     mensaje.value = result.message
@@ -90,8 +91,10 @@ async function imprimirPrueba(): Promise<void> {
   const result = await imprimirTicket(generarTicketPrueba(), printerSettings.value)
   refreshBleStatus()
   if (!result.ok) {
+    mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir el ticket de prueba.'
   } else if (result.fallbackUsed && result.message) {
+    mensaje.value = null
     printerError.value = result.message
   } else {
     mensaje.value = result.message ?? 'Ticket de prueba enviado.'
@@ -152,6 +155,7 @@ async function aprobarPago(): Promise<void> {
     mensaje.value = `Pago validado para ${aprobada.folio}. Cliente notificado por WhatsApp.`
     cerrarValidacion()
     if (printerSettings.value.autoPrintOnCharge) {
+      printerError.value = null
       const printRes = await imprimirTicket(aprobada, printerSettings.value)
       refreshBleStatus()
       if (!printRes.ok || printRes.fallbackUsed) {
@@ -180,11 +184,16 @@ async function rechazarPago(): Promise<void> {
   }
 }
 
+let stopBleStatusWatch: (() => void) | null = null
+
 onUnmounted(() => {
   cerrarValidacion()
+  stopBleStatusWatch?.()
+  stopBleStatusWatch = null
 })
 
 function updatePrinterSettings(): void {
+  printerError.value = null
   savePrinterSettings(printerSettings.value)
 }
 
@@ -201,6 +210,10 @@ const montoRecibido = ref('')
 const referenciaPago = ref('')
 
 onMounted(async () => {
+  refreshBleStatus()
+  stopBleStatusWatch = onBluetoothStatusChange((status) => {
+    bleStatus.value = status
+  })
   await ordenesStore.hidratarCatalogosPos()
   await ordenesStore.sincronizarCatalogosPos()
   await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
@@ -256,6 +269,7 @@ async function confirmarCobro(): Promise<void> {
     mensaje.value = `Orden ${cobrada.folio} cobrada ($${cobrada.total_mxn}).`
     ordenCobrando.value = null
     if (printerSettings.value.autoPrintOnCharge) {
+      printerError.value = null
       const printRes = await imprimirTicket(cobrada, printerSettings.value)
       refreshBleStatus()
       if (!printRes.ok || printRes.fallbackUsed) {
@@ -268,13 +282,13 @@ async function confirmarCobro(): Promise<void> {
 }
 
 async function imprimirEscPos(orden: OrdenDetalle): Promise<void> {
-  try {
-    const ok = await imprimirWebSerial(orden, printerSettings.value)
-    if (!ok) {
-      imprimirTicketHtml(orden, printerSettings.value)
-    }
-  } catch {
-    imprimirTicketHtml(orden, printerSettings.value)
+  printerError.value = null
+  const result = await imprimirTicket(orden, { ...printerSettings.value, printMethod: 'webserial' })
+  if (!result.ok || result.fallbackUsed) {
+    mensaje.value = null
+    printerError.value = result.message ?? 'No se pudo imprimir por USB (WebSerial).'
+  } else if (result.message) {
+    mensaje.value = result.message
   }
 }
 

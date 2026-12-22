@@ -217,6 +217,7 @@ async function confirmarCobroInmediato(): Promise<void> {
     const res = await ordenes.enviarOrden(pagos)
     modalCobro.value = false
     if (res.encoladaOffline) {
+      avisoImpresion.value = null
       aviso.value = 'Sin conexión: venta cobrada encolada en Dexie para sincronización automática.'
     } else if (res.orden) {
       ultimaOrdenCobrada.value = res.orden

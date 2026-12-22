@@ -148,6 +148,23 @@ let connectedDevice: BleDevice | null = null
 let connectedCharacteristic: BleGattCharacteristic | null = null
 let disconnectListener: (() => void) | null = null
 let bleWriteQueue: Promise<void> = Promise.resolve()
+const bleStatusListeners = new Set<(status: BluetoothPrinterStatus) => void>()
+
+function notifyBluetoothStatusListeners(): void {
+  const status = getBluetoothPrinterStatus()
+  for (const listener of bleStatusListeners) {
+    listener(status)
+  }
+}
+
+export function onBluetoothStatusChange(
+  listener: (status: BluetoothPrinterStatus) => void,
+): () => void {
+  bleStatusListeners.add(listener)
+  return () => {
+    bleStatusListeners.delete(listener)
+  }
+}
 
 function resolveBleChunkSize(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 512) {
@@ -508,24 +525,34 @@ export async function conectarBluetooth(): Promise<BluetoothPrinterStatus> {
     )
   }
 
-  desconectarBluetooth()
+  if (connectedDevice && connectedDevice !== device) {
+    desconectarBluetooth()
+  } else {
+    clearCachedBluetoothConnection()
+  }
 
   const onDisconnected = (): void => {
     clearCachedBluetoothConnection()
+    notifyBluetoothStatusListeners()
   }
   connectedDevice = device
   connectedCharacteristic = characteristic
   disconnectListener = onDisconnected
   device.addEventListener?.('gattserverdisconnected', onDisconnected)
 
+  notifyBluetoothStatusListeners()
   return getBluetoothPrinterStatus()
 }
 
 export function desconectarBluetooth(): void {
   const deviceToDisconnect = connectedDevice
+  const hadDevice = deviceToDisconnect !== null
   clearCachedBluetoothConnection()
   if (deviceToDisconnect?.gatt?.connected) {
     deviceToDisconnect.gatt.disconnect()
+  }
+  if (hadDevice) {
+    notifyBluetoothStatusListeners()
   }
 }
 
@@ -581,6 +608,9 @@ export async function imprimirWebBluetooth(
 
   const run = bleWriteQueue.then(async () => {
     for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      if (!connectedDevice?.gatt?.connected || connectedCharacteristic !== characteristic) {
+        throw new Error('La impresora Bluetooth se desconectó durante la impresión.')
+      }
       const chunk = bytes.slice(offset, offset + chunkSize)
       await writeBleChunk(characteristic, chunk)
       if (chunkDelayMs > 0 && offset + chunkSize < bytes.length) {
@@ -759,15 +789,16 @@ export function imprimirTicketHtml(
 export async function imprimirTicket(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
+  options?: { rawbtOpenUri?: (uri: string) => void; bleChunkDelayMs?: number },
 ): Promise<PrintResult> {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
 
   if (settings.printMethod === 'rawbt') {
-    return imprimirRawBt(orden, settings)
+    return imprimirRawBt(orden, settings, options?.rawbtOpenUri)
   }
 
   if (settings.printMethod === 'bluetooth') {
-    return imprimirWebBluetooth(orden, settings)
+    return imprimirWebBluetooth(orden, settings, { chunkDelayMs: options?.bleChunkDelayMs })
   }
 
   if (settings.printMethod === 'webserial') {
