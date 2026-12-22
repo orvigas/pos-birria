@@ -4,6 +4,11 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
+### Added
+- (`TKT-F2-03`) Cierre operativo de Fase 2 — API 100% RESTful Nivel 2.5 (HATEOAS `links`, paginación dual `page`/`cursor` con cabecera RFC 8288 `Link`, `Location` en `201 Created`, Weak `ETag`/`304` en `/api/v1/inventario/catalogos`, `Cache-Control: no-store` y RFC 9457) + permisos RBAC `inventario.ver`, `inventario.gestionar` y `recetas.gestionar` para `administrador` y `gerente`; `RegistrarEntradaCompraAction` con conversión de unidades SI (`kg → g`, `L → ml`) y recálculo automático de costo promedio ponderado en `bcmath`; endpoints de Kardex, ajustes manuales, recetas con costeo/margen bruto, empaques por canal e insumos de modificadores; y vistas Admin `📦 Inventario` (`InventarioPanel.vue`) y `📖 Recetas` (`RecetasPanel.vue`) en el POS.
+
 ## [0.6.1] - 2026-12-18
 
 ### Added

@@ -13,6 +13,16 @@ Cualquier agente o skill puede consultar libremente como base de conocimiento cu
 
 ---
 
+## Regla de Comunicación de Agentes (Obligatoria)
+
+Cada vez que actúe un agente (ya sea un rol del flujo —`business-analyst`, `solution-architect`, `backend-laravel-engineer`, `frontend-vue-pwa-engineer`, `qa-engineer`, `technical-documentarian`— o un subagente delegado como `DeepInvestigator`, `DeepCoder`, `browser`, `image-generator`), **debes informar explícitamente al usuario antes o al iniciar su ejecución** con un mensaje breve y claro en español siguiendo esta estructura:
+
+> **"El agente `<nombre del agente>` comenzó la tarea `<descripción breve de la tarea>`. Al finalizar obtendrás / resultará / se agregará: `<entregable o resultado concreto>`."**
+
+Esta notificación aplica en cada cambio de etapa o invocación de subagente para que el usuario siempre tenga visibilidad en tiempo real de quién está trabajando y qué resultado esperar.
+
+---
+
 ## Flujo Obligatorio para Todo Requerimiento Nuevo
 
 Ningún cambio funcional debe saltarse etapas ni publicarse sin completar el pipeline:
