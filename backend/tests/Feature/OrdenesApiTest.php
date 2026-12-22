@@ -101,7 +101,7 @@ class OrdenesApiTest extends TestCase
         $tarjeta = MetodoPago::query()->where('codigo', 'TARJETA')->firstOrFail();
 
         $combo = Producto::query()
-            ->where('nombre', 'Combo Entre Semana')
+            ->where('nombre', 'Antojo Entre Semana: 2 Molotes + Bebida')
             ->with(['gruposCombo.opciones'])
             ->firstOrFail();
         $grupoMolotes = $combo->gruposCombo->firstWhere('nombre', 'Elige 2 Molotes');
@@ -112,12 +112,12 @@ class OrdenesApiTest extends TestCase
         $moloteB = $grupoMolotes->opciones[1];
         $opcionBebida = $grupoBebida->opciones[0];
 
-        $quesabirria = Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail();
-        $modQueso = Modificador::query()->where('nombre', 'Queso extra')->firstOrFail();
+        $molote = Producto::query()->where('nombre', 'Molote de Picadillo')->firstOrFail();
+        $modQueso = Modificador::query()->where('nombre', 'Extra de queso')->firstOrFail();
         $custom = Producto::query()->where('sku', 'SYS-CUSTOM')->firstOrFail();
 
         $clientUuid = (string) Str::uuid();
-        // Combo Entre Semana (80) + Orden Quesabirrias (95) + Queso extra (5) + Custom (30) = 210.00
+        // Combo (80) + 3 Molotes (90) + 3 extras de queso (15) + Custom (30) = 215.00
         $payload = [
             'client_uuid' => $clientUuid,
             'canal_venta_id' => $canal->id,
@@ -133,8 +133,8 @@ class OrdenesApiTest extends TestCase
                     ],
                 ],
                 [
-                    'producto_id' => $quesabirria->id,
-                    'cantidad' => 1,
+                    'producto_id' => $molote->id,
+                    'cantidad' => 3,
                     'modificador_ids' => [$modQueso->id],
                 ],
                 [
@@ -147,7 +147,7 @@ class OrdenesApiTest extends TestCase
             'pagos' => [
                 [
                     'metodo_pago_id' => $efectivo->id,
-                    'monto_mxn' => '110.00',
+                    'monto_mxn' => '115.00',
                     'monto_recibido_mxn' => '150.00',
                 ],
                 [
@@ -167,8 +167,8 @@ class OrdenesApiTest extends TestCase
             ->assertHeader('Location')
             ->assertJsonPath('data.client_uuid', $clientUuid)
             ->assertJsonPath('data.estado.codigo', 'COBRADA')
-            ->assertJsonPath('data.total_mxn', '210.00')
-            ->assertJsonPath('data.pagos.0.cambio_mxn', '40.00');
+            ->assertJsonPath('data.total_mxn', '215.00')
+            ->assertJsonPath('data.pagos.0.cambio_mxn', '35.00');
 
         $ordenId = (int) $created->json('data.id');
         $orden = Orden::query()->with(['items.componentes', 'items.modificadores', 'pagos'])->findOrFail($ordenId);
@@ -199,11 +199,32 @@ class OrdenesApiTest extends TestCase
         );
     }
 
+    public function test_rechaza_un_extra_que_no_pertenece_al_producto(): void
+    {
+        $canal = CanalVenta::query()->where('codigo', 'PARA_LLEVAR')->firstOrFail();
+        $taco = Producto::query()->where('nombre', 'Taco de Birria')->firstOrFail();
+        $modQueso = Modificador::query()->where('nombre', 'Extra de queso')->firstOrFail();
+
+        $this->actingAs($this->cajero, 'sanctum')
+            ->withHeader('X-Terminal-ID', (string) $this->terminal->id)
+            ->postJson('/api/v1/pos/ordenes', [
+                'client_uuid' => (string) Str::uuid(),
+                'canal_venta_id' => $canal->id,
+                'items' => [
+                    ['producto_id' => $taco->id, 'cantidad' => 1, 'modificador_ids' => [$modQueso->id]],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'MODIFICADOR_INVALIDO');
+
+        $this->assertSame(0, Orden::query()->count());
+    }
+
     public function test_comanda_abierta_en_mesa_valida_pagos_y_cobra_despues(): void
     {
         $canalMesa = CanalVenta::query()->where('codigo', 'MESA')->firstOrFail();
         $mesa = Mesa::query()->firstOrFail();
-        $producto = Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail();
+        $producto = Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail();
         $tarjeta = MetodoPago::query()->where('codigo', 'TARJETA')->firstOrFail();
 
         $created = $this->actingAs($this->cajero, 'sanctum')
@@ -219,7 +240,7 @@ class OrdenesApiTest extends TestCase
 
         $created->assertCreated()
             ->assertJsonPath('data.estado.codigo', 'ABIERTA')
-            ->assertJsonPath('data.total_mxn', '190.00');
+            ->assertJsonPath('data.total_mxn', '270.00');
 
         $ordenId = (int) $created->json('data.id');
 
@@ -228,7 +249,7 @@ class OrdenesApiTest extends TestCase
             ->withHeader('X-Terminal-ID', (string) $this->terminal->id)
             ->postJson("/api/v1/pos/ordenes/{$ordenId}/pagos", [
                 'pagos' => [
-                    ['metodo_pago_id' => $tarjeta->id, 'monto_mxn' => '190.00'],
+                    ['metodo_pago_id' => $tarjeta->id, 'monto_mxn' => '270.00'],
                 ],
             ])
             ->assertStatus(422)
@@ -250,7 +271,7 @@ class OrdenesApiTest extends TestCase
             ->withHeader('X-Terminal-ID', (string) $this->terminal->id)
             ->postJson("/api/v1/pos/ordenes/{$ordenId}/pagos", [
                 'pagos' => [
-                    ['metodo_pago_id' => $tarjeta->id, 'monto_mxn' => '190.00', 'referencia' => 'REF-OK-190'],
+                    ['metodo_pago_id' => $tarjeta->id, 'monto_mxn' => '270.00', 'referencia' => 'REF-OK-270'],
                 ],
             ])
             ->assertOk()
@@ -269,7 +290,7 @@ class OrdenesApiTest extends TestCase
     {
         $canal = CanalVenta::query()->where('codigo', 'PARA_LLEVAR')->firstOrFail();
         $motivo = MotivoCancelacion::query()->firstOrFail();
-        $prodA = Producto::query()->where('nombre', 'Orden de Quesabirrias')->firstOrFail();
+        $prodA = Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail();
         $prodB = Producto::query()->where('nombre', 'Refresco')->firstOrFail();
 
         $created = $this->actingAs($this->cajero, 'sanctum')

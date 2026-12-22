@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.6.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.7.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -28,6 +28,8 @@
 2. Toca un producto para agregarlo al carrito:
    - Si es **combo**, elige las opciones de cada grupo.
    - Si tiene **modificadores** (ej. *sin cebolla*, *extra salsa*), selecciónalos.
+   - **Extra de queso ($5):** solo en molotes sueltos. No se ofrece en birria ni dentro de un combo.
+   - **Orden de 3 Quesabirrias ($135):** incluye **consomé de cortesía (8 oz)**; entrégalo sin cobrarlo aparte. Aplica también a las órdenes de los combos.
    - Para cargos manuales o especiales autorizados, usa **`SYS-CUSTOM`**.
 3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente).
 4. Opciones de cierre:
