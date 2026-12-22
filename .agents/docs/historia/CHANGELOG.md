@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
 ### Added
 - (`TKT-036`) Impresión térmica ESC/POS 58mm/80mm en Android Bluetooth (arquitectura híbrida sin dependencias npm nuevas): soporte **Android RawBT (`intent:base64,...#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`)** para impresoras Bluetooth Classic SPP (`BlueTooth Printer`, MPT-II, PT-210) + **Web Bluetooth BLE GATT** directo (`conectarBluetooth`, `desconectarBluetooth`, `onBluetoothStatusChange` en vivo, chunking secuencial con mutex y detección de desconexión en cola), botón **Ticket de prueba** (`generarTicketPrueba()`) y guía actualizada en `assistantGuides.ts` y `manual-cajero.md`.
 

@@ -50,7 +50,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-033](./TKT-033-servidor-correo-stalwart-snappymail.md) | Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción | Cross-Cutting / Infra | Publicado (`v1.5.0`) |
 | [TKT-034](./TKT-034-contacto-desde-configuracion.md) | Datos de Contacto desde Configuración (Bot y Negocio Separados) | Fase 1 | Publicado (`v1.6.0`) |
 | [TKT-035](./TKT-035-menus-birria-y-molotes.md) | Nuevos Menús de Birria y Molotes y Extra Solo en Molotes | Fase 1 | Publicado (`v1.7.0`) |
-| [TKT-036](./TKT-036-impresion-bluetooth-android.md) | Impresión Térmica Bluetooth 58mm en Android PWA (Híbrido BLE + RawBT) | Fase 1 | Documentado (en `develop`) |
+| [TKT-036](./TKT-036-impresion-bluetooth-android.md) | Impresión Térmica Bluetooth 58mm en Android PWA (Híbrido BLE + RawBT) | Fase 1 | Publicado (`v1.8.0`) |
 
 ---
 
