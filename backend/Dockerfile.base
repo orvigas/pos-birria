@@ -1,0 +1,37 @@
+# ==============================================================================
+# pos-birria Backend — Imagen Base (FrankenPHP + Extensiones PHP + vendor --no-dev)
+# Se recompila únicamente cuando cambian composer.json, composer.lock o este archivo
+# (o manualmente / cron semanal para parches de OS/PHP).
+# ==============================================================================
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+RUN apk add --no-cache \
+      curl \
+      icu-libs \
+      libpq \
+      tzdata \
+    && install-php-extensions \
+      bcmath \
+      exif \
+      gd \
+      intl \
+      opcache \
+      pcntl \
+      pdo_pgsql \
+      pgsql \
+      redis \
+      zip \
+    && printf 'upload_max_filesize=8M\npost_max_size=10M\n' > /usr/local/etc/php/conf.d/uploads.ini \
+    && setcap -r /usr/local/bin/frankenphp
+
+WORKDIR /app
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+
+RUN composer install \
+      --no-dev \
+      --no-interaction \
+      --prefer-dist \
+      --optimize-autoloader \
+      --no-scripts

@@ -6,6 +6,16 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rebuild_bases:
+        description: "Forzar rebuild de las 3 imágenes base (parches OS/PHP/Node)"
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    # Cada lunes a las 04:00 UTC: solo refresca las imágenes base por parches de seguridad
+    # sin reiniciar producción automáticamente.
+    - cron: '0 4 * * 1'
 
 concurrency:
   group: deploy-vps-production
@@ -18,7 +28,7 @@ permissions:
 jobs:
   build-and-push:
     name: Construir y publicar imágenes en GHCR
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.meta.outputs.sha }}
@@ -29,8 +39,16 @@ jobs:
     steps:
       - name: Resolver SHA objetivo
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          SHA="${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}"
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            SHA="$RUN_SHA"
+          else
+            SHA="$HEAD_SHA"
+          fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
@@ -53,53 +71,154 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Resolver hashes e inspeccionar imágenes base en GHCR
+        id: bases
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          REBUILD_INPUT: ${{ inputs.rebuild_bases }}
+        run: |
+          set -euo pipefail
+          OWNER=$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+
+          FORCE_REBUILD="false"
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$REBUILD_INPUT" = "true" ]; then
+            FORCE_REBUILD="true"
+          fi
+
+          API_HASH=$(sha256sum backend/composer.json backend/composer.lock backend/Dockerfile.base | sha256sum | cut -c1-12)
+          FE_HASH=$(sha256sum frontend/package.json frontend/package-lock.json frontend/Dockerfile.base | sha256sum | cut -c1-12)
+          LAND_HASH=$(sha256sum landing/package.json landing/package-lock.json landing/Dockerfile.base | sha256sum | cut -c1-12)
+
+          check_base() {
+            local key="$1" image="$2" hash="$3"
+            local ref="ghcr.io/${OWNER}/${image}:deps-${hash}"
+            local latest="ghcr.io/${OWNER}/${image}:latest"
+            local rebuild="false"
+
+            if [ "$FORCE_REBUILD" = "true" ]; then
+              echo "[$key] FORCE_REBUILD=true -> recompilando $ref"
+              rebuild="true"
+            else
+              local out="" rc=0
+              out=$(docker buildx imagetools inspect "$ref" 2>&1) || rc=$?
+              if [ "$rc" -eq 0 ]; then
+                echo "[$key] Imagen base encontrada -> reutilizando $ref"
+                rebuild="false"
+              elif printf '%s' "$out" | grep -qiE 'not found|manifest unknown|name unknown'; then
+                echo "[$key] Imagen base no encontrada -> compilando $ref"
+                rebuild="true"
+              else
+                echo "::error::[$key] Error inesperado al inspeccionar $ref (rc=$rc): $out"
+                exit 1
+              fi
+            fi
+
+            {
+              echo "${key}_ref=${ref}"
+              echo "${key}_latest=${latest}"
+              echo "${key}_rebuild=${rebuild}"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          check_base "api" "pos-birria-api-base" "$API_HASH"
+          check_base "fe" "pos-birria-frontend-base" "$FE_HASH"
+          check_base "land" "pos-birria-landing-base" "$LAND_HASH"
+
+      - name: Build & Push pos-birria-api-base
+        if: steps.bases.outputs.api_rebuild == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile.base
+          push: true
+          tags: |
+            ${{ steps.bases.outputs.api_ref }}
+            ${{ steps.bases.outputs.api_latest }}
+          cache-from: type=gha,scope=pos-birria-api-base
+          cache-to: type=gha,mode=min,scope=pos-birria-api-base
+
+      - name: Build & Push pos-birria-frontend-base
+        if: steps.bases.outputs.fe_rebuild == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile.base
+          push: true
+          tags: |
+            ${{ steps.bases.outputs.fe_ref }}
+            ${{ steps.bases.outputs.fe_latest }}
+          cache-from: type=gha,scope=pos-birria-frontend-base
+          cache-to: type=gha,mode=min,scope=pos-birria-frontend-base
+
+      - name: Build & Push pos-birria-landing-base
+        if: steps.bases.outputs.land_rebuild == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./landing
+          file: ./landing/Dockerfile.base
+          push: true
+          tags: |
+            ${{ steps.bases.outputs.land_ref }}
+            ${{ steps.bases.outputs.land_latest }}
+          cache-from: type=gha,scope=pos-birria-landing-base
+          cache-to: type=gha,mode=min,scope=pos-birria-landing-base
+
       - name: Build & Push pos-birria-api
         id: build-api
+        if: github.event_name != 'schedule'
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
           target: production
           push: true
+          build-args: |
+            BASE_IMAGE=${{ steps.bases.outputs.api_ref }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/pos-birria-api:${{ steps.meta.outputs.sha }}
             ghcr.io/${{ github.repository_owner }}/pos-birria-api:latest
           cache-from: type=gha,scope=pos-birria-api
-          cache-to: type=gha,mode=max,scope=pos-birria-api
+          cache-to: type=gha,mode=min,scope=pos-birria-api
 
       - name: Build & Push pos-birria-frontend (POS PWA /api/v1)
         id: build-frontend
+        if: github.event_name != 'schedule'
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
           build-args: |
+            BASE_IMAGE=${{ steps.bases.outputs.fe_ref }}
             VITE_API_BASE_URL=/api/v1
             VITE_APP_NAME=Birriería El Muñeco POS
           tags: |
             ghcr.io/${{ github.repository_owner }}/pos-birria-frontend:${{ steps.meta.outputs.sha }}
             ghcr.io/${{ github.repository_owner }}/pos-birria-frontend:latest
           cache-from: type=gha,scope=pos-birria-frontend
-          cache-to: type=gha,mode=max,scope=pos-birria-frontend
+          cache-to: type=gha,mode=min,scope=pos-birria-frontend
 
       - name: Build & Push pos-birria-landing (Landing Pública /api/v1)
         id: build-landing
+        if: github.event_name != 'schedule'
         uses: docker/build-push-action@v6
         with:
           context: ./landing
           file: ./landing/Dockerfile
           push: true
           build-args: |
+            BASE_IMAGE=${{ steps.bases.outputs.land_ref }}
             VITE_API_BASE_URL=/api/v1
           tags: |
             ghcr.io/${{ github.repository_owner }}/pos-birria-landing:${{ steps.meta.outputs.sha }}
             ghcr.io/${{ github.repository_owner }}/pos-birria-landing:latest
           cache-from: type=gha,scope=pos-birria-landing
-          cache-to: type=gha,mode=max,scope=pos-birria-landing
+          cache-to: type=gha,mode=min,scope=pos-birria-landing
 
   deploy:
     name: Desplegar en VPS
+    if: github.event_name != 'schedule'
     needs: build-and-push
     runs-on: ubuntu-latest
     environment: production

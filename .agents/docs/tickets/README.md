@@ -44,6 +44,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-027](./TKT-027-playwright-y-k6.md) | Hardening: Pruebas E2E (Playwright) y Estrés (k6 local) | Hardening | Documentado (en `develop`) |
 | [TKT-028](./TKT-028-docs-y-manuales-por-rol.md) | Hardening: Depuración de Documentación y Manuales por Rol | Hardening | Documentado (en `develop`) |
 | [TKT-029](./TKT-029-asistente-interactivo-pos.md) | Hardening: Asistente Interactivo (`minisearch` + `driver.js`) | Hardening | Documentado (en `develop`) |
+| [TKT-030](./TKT-030-imagenes-base-ghcr.md) | Imágenes Base Precompiladas en GHCR + Fallback Local | DevOps | Documentado (en `develop`) |
 
 ---
 

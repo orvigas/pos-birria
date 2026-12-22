@@ -1,0 +1,10 @@
+# ==============================================================================
+# pos-birria Frontend — Imagen Base (Node 22 + node_modules)
+# Se recompila únicamente cuando cambian package.json, package-lock.json o este archivo.
+# ==============================================================================
+FROM node:22-alpine
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
