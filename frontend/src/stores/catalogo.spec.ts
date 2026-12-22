@@ -183,4 +183,42 @@ describe('catalogo offline helpers', () => {
     expect(soloBirriaBebidas[0].productos[0].nombre).toBe('Agua 1L')
     expect(soloBirriaBebidas[0].productos[0].precio_efectivo_mxn).toBe('35.00')
   })
+
+  it('sincroniza catálogo en useCatalogoStore, preselecciona menú del turno y gestiona ETag 304', async () => {
+    const { createPinia, setActivePinia } = await import('pinia')
+    const { vi } = await import('vitest')
+    const { useAuthStore } = await import('./auth')
+    const { useCatalogoStore } = await import('./catalogo')
+
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.token = 'tok-cat'
+    auth.terminal = { id: 1, codigo: 'CAJA-01', nombre: 'Caja', activa: true }
+
+    const store = useCatalogoStore()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: snapshotFixture }), {
+        status: 200,
+        headers: { ETag: 'W/"cat-1"' },
+      }),
+    )
+
+    expect(await store.sincronizarCatalogo()).toBe(true)
+    expect(store.categorias).toHaveLength(3)
+    await store.inicializarMenuPorTurno(2)
+    expect(store.menuSeleccionadoId).toBe(20)
+    expect(store.menusDisponibles[0].id).toBe(20)
+    expect(store.gruposPorMenu.length).toBeGreaterThan(0)
+    expect(store.productosVisibles.length).toBeGreaterThan(0)
+
+    store.seleccionarMenu(10)
+    expect(store.menuSeleccionadoId).toBe(10)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 304 }))
+    expect(await store.sincronizarCatalogo()).toBe(true)
+
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'))
+    expect(await store.sincronizarCatalogo()).toBe(false)
+    expect(store.error).toContain('Sin conexión')
+  })
 })

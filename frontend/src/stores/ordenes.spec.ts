@@ -1,6 +1,161 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { escapeHtml, extractMapsUrl, generarEscPosTicket, type TicketOrden } from '../services/printer'
-import { calcularTotalCarritoCentavos, centavosAPesos, type CartItem } from './ordenes'
+import { posDb } from '../db/dexie'
+import { useAuthStore } from './auth'
+import { calcularTotalCarritoCentavos, centavosAPesos, pesosACentavos, useOrdenesStore, type CartItem } from './ordenes'
+
+describe('useOrdenesStore actions', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+    const auth = useAuthStore()
+    auth.token = 'tok-ord'
+    auth.terminal = { id: 1, codigo: 'CAJA-01', nombre: 'Caja', activa: true }
+    auth.usuario = {
+      id: 1,
+      nombre: 'Cajero',
+      email: 'c@test.com',
+      activo: true,
+      roles: ['cajero'],
+      permisos: ['pos.ordenes.crear', 'pos.ordenes.cobrar'],
+    }
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+  })
+
+  it('sincroniza catálogos POS, gestiona carrito, envía y cobra órdenes', async () => {
+    const queue = new Map<string, { clientUuid: string; payload: unknown; createdAt: string; attempts: number }>()
+    vi.spyOn(posDb.pending_sales, 'put').mockImplementation(((rec: { clientUuid: string; payload: unknown; createdAt: string; attempts: number }) => {
+      queue.set(rec.clientUuid, rec)
+      return Promise.resolve(rec.clientUuid)
+    }) as never)
+    vi.spyOn(posDb.pending_sales, 'toArray').mockImplementation((() => Promise.resolve(Array.from(queue.values()))) as never)
+    vi.spyOn(posDb.pending_sales, 'delete').mockImplementation(((key: string) => {
+      queue.delete(String(key))
+      return Promise.resolve()
+    }) as never)
+    const store = useOrdenesStore()
+    expect(pesosACentavos('')).toBe(0)
+    expect(pesosACentavos('12.34')).toBe(1234)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            canales_venta: [{ id: 1, codigo: 'MESA', nombre: 'Mesa', requiere_mesa: true }],
+            mesas: [{ id: 1, codigo: 'M1', nombre: 'Mesa 1', capacidad: 4 }],
+            metodos_pago: [{ id: 1, codigo: 'EFECTIVO', nombre: 'Efectivo', requiere_referencia: false, es_efectivo: true }],
+            motivos_cancelacion: [{ id: 1, nombre: 'Error', reingresa_stock_default: true }],
+            estados_orden: [{ id: 1, codigo: 'ABIERTA', nombre: 'Abierta' }],
+          },
+        }),
+        { status: 200, headers: { ETag: 'W/"pos1"' } },
+      ),
+    )
+    vi.spyOn(posDb.catalog, 'get').mockResolvedValue({
+      key: 'pos_catalogos_v1',
+      payload: {
+        canales_venta: [{ id: 1, codigo: 'MESA', nombre: 'Mesa', requiere_mesa: true }],
+        mesas: [],
+        metodos_pago: [],
+        motivos_cancelacion: [],
+        estados_orden: [],
+      },
+      updatedAt: '2026-12-21T00:00:00Z',
+    } as never)
+    await store.hidratarCatalogosPos()
+    await store.sincronizarCatalogosPos()
+    expect(store.canalVentaId).toBe(1)
+    expect(store.canalActual?.codigo).toBe('MESA')
+
+    // Carrito
+    store.agregarAlCarrito({
+      producto_id: 1,
+      nombre: 'Taco',
+      menu_id: 1,
+      menu_nombre: 'Menú Birria',
+      cantidad: 1,
+      precio_unitario_mxn: '30.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+    const uid = store.carrito[0].uid
+    store.actualizarCantidad(uid, 2)
+    expect(store.carrito[0].cantidad).toBe(3)
+    expect(store.totalesCarrito.totalCentavos).toBe(9000)
+
+    // Enviar orden online
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { id: 99, folio: 'ORD-99', total_mxn: '90.00' } }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+    const envio = await store.enviarOrden()
+    expect(envio.encoladaOffline).toBe(false)
+    expect(envio.orden?.folio).toBe('ORD-99')
+    expect(store.carrito).toHaveLength(0)
+
+    // Enviar orden offline -> encola en Dexie
+    store.agregarAlCarrito({
+      producto_id: 1,
+      nombre: 'Taco',
+      menu_id: 1,
+      cantidad: 1,
+      precio_unitario_mxn: '30.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const envioOffline = await store.enviarOrden()
+    expect(envioOffline.encoladaOffline).toBe(true)
+    expect(store.carrito).toHaveLength(0)
+
+    // Reconectar y sincronizar cola pendiente
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 100 } }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+    const syncCount = await store.sincronizarPendientes()
+    expect(syncCount).toBeGreaterThanOrEqual(1)
+
+    // Cobrar, cancelar, validar y rechazar comprobante
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      return new Response(JSON.stringify({ data: { id: 99, folio: 'ORD-99' } }), { status: 200 })
+    })
+    await store.registrarPagos(99, [{ metodo_pago_id: 1, monto_mxn: '90.00' }])
+    await store.cancelarOrden(99, 1, '1234', true, 'Error')
+    await store.validarPagoWhatsapp(99, 'SPEI-1', 15)
+    await store.rechazarPagoWhatsapp(99, 'No aparece', false)
+    await store.cargarOrdenes(1)
+    store.agregarAlCarrito({
+      producto_id: 2,
+      nombre: 'Agua',
+      menu_id: 1,
+      cantidad: 1,
+      precio_unitario_mxn: '20.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+    store.actualizarCantidad(store.carrito[0].uid, -1)
+    expect(store.carrito).toHaveLength(0)
+    store.agregarAlCarrito({
+      producto_id: 2,
+      nombre: 'Agua',
+      menu_id: 1,
+      cantidad: 1,
+      precio_unitario_mxn: '20.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+    store.limpiarCarrito()
+    expect(store.carrito).toHaveLength(0)
+    expect(store.error).toBeNull()
+  })
+})
 
 describe('ordenes store & thermal printer helpers', () => {
   it('calcula totales de carrito en centavos exactos sin deriva de punto flotante', () => {
