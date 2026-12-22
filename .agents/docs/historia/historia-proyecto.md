@@ -144,3 +144,8 @@
 - Se capturaron 18 pantallas actualizadas de `v1.7.0` vía Playwright (`tests/e2e/scripts/capturar-manuales.mjs`, sin mutar datos en producción) y se incrustaron en los 3 manuales de usuario por rol (`manual-cajero.md`, `manual-gerente.md`, `manual-administrador.md`).
 - Se implementó `tests/e2e/scripts/generar-manuales-pdf.mjs` (`marked` en `tests/e2e` sin afectar imágenes base GHCR) generando los 3 PDFs oficiales (`Manual-{Cajero,Gerente,Administrador}-v1.7.0.pdf`, `7.9 MB` total), enviados por correo desde `admin@birriaelmuneco.com` a `orlando@birriaelmuneco.com` y `orvigas@gmail.com`.
 - Se completó la auditoría Go-Live (`CI/CD` `v1.7.0` en verde, 4 dominios HTTPS `200`, cron `schedule:run` Outbox cada minuto, cron TLS correo, 32 productos activos, 16 imágenes) y se configuró `BACKUP_AGE_PUBLIC_KEY` en el VPS.
+
+### 2026-12-22 — Impresión Térmica Bluetooth 58mm en Android: RawBT + Web Bluetooth BLE (`TKT-036`)
+- Se implementó arquitectura híbrida en `frontend/src/services/printer.ts` (0 dependencias npm nuevas): **Android RawBT (`intent:base64,...`)** para impresoras Bluetooth Classic SPP (`BlueTooth Printer`, MPT-II, PT-210) y **Web Bluetooth BLE GATT** directo con `onBluetoothStatusChange` en vivo, chunking de 20 bytes con mutex secuencial y manejo seguro de reconexión/desconexión.
+- Se corrigieron `OrdenesView.vue` (botón `Ticket 58mm` respetando el método elegido, `confirmarCobro()` con `autoPrintOnCharge`, botón **Ticket de prueba** y panel de impresora con los 4 métodos) y `CatalogoView.vue` (aviso + botón **Reimprimir ticket**), junto con `assistantGuides.ts` y `manual-cajero.md`.
+- Suite QA en verde: `vue-tsc` 0 errores, **47/47** Vitest (**95.98%** global, **96.86%** en `printer.ts`, **100%** funciones) y `vite build` PWA OK.

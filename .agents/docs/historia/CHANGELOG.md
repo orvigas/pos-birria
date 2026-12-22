@@ -4,6 +4,12 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-036`) Impresión térmica ESC/POS 58mm/80mm en Android Bluetooth (arquitectura híbrida sin dependencias npm nuevas): soporte **Android RawBT (`intent:base64,...#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`)** para impresoras Bluetooth Classic SPP (`BlueTooth Printer`, MPT-II, PT-210) + **Web Bluetooth BLE GATT** directo (`conectarBluetooth`, `desconectarBluetooth`, `onBluetoothStatusChange` en vivo, chunking secuencial con mutex y detección de desconexión en cola), botón **Ticket de prueba** (`generarTicketPrueba()`) y guía actualizada en `assistantGuides.ts` y `manual-cajero.md`.
+
+### Fixed
+- (`TKT-036`) Botón principal `Ticket 58mm` en `OrdenesView.vue` ahora respeta el método de impresión configurado (`imprimirTicket()`) en lugar de forzar HTML; `confirmarCobro()` ahora respeta `autoPrintOnCharge`; `CatalogoView.vue` muestra aviso claro + botón **Reimprimir ticket** si falla la auto-impresión; y `ESC/POS USB` solo se muestra cuando `isWebSerialSupported()`.
+
 ## [1.7.1] - 2026-12-21
 
 ### Added

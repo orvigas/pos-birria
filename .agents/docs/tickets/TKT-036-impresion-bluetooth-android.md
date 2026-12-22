@@ -1,6 +1,6 @@
 # TKT-036: Impresión Térmica Bluetooth 58mm en Android PWA (Híbrido BLE + RawBT)
 
-- **Estado:** En Desarrollo
+- **Estado:** Documentado
 - **Fase:** Fase 1
 - **Módulos afectados:** pos (frontend PWA)
 - **Solicitado / Validado:** 2026-12-22
