@@ -15,7 +15,7 @@ flowchart TD
 
     REC["recetas [Fase 2 — Activo]"]
     INV["inventario [Fase 2 — Activo]"]
-    FIN["finanzas [Fase 3]"]
+    FIN["finanzas [Fase 3 — Activo]"]
 
     POS --> CAT
     POS --> SEG

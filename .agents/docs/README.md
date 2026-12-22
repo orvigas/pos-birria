@@ -14,12 +14,12 @@ Bienvenido al centro de documentación técnica, funcional y operativa de **Birr
 | **Base de Datos** | [modelo-5fn.md](./base-de-datos/modelo-5fn.md) | Diseño relacional completo hasta **Quinta Forma Normal (5FN)** con DDL de Fases 1, 2 y 3. |
 | **DevOps y CI/CD** | [github-y-cicd.md](./devops/github-y-cicd.md) | Flujo GitHub (`feat/* → develop → main`), GitHub Actions hacia VPS y protocolo de Release. |
 | **Producción VPS** | [despliegue-produccion.md](./devops/despliegue-produccion.md) | Guía completa de desmantelamiento de `restaurante`, instalación de `/opt/pos-birria`, CI/CD, respaldos R2 y rollback. |
-| **Historia** | [historia-proyecto.md](./historia/historia-proyecto.md) | Evolución del sistema, decisiones de arquitectura e hitos (hasta `v0.6.0`). |
-| **Releases** | [CHANGELOG.md](./historia/CHANGELOG.md) | Registro oficial de cambios por versión (SemVer, `v0.1.0` → `v0.6.0`). |
+| **Historia** | [historia-proyecto.md](./historia/historia-proyecto.md) | Evolución del sistema, decisiones de arquitectura e hitos (hasta `v1.0.0`). |
+| **Releases** | [CHANGELOG.md](./historia/CHANGELOG.md) | Registro oficial de cambios por versión (SemVer, `v0.1.0` → `v1.0.0`). |
 | **Checkpoint** | [CHECKPOINT.md](./historia/CHECKPOINT.md) | Estado operativo en producción, pendientes y guía para retomar sesiones. |
 | **Tickets** | [tickets/README.md](./tickets/README.md) | Plantilla e índice de tickets aprobados tras refinamiento del *Business Analyst*. |
-| **Manuales** | [manuales/README.md](./manuales/README.md) | Índice de manuales de operación y capacitación por módulo. |
-| **Base original** | [arquitectura-pos-pwa.md](./arquitectura-pos-pwa.md) | Especificación técnica inicial de referencia. |
+| **Manuales** | [manuales/README.md](./manuales/README.md) | Manuales de usuario por rol (`cajero`, `gerente`, `administrador`) y operación. |
+| **Archivo inicial** | [archivo-arquitectura-inicial.md](./historia/archivo-arquitectura-inicial.md) | Especificación técnica inicial histórica (archivada). |
 
 ---
 

@@ -1,0 +1,65 @@
+# Manual de Usuario — Gerente (`gerente`)
+
+> **Versión:** `v1.1.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+
+---
+
+## 1. Autorizaciones con PIN
+Tu PIN de supervisor autoriza:
+- **Cancelaciones totales o parciales** de órdenes en curso o cobradas.
+- **Movimientos manuales de efectivo** en caja (entradas o retiros).
+- Define si el producto cancelado **reingresa a stock** (`reingresa_stock = true`) o si debe registrarse como merma operativa.
+
+> Nunca compartas tu PIN personal; todas las autorizaciones quedan registradas en `auditoria.audit_logs` con tu usuario y fecha.
+
+---
+
+## 2. Catálogo, Precios y Galería (`Admin → Productos y Precios`)
+1. **Crear / editar productos:** asigna nombre, descripción, SKU, tipo (`simple` o `combo`), precio base y tasa de IVA.
+2. **Menús y horarios:** asigna un producto a uno o varios menús (ej. *Agua 1L* en menú de entre semana y fin de semana) con su `precio_menu_mxn` y orden de despliegue.
+3. **Galería de imágenes:** sube múltiples fotos por platillo y marca una como **`★ Default`**. Las fotos se reflejan automáticamente en la Landing Pública (`https://birriaelmuneco.com`).
+
+---
+
+## 3. Inventario y Compras (`Admin → 📦 Inventario`)
+1. **Alertas de stock bajo:** el panel destaca los insumos cuyo saldo está en o por debajo de su mínimo configurado.
+2. **Registrar entrada por compra:**
+   - Elige el insumo y la unidad/presentación comprada (ej. `kg`, `L`, `bolsa 500 g`, `caja 24 pzas`).
+   - El sistema realiza la **conversión automática a unidad base SI** (`kg → g`, `L → ml`) y recalcula el **costo promedio ponderado** con precisión decimal exacta (`bcmath`).
+3. **Ajustes manuales y Kardex:** consulta el historial inmutable de entradas, salidas por venta (Outbox automático cada minuto), mermas y ajustes de conteo físico.
+
+---
+
+## 4. Recetas y Costeo (`Admin → 📖 Recetas`)
+1. Selecciona un producto de tipo **`simple`** para definir su receta base.
+2. Agrega insumos y cantidades exactas por porción.
+3. Configura **empaques por canal** (ej. vaso/bolsa térmica para `PARA_LLEVAR` y `WHATSAPP`).
+4. Configura deltas de **insumos para modificadores** (ej. *extra queso*, *extra carne*).
+5. El POS muestra el **costo teórico** y el **margen de ganancia en vivo** con base en el promedio ponderado actual de inventario.
+
+> Los combos no llevan receta propia: al cobrarse, el sistema explota automáticamente los productos simples que lo componen y descuenta sus recetas.
+
+---
+
+## 5. Finanzas Operativas: Mermas y Gastos (`Admin → 💸 Finanzas`)
+1. **Registrar merma:**
+   - **Merma de insumo:** descuenta directamente materia prima de `inventario.movimientos` (`salida_merma`).
+   - **Merma de producto preparado:** explota la receta del platillo y descuenta sus ingredientes automáticamente.
+   - Selecciona el motivo correspondiente para análisis de pérdidas.
+2. **Registrar gasto (fijo o variable):**
+   - Clasifica por categoría, tipo (`fijo` / `variable`), periodicidad y monto.
+   - Si se pagó con efectivo de la caja abierta, activa la opción de **retiro de caja** para crear el movimiento atómico en `pos.caja_movimientos` y cuadrar el arqueo automáticamente.
+
+---
+
+## 6. Reportes Financieros P&L y CSV (`Admin → 📊 Reportes`)
+1. Selecciona el rango de fechas a consultar.
+2. Revisa el **Estado de Resultados (P&L)**:
+   - Ingresos netos por ventas (desglosados por **canal** y **método de pago**).
+   - Costo teórico de ventas (COGS), mermas, gastos fijos/variables y **utilidad operativa real**.
+   - **Top 10 productos** más vendidos.
+3. Exporta a **CSV compatible con Excel** (codificación UTF-8 con BOM y protección contra inyección de fórmulas):
+   - `resumen` (P&L consolidado)
+   - `ventas` (detalle de órdenes)
+   - `gastos` (registro de egresos)
+   - `mermas` (pérdidas operativas)
