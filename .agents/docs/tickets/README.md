@@ -40,14 +40,14 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-F2-03](./TKT-F2-03-api-ui-inventario-y-recetas.md) | API RESTful (HATEOAS + Paginación) y UI Admin de Inventario y Recetas | Fase 2 | Publicado (`v0.7.0`) |
 | [TKT-F3-01](./TKT-F3-01-capa-datos-finanzas.md) | Finanzas 5FN, API RESTful HATEOAS y UI Admin (Mermas y Gastos) | Fase 3 | Publicado (`v0.8.0`) |
 | [TKT-F3-02](./TKT-F3-02-dashboard-financiero-csv.md) | Dashboard Financiero (P&L), Utilidad Real y Exportación CSV | Fase 3 | Publicado (`v1.0.0`) |
-| [TKT-026](./TKT-026-cobertura-95.md) | Hardening: Cobertura Unitaria/Funcional (`pcov` + Vitest 95%) | Hardening | Documentado (en `develop`) |
-| [TKT-027](./TKT-027-playwright-y-k6.md) | Hardening: Pruebas E2E (Playwright) y Estrés (k6 local) | Hardening | Documentado (en `develop`) |
-| [TKT-028](./TKT-028-docs-y-manuales-por-rol.md) | Hardening: Depuración de Documentación y Manuales por Rol | Hardening | Documentado (en `develop`) |
-| [TKT-029](./TKT-029-asistente-interactivo-pos.md) | Hardening: Asistente Interactivo (`minisearch` + `driver.js`) | Hardening | Documentado (en `develop`) |
-| [TKT-030](./TKT-030-imagenes-base-ghcr.md) | Imágenes Base Precompiladas en GHCR + Fallback Local | DevOps | Documentado (en `develop`) |
-| [TKT-031](./TKT-031-identidad-visual-iconos.md) | Identidad Visual Oficial, Activos Optimizados e Iconos Offline-First | Fase 1 / Cross-Cutting | Documentado (en `develop`) |
-| [TKT-032](./TKT-032-iconografia-completa-lucide.md) | Migración a `@lucide/vue` y Cobertura Total de Iconografía | Fase 1 / Cross-Cutting | Documentado (en `develop`) |
-| [TKT-033](./TKT-033-servidor-correo-stalwart-snappymail.md) | Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción | Cross-Cutting / Infra | Documentado (en `develop`) |
+| [TKT-026](./TKT-026-cobertura-95.md) | Hardening: Cobertura Unitaria/Funcional (`pcov` + Vitest 95%) | Hardening | Publicado (`v1.1.0`) |
+| [TKT-027](./TKT-027-playwright-y-k6.md) | Hardening: Pruebas E2E (Playwright) y Estrés (k6 local) | Hardening | Publicado (`v1.1.0`) |
+| [TKT-028](./TKT-028-docs-y-manuales-por-rol.md) | Hardening: Depuración de Documentación y Manuales por Rol | Hardening | Publicado (`v1.1.0`) |
+| [TKT-029](./TKT-029-asistente-interactivo-pos.md) | Hardening: Asistente Interactivo (`minisearch` + `driver.js`) | Hardening | Publicado (`v1.1.0`) |
+| [TKT-030](./TKT-030-imagenes-base-ghcr.md) | Imágenes Base Precompiladas en GHCR + Fallback Local | DevOps | Publicado (`v1.2.0`) |
+| [TKT-031](./TKT-031-identidad-visual-iconos.md) | Identidad Visual Oficial, Activos Optimizados e Iconos Offline-First | Fase 1 / Cross-Cutting | Publicado (`v1.3.0`) |
+| [TKT-032](./TKT-032-iconografia-completa-lucide.md) | Migración a `@lucide/vue` y Cobertura Total de Iconografía | Fase 1 / Cross-Cutting | Publicado (`v1.4.0`) |
+| [TKT-033](./TKT-033-servidor-correo-stalwart-snappymail.md) | Servidor de Correo (`Stalwart v1` + `SnappyMail`) y Usuarios de Producción | Cross-Cutting / Infra | Publicado (`v1.5.0`) |
 
 ---
 

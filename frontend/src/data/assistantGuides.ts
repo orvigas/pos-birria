@@ -268,6 +268,20 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
       'Si cambias roles, pide al usuario cerrar sesión e ingresar nuevamente.',
     ],
   },
+  {
+    id: 'correo-corporativo',
+    title: 'Acceder al correo corporativo (@birriaelmuneco.com)',
+    summary: 'Consulta tu buzón desde el webmail o configúralo en tu celular.',
+    tab: 'general',
+    minRole: 'cajero',
+    keywords: ['correo', 'email', 'mail', 'webmail', 'snappymail', 'imap', 'smtp', 'outlook', 'gmail', 'buzon', 'buzón', 'ordenes'],
+    steps: [
+      'Desde cualquier navegador entra a https://webmail.birriaelmuneco.com.',
+      'Inicia sesión con tu correo completo (@birriaelmuneco.com) y tu contraseña de correo (distinta a la del POS).',
+      'Para apps móviles/PC usa IMAP mail.birriaelmuneco.com puerto 993 (SSL/TLS) y SMTP puerto 465 (SSL/TLS) o 587 (STARTTLS).',
+      'Si olvidaste tu contraseña de correo, solicítala al Administrador (Orlando).',
+    ],
+  },
 ]
 
 export function highestRole(roles: string[]): PosRol {

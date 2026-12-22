@@ -1,18 +1,20 @@
 # Manuales de Usuario y Operación — `pos-birria`
 
-Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.0.0` en producción, hardening `v1.1.0` en `develop`):
+Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.5.1` en producción):
 
 ## Manuales de Usuario por Rol
-- **[Manual del Cajero (`cajero`)](./manual-cajero.md):** Inicio de sesión, alertas push/sonoras, apertura/cierre de turno, catálogo agrupado por menú, cobro mixto, operación offline, validación de comprobantes WhatsApp (zoom/rotación) e impresión térmica 58mm/80mm.
-- **[Manual del Gerente (`gerente`)](./manual-gerente.md):** Todo lo de caja + autorizaciones con PIN, productos/precios/galería, inventario y compras con conversión SI, recetas y costeo, mermas/gastos y reportes financieros P&L con exportación CSV.
-- **[Manual del Administrador (`administrador`)](./manual-administrador.md):** Todo lo anterior + gestión de usuarios/roles/PIN, configuración dinámica por bloques (negocio, envíos, cuenta bancaria, retención de comprobantes) y operación de producción.
+- **[Manual del Cajero (`cajero`)](./manual-cajero.md):** Inicio de sesión, alertas push/sonoras, apertura/cierre de turno, catálogo agrupado por menú, cobro mixto, operación offline, validación de comprobantes WhatsApp (zoom/rotación), impresión térmica 58mm/80mm y correo corporativo.
+- **[Manual del Gerente (`gerente`)](./manual-gerente.md):** Todo lo de caja + autorizaciones con PIN, productos/precios/galería, inventario y compras con conversión SI, recetas y costeo, mermas/gastos, reportes financieros P&L con exportación CSV y correo corporativo.
+- **[Manual del Administrador (`administrador`)](./manual-administrador.md):** Todo lo anterior + gestión de usuarios/roles/PIN, configuración dinámica por bloques, correo corporativo (`Stalwart v1` + `SnappyMail` + clientes IMAP/SMTP) y operación de producción.
 
 ## Guías Técnicas y de Operación
-- **Operación y Despliegue en Producción (VPS):** [despliegue-produccion.md](../devops/despliegue-produccion.md) — desmantelamiento, configuración `/opt/pos-birria`, CI/CD, respaldos offsite (`age` + R2) y rollback.
-- **Checkpoint y Continuidad:** [CHECKPOINT.md](../historia/CHECKPOINT.md) — estado actual de servicios, volúmenes y siguientes fases.
+- **Operación y Despliegue en Producción (VPS):** [despliegue-produccion.md](../devops/despliegue-produccion.md) — configuración `/opt/pos-birria`, stack de correo (`--profile mail`), `schedule:run`, CI/CD, respaldos offsite (`age` + R2) y rollback.
+- **Checkpoint y Continuidad:** [CHECKPOINT.md](../historia/CHECKPOINT.md) — estado actual de los 9 servicios, volúmenes, correo y checklist Go-Live.
 - **Acceso a Producción:**
   - **Landing Pública (clientes):** `https://birriaelmuneco.com` (menús expandibles en tiempo real, galería de fotos por platillo, promociones y mini-carrito hacia WhatsApp).
-  - **Terminal POS (personal):** `https://pos.birriaelmuneco.com` (`noindex, nofollow`, instalable como PWA Offline-First con Web Push VAPID).
+  - **Terminal POS (personal):** `https://pos.birriaelmuneco.com` (`noindex, nofollow`, instalable como PWA Offline-First con Web Push VAPID e iconos `@lucide/vue`).
+  - **Webmail Corporativo (personal):** `https://webmail.birriaelmuneco.com` (`SnappyMail`).
+  - **Admin Correo (solo Administrador):** `https://mail.birriaelmuneco.com/admin` (`Stalwart v1`).
   - **Bot WhatsApp:** `+52 1 735 278 2306` (flujo rápido 3–5 pasos, envío a domicilio con GPS/distancia y prepago por depósito/transferencia).
 
 ## Flujo Operativo Rápido por Rol

@@ -4,6 +4,21 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-21
+
+### Added
+- Guía **`correo-corporativo`** en el asistente interactivo offline (`frontend/src/data/assistantGuides.ts` + test en `assistantGuides.spec.ts`) alineada con los manuales de usuario.
+- Cron de host `* * * * * php artisan schedule:run` activado en el VPS para ejecutar `pos:procesar-outbox-inventario` (cada minuto) y `pos:purgar-comprobantes` (semanal).
+- Cron diario `15 4 * * *` en el VPS (`deploy/extract-mail-cert.sh`) y certificado Let's Encrypt registrado en Stalwart (`@type: File`, válido hasta `2027-03-22`).
+
+### Changed
+- Sincronización integral de documentación post-`v1.5.0`: `README.md`, `.agents/docs/README.md`, `CHECKPOINT.md`, `stack-e-infraestructura.md`, `github-y-cicd.md`, `tickets/README.md`, `TKT-033`, `manuales/{README,manual-cajero,manual-gerente,manual-administrador}.md` e `historia-proyecto.md`.
+- Desactivado `POS_SEED_BIRRIA_CATALOGO=false` y dado de baja (soft-delete) el usuario legacy `admin@birriaelmuneco.com` en la PWA tras verificar los 4 usuarios de producción (`orlando@`, `samantha@`, `mateo@`, `zuleyma@`).
+
+### Fixed
+- Corregido signo negativo faltante en el default de `DELIVERY_ORIGIN_LNG` (`deploy/compose.prod.yaml:77`: `98.969...` → `-98.96914471124853`).
+- Actualizado `negocio.correo` en BD de producción de `ordenes@birriaelmuneco.mx` → `ordenes@birriaelmuneco.com`.
+
 ## [1.5.0] - 2026-12-21
 
 ### Added

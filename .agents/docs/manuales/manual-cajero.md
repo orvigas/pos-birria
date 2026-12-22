@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.1.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.5.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -8,7 +8,7 @@
 1. Abre `https://pos.birriaelmuneco.com` (instálalo como PWA en tu tablet/PC si aún no lo has hecho).
 2. Selecciona o confirma tu terminal (por defecto **`CAJA-01`**).
 3. Ingresa tu correo y contraseña asignados por el Administrador.
-4. Haz clic en **`🔔 Alertas`** en la barra superior y acepta permisos de notificación para recibir timbre sonoro y notificaciones Push cuando llegue un pedido de WhatsApp o un comprobante de pago.
+4. Haz clic en **Alertas** (ícono de campana) en la barra superior y acepta permisos de notificación para recibir timbre sonoro y notificaciones Push cuando llegue un pedido de WhatsApp o un comprobante de pago.
 
 ---
 
@@ -40,13 +40,13 @@
 ## 4. Pedidos de WhatsApp y Validación de Comprobantes (`Órdenes`)
 1. Los pedidos nuevos del bot llegan a la pestaña **Órdenes** (sonará el timbre y aparecerá insignia en la pestaña).
 2. Estado **`PENDIENTE_PAGO`:**
-   - Abre el botón **`🧾 Validar comprobante`**.
+   - Abre el botón **Validar comprobante**.
    - En el visor puedes usar **zoom (50%–400%)**, arrastrar (pan), **rotar 90°** y **pantalla completa** para leer folios o claves rastreo pequeñas.
    - El sistema alerta automáticamente si el comprobante tiene un hash **duplicado**.
    - **Verifica SIEMPRE en la app bancaria** que el dinero haya caído en la cuenta de *Birriería El Muñeco*.
    - Si el pago es real: confirma el pago (el POS sugiere un tiempo estimado dinámico de **15–20 min** y notifica automáticamente al cliente por WhatsApp).
    - Si no coincide o es falso: rechaza el pedido indicando el motivo para que el cliente reciba el aviso.
-3. Para pedidos a domicilio, usa el botón **`📍 Abrir en Maps`** para consultar la ubicación exacta del cliente y ver la tarifa de envío calculada.
+3. Para pedidos a domicilio, usa el botón **Abrir en Maps** para consultar la ubicación exacta del cliente y ver la tarifa de envío calculada.
 
 ---
 
@@ -77,4 +77,5 @@
 ## Preguntas Frecuentes (FAQ)
 - **¿Por qué no puedo cancelar una orden?** Las cancelaciones requieren el PIN de un Gerente o Administrador.
 - **¿Se pierden las ventas si se va el internet?** No; se guardan localmente en IndexedDB y se envían automáticamente al volver la red.
-- **¿No llegan alertas sonoras de WhatsApp?** Presiona `🔔 Alertas` en la barra superior y verifica que el navegador no tenga silenciada la pestaña.
+- **¿No llegan alertas sonoras de WhatsApp?** Presiona **Alertas** en la barra superior y verifica que el navegador no tenga silenciada la pestaña.
+- **¿Cómo entro a mi correo `@birriaelmuneco.com`?** Abre `https://webmail.birriaelmuneco.com` con tu correo completo y tu **contraseña de correo** (es distinta a la del POS).
