@@ -27,6 +27,7 @@ use App\Modules\Recetas\Http\Controllers\RecetaController;
 use App\Modules\Seguridad\Http\Controllers\AuthController;
 use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
+use App\Modules\Sistema\Http\Controllers\ClienteErrorCriticoController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -174,7 +175,14 @@ Route::prefix('v1')->group(function (): void {
             Route::prefix('reportes')->name('reportes.')->group(function (): void {
                 Route::get('/resumen', [ReporteFinancieroController::class, 'resumen'])->name('resumen');
                 Route::get('/exportar-csv', [ReporteFinancieroController::class, 'exportarCsv'])->name('exportar-csv');
+                Route::post('/enviar-correo', [ReporteFinancieroController::class, 'enviarCorreo'])
+                    ->middleware('throttle:reportes-email')
+                    ->name('enviar-correo');
             });
         });
+
+        Route::post('/sistema/errores-criticos', ClienteErrorCriticoController::class)
+            ->middleware('throttle:errores-criticos-client')
+            ->name('api.v1.sistema.errores-criticos');
     });
 });

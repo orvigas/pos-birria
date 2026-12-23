@@ -2,20 +2,30 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   Calendar,
+  CheckCircle2,
   CreditCard,
   DollarSign,
   Download,
+  Mail,
   Package,
   RefreshCw,
+  Send,
   Store,
   Trash2,
   TrendingDown,
   TrendingUp,
   Trophy,
   Wallet,
+  WifiOff,
 } from '@lucide/vue'
 import { API_BASE_URL, apiFetch, ApiError, buildHeaders } from '../services/api'
+import {
+  enviarReportePorCorreo,
+  TIPOS_REPORTE_CSV,
+  type TipoReporteCsv,
+} from '../services/reportes'
 import { useAuthStore } from '../stores/auth'
+import { useSystemStore } from '../stores/system'
 
 interface ResumenFinanciero {
   periodo: { desde: string; hasta: string }
@@ -38,6 +48,7 @@ interface ResumenFinanciero {
 }
 
 const auth = useAuthStore()
+const system = useSystemStore()
 
 const hoy = new Date()
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -49,6 +60,28 @@ const resumen = ref<ResumenFinanciero | null>(null)
 const loading = ref(false)
 const descargando = ref<string | null>(null)
 const error = ref<string | null>(null)
+
+const OPCIONES_CORREO: Array<{ id: TipoReporteCsv; label: string }> = [
+  { id: 'resumen', label: 'Resumen P&L' },
+  { id: 'ventas', label: 'Ventas' },
+  { id: 'gastos', label: 'Gastos' },
+  { id: 'mermas', label: 'Mermas' },
+]
+
+const tiposCorreo = ref<TipoReporteCsv[]>([...TIPOS_REPORTE_CSV])
+const enviandoCorreo = ref(false)
+const correoOk = ref<string | null>(null)
+const correoError = ref<string | null>(null)
+
+const correoUsuario = computed(() => (auth.usuario?.email ?? '').trim())
+const puedeEnviarCorreo = computed(
+  () =>
+    system.isOnline &&
+    Boolean(auth.token) &&
+    correoUsuario.value.includes('@') &&
+    tiposCorreo.value.length > 0 &&
+    !enviandoCorreo.value,
+)
 
 const maxCanal = computed(() =>
   Math.max(1, ...(resumen.value?.por_canal.map((c) => Number(c.total_mxn)) ?? [1])),
@@ -122,6 +155,46 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
     descargando.value = null
   }
 }
+
+function toggleTipoCorreo(tipo: TipoReporteCsv): void {
+  correoOk.value = null
+  correoError.value = null
+  if (tiposCorreo.value.includes(tipo)) {
+    tiposCorreo.value = tiposCorreo.value.filter((t) => t !== tipo)
+  } else {
+    tiposCorreo.value = [...tiposCorreo.value, tipo]
+  }
+}
+
+function seleccionarTodosCorreo(): void {
+  correoOk.value = null
+  correoError.value = null
+  tiposCorreo.value = [...TIPOS_REPORTE_CSV]
+}
+
+async function enviarCorreo(): Promise<void> {
+  if (!auth.token || !puedeEnviarCorreo.value) return
+  enviandoCorreo.value = true
+  correoOk.value = null
+  correoError.value = null
+  try {
+    const res = await enviarReportePorCorreo({
+      desde: desde.value,
+      hasta: hasta.value,
+      tipos: tiposCorreo.value,
+      token: auth.token,
+      terminalId: auth.terminal?.id ?? null,
+    })
+    correoOk.value = `Reporte encolado para ${res.destinatario} (${res.tipos.join(', ')}). Llegará en unos segundos.`
+  } catch (err) {
+    correoError.value =
+      err instanceof ApiError
+        ? err.message
+        : 'No se pudo enviar el reporte por correo. Intenta de nuevo.'
+  } finally {
+    enviandoCorreo.value = false
+  }
+}
 </script>
 
 <template>
@@ -176,6 +249,98 @@ async function descargarCsv(tipo: 'resumen' | 'ventas' | 'gastos' | 'mermas'): P
         </button>
       </div>
     </div>
+
+    <!-- Enviar a mi correo -->
+    <section class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <Mail class="h-4 w-4 shrink-0 text-birria-dorado" />
+          <div>
+            <h3 class="text-xs font-bold text-stone-100">Enviar a mi correo</h3>
+            <p class="text-[11px] text-stone-400">
+              Incluye tabla resumen P&amp;L en HTML y los archivos CSV seleccionados.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-[11px]">
+          <span class="text-stone-400">Destinatario:</span>
+          <span
+            v-if="correoUsuario"
+            class="rounded-lg border border-stone-700 bg-stone-950 px-2.5 py-1 font-mono text-stone-200"
+          >
+            {{ correoUsuario }}
+          </span>
+          <span v-else class="rounded-lg border border-amber-700/60 bg-amber-950/50 px-2.5 py-1 text-amber-200">
+            Tu usuario no tiene correo registrado
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            v-for="opt in OPCIONES_CORREO"
+            :key="opt.id"
+            type="button"
+            class="inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer"
+            :class="
+              tiposCorreo.includes(opt.id)
+                ? 'border-birria-dorado/70 bg-birria-guinda/30 text-amber-100'
+                : 'border-stone-700 bg-stone-950 text-stone-400 hover:text-stone-200'
+            "
+            @click="toggleTipoCorreo(opt.id)"
+          >
+            <input
+              type="checkbox"
+              :checked="tiposCorreo.includes(opt.id)"
+              class="pointer-events-none accent-amber-500"
+              tabindex="-1"
+            />
+            <span>{{ opt.label }}</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex min-h-8 items-center rounded-lg border border-stone-700 bg-stone-950 px-2.5 text-[11px] text-stone-300 hover:border-stone-500 cursor-pointer"
+            @click="seleccionarTodosCorreo"
+          >
+            Todos (4 CSV)
+          </button>
+        </div>
+
+        <button
+          type="button"
+          :disabled="!puedeEnviarCorreo"
+          class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+          @click="enviarCorreo"
+        >
+          <WifiOff v-if="!system.isOnline" class="h-3.5 w-3.5 shrink-0" />
+          <Send v-else class="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {{
+              !system.isOnline
+                ? 'Requiere conexión'
+                : enviandoCorreo
+                  ? 'Enviando...'
+                  : 'Enviar a mi correo'
+            }}
+          </span>
+        </button>
+      </div>
+
+      <p
+        v-if="correoOk"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700/60 bg-emerald-950/60 px-3 py-2 text-xs text-emerald-200"
+      >
+        <CheckCircle2 class="h-4 w-4 shrink-0 text-emerald-400" />
+        <span>{{ correoOk }}</span>
+      </p>
+      <p
+        v-if="correoError"
+        class="rounded-xl border border-red-800/70 bg-red-950/60 px-3 py-2 text-xs text-red-200"
+      >
+        {{ correoError }}
+      </p>
+    </section>
 
     <p v-if="error" class="rounded-xl border border-red-800/70 bg-red-950/60 px-4 py-2.5 text-xs text-red-200">
       {{ error }}

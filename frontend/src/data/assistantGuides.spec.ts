@@ -68,5 +68,17 @@ describe('assistantGuides', () => {
     expect(btSteps).toContain('RawBT')
     expect(btSteps).toContain('Bluetooth Directo (BLE)')
     expect(btSteps).toContain('Ticket de prueba')
+
+    const byEmailReport = searchAssistantGuides('enviar reporte correo csv', 'admin', ['gerente'])
+    expect(byEmailReport.some((g) => g.id === 'reportes-pl-csv')).toBe(true)
+    expect(byEmailReport.find((g) => g.id === 'reportes-pl-csv')?.steps.join(' ')).toContain(
+      'Enviar a mi correo',
+    )
+
+    const byCriticalAlerts = searchAssistantGuides('alertas fallos criticos', 'admin', ['administrador'])
+    expect(byCriticalAlerts.some((g) => g.id === 'config-envios-banco')).toBe(true)
+    expect(byCriticalAlerts.find((g) => g.id === 'config-envios-banco')?.steps.join(' ')).toContain(
+      'Notificaciones y Alertas',
+    )
   })
 })
