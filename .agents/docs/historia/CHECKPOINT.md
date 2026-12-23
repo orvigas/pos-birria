@@ -14,7 +14,7 @@
 - Manuales PDF `v1.11.0` enviados a `orlando@birriaelmuneco.com` y `orvigas@gmail.com`.
 - `v1.11.1`: IA **encendida** con `google/gemini-3.5-flash-lite` (llave en `.env`, límite $3/mes, vence 2027-12-23); healthcheck de `pos-worker` corregido.
 - Clave `age` de respaldos rotada (la anterior se expuso en una sesión; no había cifrado ningún respaldo offsite).
-- **⚠️ Pendiente crítico: no existen respaldos offsite.** `rclone` ya está instalado y configurado (`/home/deploy/.config/rclone/rclone.conf`), pero `pos-birria-backup.service` sigue fallando: el bucket `pos-birria-backups` no existe y la llave S3 actual no puede escribir en él. Solo hay los dumps previos a cada despliegue en `/opt/pos-birria/backups/`, en el mismo servidor.
+- **Respaldos offsite activos (2026-12-22):** bucket R2 compartido `restaurante-respaldos` (`BACKUP_R2_REMOTE=r2:restaurante-respaldos`), primer respaldo completo verificado (descarga y descifrado). Conserva además los 15 archivos históricos de `restaurante`. Pendiente: configurar `BACKUP_HEALTHCHECK_URL` para enterarse si falla.
 
 ---
 
