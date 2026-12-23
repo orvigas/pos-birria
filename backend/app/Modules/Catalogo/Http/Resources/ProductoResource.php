@@ -29,6 +29,8 @@ class ProductoResource extends JsonResource
             'precio_base_mxn' => $this->precio_base_mxn,
             'tasa_iva' => $this->tasa_iva,
             'activo' => $this->activo,
+            'agotado_hoy' => (bool) $this->agotado_hoy,
+            'agotado_en' => $this->agotado_en?->toIso8601String(),
             'categorias' => $this->whenLoaded('categorias', fn (): array => $this->categorias->map(static fn ($c): array => [
                 'id' => $c->id,
                 'nombre' => $c->nombre,

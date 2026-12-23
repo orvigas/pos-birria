@@ -20,6 +20,7 @@ use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
+use Carbon\CarbonImmutable;
 use Database\Seeders\CatalogoBaseSeeder;
 use Database\Seeders\ConfiguracionBaseSeeder;
 use Database\Seeders\PosBaseSeeder;
@@ -316,6 +317,8 @@ class WhatsAppBotTest extends TestCase
      */
     private function openShiftWithMenu(): array
     {
+        $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
+
         $horario = Horario::query()->create([
             'nombre' => 'Turno Día',
             'hora_inicio' => '08:00:00',

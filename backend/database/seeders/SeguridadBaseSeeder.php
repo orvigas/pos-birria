@@ -23,6 +23,7 @@ class SeguridadBaseSeeder extends Seeder
         // Catálogo
         'catalogo.ver',
         'catalogo.gestionar',
+        'catalogo.productos.disponibilidad',
         // POS / Caja
         'pos.turno.abrir',
         'pos.turno.cerrar',
@@ -58,6 +59,7 @@ class SeguridadBaseSeeder extends Seeder
         $gerente->syncPermissions([
             'catalogo.ver',
             'catalogo.gestionar',
+            'catalogo.productos.disponibilidad',
             'pos.turno.abrir',
             'pos.turno.cerrar',
             'pos.caja.movimientos',
@@ -75,6 +77,7 @@ class SeguridadBaseSeeder extends Seeder
         $cajero = Role::findOrCreate('cajero', self::GUARD);
         $cajero->syncPermissions([
             'catalogo.ver',
+            'catalogo.productos.disponibilidad',
             'pos.turno.abrir',
             'pos.turno.cerrar',
             'pos.ordenes.crear',

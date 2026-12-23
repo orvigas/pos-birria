@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -26,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $precio_base_mxn
  * @property string $tasa_iva
  * @property bool $activo
+ * @property bool $agotado_hoy
+ * @property ?Carbon $agotado_en
  * @property-read MenuProducto|ComboItem|ComboGrupoOpcion|null $pivot
  */
 #[UseFactory(ProductoFactory::class)]
@@ -50,6 +53,8 @@ class Producto extends Model
         'precio_base_mxn',
         'tasa_iva',
         'activo',
+        'agotado_hoy',
+        'agotado_en',
     ];
 
     /** @return array<string, string> */
@@ -60,6 +65,8 @@ class Producto extends Model
             'precio_base_mxn' => 'decimal:2',
             'tasa_iva' => 'decimal:4',
             'activo' => 'boolean',
+            'agotado_hoy' => 'boolean',
+            'agotado_en' => 'datetime',
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',
             'eliminado_en' => 'datetime',
@@ -70,6 +77,12 @@ class Producto extends Model
     public function scopeActivos(Builder $query): void
     {
         $query->where('activo', true);
+    }
+
+    /** @param Builder<self> $query */
+    public function scopeDisponibles(Builder $query): void
+    {
+        $query->where('activo', true)->where('agotado_hoy', false);
     }
 
     /** @param Builder<self> $query */

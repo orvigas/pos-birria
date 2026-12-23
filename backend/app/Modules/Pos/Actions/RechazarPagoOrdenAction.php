@@ -14,15 +14,15 @@ use App\Modules\Pos\Models\OutboxEvent;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
+use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use App\Support\Exceptions\DomainProblemException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 final readonly class RechazarPagoOrdenAction
 {
     public function __construct(
         private AuditContextResolver $contextResolver,
+        private WhatsAppSessionRepository $sessionRepository,
     ) {}
 
     public function execute(
@@ -140,25 +140,13 @@ final readonly class RechazarPagoOrdenAction
 
         // Si se permite reenvío, aseguramos que la sesión de WhatsApp esté lista en esperando_comprobante
         if (! $cancelarOrden && $result['wa_id'] !== null && $result['wa_id'] !== '') {
-            $phoneHash = hash_hmac('sha256', $result['wa_id'], (string) config('app.key'));
-            $ttl = (int) config('whatsapp.session_ttl_seconds', 7200);
             $contactoOrden = $result['orden']->contactoWhatsapp;
-            Cache::put(
-                "wa:session:{$phoneHash}",
-                (string) json_encode([
-                    'state' => 'esperando_comprobante',
-                    'cart' => [],
-                    'selected_categoria_id' => null,
-                    'pending_combo' => null,
-                    'entrega' => $contactoOrden !== null ? $contactoOrden->tipo_entrega : 'RECOGER',
-                    'nombre_cliente' => $contactoOrden?->nombre_perfil,
-                    'direccion' => null,
-                    'delivery_quote' => null,
-                    'referencia_pago' => $result['ref_esperada'],
-                    'pending_orden_id' => $result['orden']->id,
-                    'draft_uuid' => (string) Str::uuid(),
-                ], JSON_THROW_ON_ERROR),
-                $ttl,
+            $this->sessionRepository->resetForResendComprobante(
+                waId: $result['wa_id'],
+                ordenId: $result['orden']->id,
+                referenciaPago: $result['ref_esperada'],
+                tipoEntrega: $contactoOrden !== null ? $contactoOrden->tipo_entrega : 'RECOGER',
+                nombreCliente: $contactoOrden?->nombre_perfil,
             );
         }
 
