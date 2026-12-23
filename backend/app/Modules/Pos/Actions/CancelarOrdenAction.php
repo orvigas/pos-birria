@@ -73,7 +73,11 @@ final readonly class CancelarOrdenAction
                 ->update(['estado' => EstadoOrdenItem::Cancelado]);
 
             $estadoCancelada = EstadoOrden::query()->where('codigo', 'CANCELADA')->firstOrFail();
-            $lockedOrden->update(['estado_id' => $estadoCancelada->id]);
+            $lockedOrden->update([
+                'estado_id' => $estadoCancelada->id,
+                'estado_operativo' => Orden::OPERATIVO_CANCELADA,
+                'expira_en' => null,
+            ]);
 
             $ctx = $this->contextResolver->resolve();
 

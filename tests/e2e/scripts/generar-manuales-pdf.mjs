@@ -9,7 +9,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../..')
 const MANUALES_DIR = path.join(REPO_ROOT, '.agents/docs/manuales')
 const PDF_DIR = path.join(MANUALES_DIR, 'pdf')
 const LOGO_PATH = path.join(REPO_ROOT, 'frontend/public/logo-birria.webp')
-const VERSION = 'v1.9.0'
+const VERSION = 'v1.10.0'
 
 const MANUALS = [
   {

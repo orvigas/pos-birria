@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.9.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.10.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -32,8 +32,13 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - **Latitud y Longitud** del local: usadas por el servicio de envíos para calcular distancias desde la sucursal hasta el cliente.
 
 ### Bot WhatsApp y Envíos a Domicilio
-- **Toggle `Ofrecer envíos a domicilio` (`bot.envios_activos`):** apágalo en cualquier momento si no hay repartidores disponibles; el bot ofrecerá únicamente recolección en sucursal.
+- **Toggle `Ofrecer envíos a domicilio` (`bot.envios_activos`):** apágalo en cualquier momento si no hay repartidores disponibles; el bot ofrecerá únicamente recolección en sucursal y comer aquí.
 - **Tarifas por tramo (Cuautla, Morelos):** rango máximo 8 km en tramos de 2 km (`$20 / $35 / $50 / $70 MXN`).
+- **Control operativo del bot (`v1.10.0`):**
+  - `bot.minutos_corte_antes_cierre` (`20` min por defecto): deja de aceptar nuevos pedidos por WhatsApp antes del cierre del horario vigente.
+  - `bot.debounce_segundos` (`3` s por defecto): agrupa ráfagas de mensajes cortos del cliente antes de procesarlos.
+  - `bot.handoff_timeout_min` (`30` min por defecto) y `bot.handoff_mostrar_enlace_directo` (`true`): tiempo de cierre automático por inactividad de chats humanos y enlace opcional `wa.me` al número del negocio.
+  - `bot.ttl_pendiente_pago_min` (`30` min por defecto, en *Cuenta para Depósito / Transferencia*): vigencia de órdenes `PENDIENTE_PAGO` antes de cancelarse automáticamente por el cron `pos:expirar-ordenes-whatsapp`.
 
 ### Cuenta para Depósito / Transferencia y Comprobantes
 - **Banco**, **Titular** y **CLABE (18 dígitos) / Tarjeta:** el bot de WhatsApp lee estos valores directamente para solicitar prepago obligatorio antes de preparar el pedido.

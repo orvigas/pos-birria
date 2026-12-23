@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.8.1` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.10.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -36,6 +36,7 @@
    - Si tiene **modificadores** (ej. *sin cebolla*, *extra salsa*), selecciónalos.
    - **Extra de queso ($5):** solo en molotes sueltos. No se ofrece en birria ni dentro de un combo.
    - **Orden de 3 Quesabirrias ($135):** incluye **consomé de cortesía (8 oz)**; entrégalo sin cobrarlo aparte. Aplica también a las órdenes de los combos.
+   - **Botón `86 Agotado` (1 clic, sin PIN):** si se termina un guiso o bebida durante el turno, presiona **`86 Agotado`** en su tarjeta para ocultarlo al instante del POS, combos, Landing Pública y Bot de WhatsApp. Puedes reactivarlo con **`Disponible`** (además se reinicia automáticamente a las `05:00`).
    - Para cargos manuales o especiales autorizados, usa **`SYS-CUSTOM`**.
 3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente).
 4. Opciones de cierre:
@@ -47,16 +48,18 @@
 
 ---
 
-## 4. Pedidos de WhatsApp y Validación de Comprobantes (`Órdenes`)
-1. Los pedidos nuevos del bot llegan a la pestaña **Órdenes** (sonará el timbre y aparecerá insignia en la pestaña).
-2. Estado **`PENDIENTE_PAGO`:**
+## 4. Pedidos de WhatsApp, Chats Humanos y Estados Operativos (`Órdenes`)
+1. Los pedidos confirmados del bot crean su folio **`PENDIENTE_PAGO`** con vigencia automática (por defecto **30 minutos**). **La alerta sonora en caja suena únicamente cuando el cliente sube su comprobante**, evitando falsas alarmas.
+2. Estado **`PENDIENTE_PAGO` (con comprobante):**
    - Abre el botón **Validar comprobante**.
    - En el visor puedes usar **zoom (50%–400%)**, arrastrar (pan), **rotar 90°** y **pantalla completa** para leer folios o claves rastreo pequeñas.
    - El sistema alerta automáticamente si el comprobante tiene un hash **duplicado**.
    - **Verifica SIEMPRE en la app bancaria** que el dinero haya caído en la cuenta de *Birriería El Muñeco*.
-   - Si el pago es real: confirma el pago (el POS sugiere un tiempo estimado dinámico de **15–20 min** y notifica automáticamente al cliente por WhatsApp).
-   - Si no coincide o es falso: rechaza el pedido indicando el motivo para que el cliente reciba el aviso.
-3. Para pedidos a domicilio, usa el botón **Abrir en Maps** para consultar la ubicación exacta del cliente y ver la tarifa de envío calculada.
+   - Si el pago es real: confirma el pago (la orden pasa a **`COBRADA`** + **`En cocina`**, el POS sugiere un tiempo estimado dinámico de **15–20 min** y notifica automáticamente al cliente por WhatsApp, sea **Domicilio**, **Recoger** o **Comer aquí**).
+   - Si no coincide o es falso: rechaza el pedido indicando el motivo (renueva el tiempo límite si pides reenvío, o cancela la orden definitivamente).
+3. **Avance operativo en 1 clic:** sobre cada orden cobrada usa los botones **`Lista` → `En reparto` (solo domicilio) → `Entregada`** para avisar automáticamente al cliente por WhatsApp.
+4. **Domicilio y referencias:** en pedidos a domicilio verás el bloque con la **dirección, referencias de fachada/entre calles** y el botón **Abrir en Maps**; tanto las referencias como las notas de cada platillo se imprimen automáticamente en el ticket térmico 58mm/80mm.
+5. **Chats derivados a humano (Handoff):** cuando un cliente solicita hablar con una persona o reporta una queja, aparece una insignia en la bandeja de **Chats WhatsApp** (incluso fuera de turno). Abre el chat, pulsa **Tomar chat**, responde desde el POS (el bot queda silenciado mientras atiendes) y al finalizar pulsa **Devolver al bot**. Si pasaron más de 24 horas del último mensaje del cliente, el POS te muestra el enlace directo `wa.me` para continuar por WhatsApp.
 
 ![Pestaña Órdenes y panel desplegable de impresora térmica 58mm/80mm](./imagenes/04-pos-ordenes-impresora.png)
 

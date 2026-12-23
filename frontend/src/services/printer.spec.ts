@@ -861,4 +861,82 @@ describe('printer service', () => {
     expect(resB.ok).toBe(false)
     expect(resB.message).toContain('desconectó')
   })
+
+  it('imprime item.notas y bloque de entrega WhatsApp (DOMICILIO, COMER_AQUI y RECOGER) en ESC/POS y HTML', () => {
+    const ordenDomicilio = {
+      ...ordenFixture,
+      contacto_whatsapp: {
+        tipo_entrega: 'DOMICILIO' as const,
+        direccion_entrega: 'Av. Reforma 123, Centro',
+        referencias_domicilio: 'Casa azul portón negro',
+      },
+      items: [
+        {
+          ...ordenFixture.items[0],
+          notas: 'Sin cebolla y salsa aparte',
+        },
+      ],
+    }
+
+    const escBytes = generarEscPosTicket(ordenDomicilio, { paperWidth: '58mm' })
+    const escText = new TextDecoder().decode(escBytes)
+    expect(escText).toContain('Nota: Sin cebolla y salsa')
+    expect(escText).toContain('aparte')
+    expect(escText).toContain('Entrega: A domicilio')
+    expect(escText).toContain('Dir: Av. Reforma 123, Centro')
+    expect(escText).toContain('Ref: Casa azul')
+
+    const htmlChunks: string[] = []
+    const fakeWin = {
+      document: {
+        write: vi.fn((s: string) => htmlChunks.push(s)),
+        close: vi.fn(),
+      },
+      focus: vi.fn(),
+      print: vi.fn(),
+    }
+    vi.spyOn(window, 'open').mockReturnValue(fakeWin as unknown as Window)
+
+    expect(imprimirTicketHtml(ordenDomicilio, { paperWidth: '80mm' })).toBe(true)
+    const htmlDom = htmlChunks.join('')
+    expect(htmlDom).toContain('Sin cebolla y salsa aparte')
+    expect(htmlDom).toContain('A domicilio')
+    expect(htmlDom).toContain('Av. Reforma 123, Centro')
+    expect(htmlDom).toContain('Casa azul portón negro')
+
+    // Variantes COMER_AQUI y RECOGER
+    const escComerAqui = new TextDecoder().decode(
+      generarEscPosTicket({
+        ...ordenFixture,
+        contacto_whatsapp: { tipo_entrega: 'COMER_AQUI' },
+      }),
+    )
+    expect(escComerAqui).toContain('Comer aqu')
+
+    htmlChunks.length = 0
+    expect(
+      imprimirTicketHtml({
+        ...ordenFixture,
+        contacto_whatsapp: { tipo_entrega: 'COMER_AQUI' },
+      }),
+    ).toBe(true)
+    expect(htmlChunks.join('')).toContain('Comer aquí')
+
+    const escRecoger = new TextDecoder().decode(
+      generarEscPosTicket({
+        ...ordenFixture,
+        contacto_whatsapp: { tipo_entrega: 'RECOGER' },
+      }),
+    )
+    expect(escRecoger).toContain('Recoger en local')
+
+    htmlChunks.length = 0
+    expect(
+      imprimirTicketHtml({
+        ...ordenFixture,
+        contacto_whatsapp: { tipo_entrega: 'RECOGER' },
+      }),
+    ).toBe(true)
+    expect(htmlChunks.join('')).toContain('Recoger en local')
+  })
 })

@@ -11,6 +11,7 @@ class DomainProblemException extends RuntimeException
     /**
      * @param  array<string, list<string>>  $errors
      * @param  array<string, string>  $headers
+     * @param  array<string, mixed>  $details
      */
     public function __construct(
         public readonly int $status,
@@ -19,6 +20,7 @@ class DomainProblemException extends RuntimeException
         public readonly ?string $title = null,
         public readonly array $errors = [],
         public readonly array $headers = [],
+        public readonly array $details = [],
     ) {
         parent::__construct($detail);
     }

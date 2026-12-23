@@ -55,7 +55,7 @@ final readonly class ObtenerCatalogoSyncAction
                 'modificadores:id',
                 'componentesCombo' => fn ($q) => $q->select('catalogo.productos.id', 'catalogo.productos.nombre'),
                 'gruposCombo' => fn ($q) => $q->orderBy('orden_display')->with([
-                    'opciones' => fn ($oq) => $oq->select('catalogo.productos.id', 'catalogo.productos.nombre'),
+                    'opciones' => fn ($oq) => $oq->select('catalogo.productos.id', 'catalogo.productos.nombre', 'catalogo.productos.agotado_hoy'),
                 ]),
             ])
             ->orderBy('nombre');
@@ -115,6 +115,7 @@ final readonly class ObtenerCatalogoSyncAction
             'tipo' => $p->tipo->value,
             'precio_base_mxn' => $p->precio_base_mxn,
             'tasa_iva' => $p->tasa_iva,
+            'agotado_hoy' => (bool) $p->agotado_hoy,
             'categoria_ids' => $p->categorias->pluck('id')->values()->all(),
             'modificador_ids' => $p->modificadores->pluck('id')->values()->all(),
             'combo_items' => $p->componentesCombo->map(static function (Producto $comp): array {
@@ -141,6 +142,7 @@ final readonly class ObtenerCatalogoSyncAction
                         'nombre' => $op->nombre,
                         'precio_extra_mxn' => $pivot->precio_extra_mxn,
                         'activo' => $pivot->activo,
+                        'agotado_hoy' => (bool) $op->agotado_hoy,
                     ];
                 })->values()->all(),
             ])->values()->all(),

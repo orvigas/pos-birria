@@ -18,3 +18,15 @@ Schedule::command('pos:purgar-comprobantes')
 Schedule::command('pos:procesar-outbox-inventario --limit=100')
     ->everyMinute()
     ->withoutOverlapping();
+
+Schedule::command('pos:resetear-agotados')
+    ->dailyAt('05:00')
+    ->timezone('America/Mexico_City');
+
+Schedule::command('pos:cerrar-handoffs-expirados')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+Schedule::command('pos:expirar-ordenes-whatsapp')
+    ->everyMinute()
+    ->withoutOverlapping();

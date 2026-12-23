@@ -10,6 +10,8 @@ use App\Modules\Pos\Models\OrdenComprobantePago;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Modules\WhatsApp\Models\WhatsappConversacion;
+use App\Modules\WhatsApp\Models\WhatsappMensaje;
 use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,7 @@ final readonly class OrdenAlertaController
     {
         /** @var Usuario $usuario */
         $usuario = $request->user();
-        if (! $usuario->can('pos.ordenes.crear')) {
+        if (! $usuario->can('pos.ordenes.crear') && ! $usuario->can('whatsapp.handoff.atender')) {
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para consultar alertas de órdenes.');
         }
 
@@ -35,52 +37,71 @@ final readonly class OrdenAlertaController
 
         /** @var ?TurnoCaja $turno */
         $turno = $turnoQuery->orderByDesc('id')->first();
+        $handoffVersion = PosAlertVersion::currentHandoff();
 
         if ($turno === null) {
-            $etag = 'W/"wa-none"';
+            $etag = "W/\"wa-none-h{$handoffVersion}\"";
             $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
             if ($this->etagMatches($request, $etag)) {
                 return response('', 304)->withHeaders($headers);
             }
+
+            $handoffStats = $this->handoffAlertStats();
 
             return response()->json([
                 'data' => [
                     'turno_caja_id' => null,
                     'pendientes_whatsapp' => 0,
                     'pendientes_pago_whatsapp' => 0,
+                    'esperando_comprobante_whatsapp' => 0,
                     'ultimo_comprobante_id' => 0,
+                    'handoffs_pendientes' => $handoffStats['handoffs_pendientes'],
+                    'handoffs_urgentes' => $handoffStats['handoffs_urgentes'],
+                    'ultimo_handoff_mensaje_id' => $handoffStats['ultimo_handoff_mensaje_id'],
                     'ultimas' => [],
                 ],
             ])->withHeaders($headers);
         }
 
         $version = PosAlertVersion::current($turno->id);
-        $etag = "W/\"wa-t{$turno->id}-v{$version}\"";
+        $etag = "W/\"wa-t{$turno->id}-v{$version}-h{$handoffVersion}\"";
         $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
 
         if ($this->etagMatches($request, $etag)) {
             return response('', 304)->withHeaders($headers);
         }
 
-        $ordenes = Orden::query()
+        $accionablesQuery = Orden::query()
             ->where('turno_caja_id', $turno->id)
             ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
-            ->whereHas('estado', static fn ($q) => $q->whereIn('codigo', ['ABIERTA', 'PENDIENTE_PAGO']))
+            ->where(static function ($q): void {
+                $q->whereHas('estado', static fn ($eq) => $eq->where('codigo', 'ABIERTA'))
+                    ->orWhere(static function ($pq): void {
+                        $pq->whereHas('estado', static fn ($eq) => $eq->where('codigo', 'PENDIENTE_PAGO'))
+                            ->whereHas('comprobantesPago', static fn ($cq) => $cq->where('estado', 'pendiente'));
+                    });
+            });
+
+        $ordenes = (clone $accionablesQuery)
             ->with(['estado:id,codigo,nombre'])
             ->orderByDesc('id')
             ->limit(10)
             ->get(['id', 'folio', 'estado_id', 'referencia_cliente', 'total_mxn', 'notas', 'creado_en']);
 
-        $totalPendientes = Orden::query()
-            ->where('turno_caja_id', $turno->id)
-            ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
-            ->whereHas('estado', static fn ($q) => $q->whereIn('codigo', ['ABIERTA', 'PENDIENTE_PAGO']))
-            ->count();
+        $totalPendientes = (clone $accionablesQuery)->count();
 
         $pendientesPago = Orden::query()
             ->where('turno_caja_id', $turno->id)
             ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
             ->whereHas('estado', static fn ($q) => $q->where('codigo', 'PENDIENTE_PAGO'))
+            ->whereHas('comprobantesPago', static fn ($q) => $q->where('estado', 'pendiente'))
+            ->count();
+
+        $esperandoComprobante = Orden::query()
+            ->where('turno_caja_id', $turno->id)
+            ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
+            ->whereHas('estado', static fn ($q) => $q->where('codigo', 'PENDIENTE_PAGO'))
+            ->whereDoesntHave('comprobantesPago', static fn ($q) => $q->where('estado', 'pendiente'))
             ->count();
 
         $ultimoComprobanteId = (int) (OrdenComprobantePago::query()
@@ -88,12 +109,18 @@ final readonly class OrdenAlertaController
             ->whereHas('orden', static fn ($q) => $q->where('turno_caja_id', $turno->id))
             ->max('id') ?? 0);
 
+        $handoffStats = $this->handoffAlertStats();
+
         return response()->json([
             'data' => [
                 'turno_caja_id' => $turno->id,
                 'pendientes_whatsapp' => $totalPendientes,
                 'pendientes_pago_whatsapp' => $pendientesPago,
+                'esperando_comprobante_whatsapp' => $esperandoComprobante,
                 'ultimo_comprobante_id' => $ultimoComprobanteId,
+                'handoffs_pendientes' => $handoffStats['handoffs_pendientes'],
+                'handoffs_urgentes' => $handoffStats['handoffs_urgentes'],
+                'ultimo_handoff_mensaje_id' => $handoffStats['ultimo_handoff_mensaje_id'],
                 'ultimas' => $ordenes->map(static fn (Orden $o): array => [
                     'id' => $o->id,
                     'folio' => $o->folio,
@@ -105,6 +132,37 @@ final readonly class OrdenAlertaController
                 ])->values()->all(),
             ],
         ])->withHeaders($headers);
+    }
+
+    /**
+     * @return array{handoffs_pendientes: int, handoffs_urgentes: int, ultimo_handoff_mensaje_id: int}
+     */
+    private function handoffAlertStats(): array
+    {
+        $estadosActivos = [
+            WhatsappConversacion::ESTADO_ABIERTA,
+            WhatsappConversacion::ESTADO_EN_ATENCION,
+        ];
+
+        $pendientes = WhatsappConversacion::query()
+            ->whereIn('estado', $estadosActivos)
+            ->count();
+
+        $urgentes = WhatsappConversacion::query()
+            ->whereIn('estado', $estadosActivos)
+            ->where('prioridad', WhatsappConversacion::PRIORIDAD_URGENTE)
+            ->count();
+
+        $ultimoMensajeId = (int) (WhatsappMensaje::query()
+            ->where('direccion', WhatsappMensaje::DIRECCION_ENTRANTE)
+            ->whereHas('conversacion', static fn ($q) => $q->whereIn('estado', $estadosActivos))
+            ->max('id') ?? 0);
+
+        return [
+            'handoffs_pendientes' => $pendientes,
+            'handoffs_urgentes' => $urgentes,
+            'ultimo_handoff_mensaje_id' => $ultimoMensajeId,
+        ];
     }
 
     private function etagMatches(Request $request, string $etag): bool

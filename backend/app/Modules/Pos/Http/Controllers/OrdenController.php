@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Pos\Http\Controllers;
 
+use App\Modules\Pos\Actions\ActualizarEstadoOperativoOrdenAction;
 use App\Modules\Pos\Actions\CancelarItemOrdenAction;
 use App\Modules\Pos\Actions\CancelarOrdenAction;
 use App\Modules\Pos\Actions\CrearOrdenAction;
@@ -176,6 +177,24 @@ class OrdenController
             reingresaStock: $request->has('reingresa_stock') ? $request->boolean('reingresa_stock') : null,
             detalle: $request->filled('detalle') ? (string) $request->validated('detalle') : null,
         );
+
+        return (new OrdenResource($actualizada))->response();
+    }
+
+    public function actualizarEstadoOperativo(
+        Request $request,
+        Orden $orden,
+        ActualizarEstadoOperativoOrdenAction $action,
+    ): JsonResponse {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+
+        /** @var array{estado_operativo: string} $validated */
+        $validated = $request->validate([
+            'estado_operativo' => ['required', 'string', 'in:en_cocina,lista,en_reparto,entregada'],
+        ]);
+
+        $actualizada = $action->execute($usuario, $orden, $validated['estado_operativo']);
 
         return (new OrdenResource($actualizada))->response();
     }

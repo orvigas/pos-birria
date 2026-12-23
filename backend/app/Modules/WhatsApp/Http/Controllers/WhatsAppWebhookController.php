@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\WhatsApp\Http\Controllers;
 
+use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\WhatsApp\Jobs\ProcesarMensajeWhatsAppJob;
+use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +17,13 @@ final readonly class WhatsAppWebhookController
     private const MAX_PAYLOAD_BYTES = 3_145_728; // 3 MiB
 
     private const MAX_MESSAGE_AGE_SECONDS = 7200; // 2 horas
+
+    private const BURST_TTL_SECONDS = 30;
+
+    public function __construct(
+        private ConfiguracionService $configuracion,
+        private WhatsAppSessionRepository $sessions,
+    ) {}
 
     public function verify(Request $request): Response
     {
@@ -143,7 +152,7 @@ final readonly class WhatsAppWebhookController
                     $contactName = $contactsMap[$from] ?? '';
                     $correlationId = (string) Str::uuid();
 
-                    ProcesarMensajeWhatsAppJob::dispatch(
+                    $this->dispatchMessageWithDebounce(
                         $from,
                         $wamid,
                         $text,
@@ -158,6 +167,77 @@ final readonly class WhatsAppWebhookController
         }
 
         return response('', 200);
+    }
+
+    /**
+     * @param  ?array{latitude: float, longitude: float, name?: string, address?: string}  $location
+     * @param  ?array{id: string, mime_type?: string, filename?: string}  $media
+     */
+    private function dispatchMessageWithDebounce(
+        string $from,
+        string $wamid,
+        string $text,
+        ?string $interactiveId,
+        string $contactName,
+        string $correlationId,
+        ?array $location,
+        ?array $media,
+    ): void {
+        $phoneHash = $this->sessions->phoneHash($from);
+        $burstLockKey = "wa:burst_lock:{$phoneHash}";
+        $burstKey = "wa:burst:{$phoneHash}";
+        $burstTokenKey = "wa:burst_token:{$phoneHash}";
+
+        $isPureText = $text !== '' && $interactiveId === null && $location === null && $media === null;
+        $debounceSeconds = max(0, min(15, $this->configuracion->getInt('bot.debounce_segundos', 3)));
+
+        if ($isPureText && $debounceSeconds > 0) {
+            $burstToken = (string) Str::uuid();
+
+            Cache::lock($burstLockKey, 5)->block(3, static function () use ($burstKey, $burstTokenKey, $text, $burstToken): void {
+                $existing = Cache::get($burstKey);
+                /** @var list<string> $messages */
+                $messages = is_array($existing)
+                    ? array_values(array_filter($existing, 'is_string'))
+                    : [];
+                $messages[] = $text;
+
+                Cache::put($burstKey, $messages, self::BURST_TTL_SECONDS);
+                Cache::put($burstTokenKey, $burstToken, self::BURST_TTL_SECONDS);
+            });
+
+            ProcesarMensajeWhatsAppJob::dispatch(
+                $from,
+                $wamid,
+                $text,
+                null,
+                $contactName,
+                $correlationId,
+                null,
+                null,
+                $burstToken,
+            )->delay(now()->addSeconds($debounceSeconds));
+
+            return;
+        }
+
+        // Mensajes interactivos, ubicación, media o debounce=0: invalidar ráfaga pendiente y despachar inmediato
+        Cache::lock($burstLockKey, 5)->block(3, static function () use ($burstKey, $burstTokenKey): void {
+            Cache::forget($burstTokenKey);
+            Cache::forget($burstKey);
+        });
+
+        ProcesarMensajeWhatsAppJob::dispatch(
+            $from,
+            $wamid,
+            $text,
+            $interactiveId,
+            $contactName,
+            $correlationId,
+            $location,
+            $media,
+            null,
+        );
     }
 
     /**

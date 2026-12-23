@@ -25,6 +25,7 @@ use App\Modules\Pos\Models\OrdenItemModificador;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 
 final readonly class CrearOrdenAction
@@ -43,6 +44,8 @@ final readonly class CrearOrdenAction
      *     descuento_mxn?: ?string,
      *     notas?: ?string,
      *     estado_inicial_codigo?: 'ABIERTA'|'PENDIENTE_PAGO',
+     *     estado_operativo?: string,
+     *     expira_en?: DateTimeInterface|string|null,
      *     items: list<array{
      *         producto_id: int,
      *         menu_id?: ?int,
@@ -118,6 +121,8 @@ final readonly class CrearOrdenAction
 
             $estadoCodigo = $data['estado_inicial_codigo'] ?? 'ABIERTA';
             $estadoInicial = EstadoOrden::query()->where('codigo', $estadoCodigo)->firstOrFail();
+            $estadoOperativo = $data['estado_operativo']
+                ?? ($estadoCodigo === 'PENDIENTE_PAGO' ? Orden::OPERATIVO_PENDIENTE_VALIDACION : Orden::OPERATIVO_EN_COCINA);
 
             $orden = Orden::query()->create([
                 'client_uuid' => $data['client_uuid'],
@@ -128,6 +133,8 @@ final readonly class CrearOrdenAction
                 'mesa_id' => $mesaId,
                 'referencia_cliente' => $data['referencia_cliente'] ?? null,
                 'estado_id' => $estadoInicial->id,
+                'estado_operativo' => $estadoOperativo,
+                'expira_en' => $data['expira_en'] ?? null,
                 'subtotal_mxn' => '0.00',
                 'impuestos_mxn' => '0.00',
                 'descuento_mxn' => '0.00',
@@ -165,6 +172,13 @@ final readonly class CrearOrdenAction
                 $producto = $productos->get($itemData['producto_id']);
                 if ($producto === null) {
                     throw new DomainProblemException(422, 'PRODUCTO_INVALIDO', 'Producto no encontrado o inactivo.');
+                }
+                if ($producto->agotado_hoy) {
+                    throw new DomainProblemException(
+                        409,
+                        'PRODUCTO_AGOTADO',
+                        "El producto '{$producto->nombre}' se encuentra agotado por hoy.",
+                    );
                 }
 
                 $cantidad = $itemData['cantidad'];
@@ -227,6 +241,13 @@ final readonly class CrearOrdenAction
                 $compSnapshots = [];
                 if ($producto->tipo === TipoProducto::Combo) {
                     foreach ($producto->componentesCombo as $comp) {
+                        if ($comp->agotado_hoy) {
+                            throw new DomainProblemException(
+                                409,
+                                'PRODUCTO_AGOTADO',
+                                "El componente '{$comp->nombre}' del combo '{$producto->nombre}' se encuentra agotado por hoy.",
+                            );
+                        }
                         /** @var ComboItem $pivot */
                         $pivot = $comp->pivot;
                         $qty = $pivot->cantidad * $cantidad;
@@ -268,6 +289,13 @@ final readonly class CrearOrdenAction
                             $opPivot = $opProd->pivot;
                             if (! $opPivot->activo) {
                                 throw new DomainProblemException(422, 'COMBO_OPCION_INACTIVA', 'Opción de combo inactiva.');
+                            }
+                            if ($opProd->agotado_hoy) {
+                                throw new DomainProblemException(
+                                    409,
+                                    'PRODUCTO_AGOTADO',
+                                    "La opción '{$opProd->nombre}' del combo '{$producto->nombre}' se encuentra agotada por hoy.",
+                                );
                             }
 
                             /** @var numeric-string $precioExtraOp */

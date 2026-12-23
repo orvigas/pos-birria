@@ -28,6 +28,7 @@ use App\Modules\Seguridad\Http\Controllers\AuthController;
 use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
 use App\Modules\Sistema\Http\Controllers\ClienteErrorCriticoController;
+use App\Modules\WhatsApp\Http\Controllers\WhatsAppHandoffController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -67,6 +68,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/productos', [ProductoController::class, 'store'])->name('productos.store');
             Route::get('/productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');
             Route::put('/productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
+            Route::patch('/productos/{producto}/agotado', [ProductoController::class, 'toggleAgotado'])->name('productos.agotado');
             Route::delete('/productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
             Route::get('/productos/{producto}/imagenes', [ProductoImagenController::class, 'index'])->name('productos.imagenes.index');
             Route::post('/productos/{producto}/imagenes', [ProductoImagenController::class, 'store'])->name('productos.imagenes.store');
@@ -126,6 +128,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('/{orden}/comprobante', [OrdenComprobanteController::class, 'show'])->name('comprobante.show');
                 Route::post('/{orden}/validar-pago', [OrdenComprobanteController::class, 'validar'])->name('validar-pago');
                 Route::post('/{orden}/rechazar-pago', [OrdenComprobanteController::class, 'rechazar'])->name('rechazar-pago');
+                Route::patch('/{orden}/estado-operativo', [OrdenController::class, 'actualizarEstadoOperativo'])->name('estado-operativo');
                 Route::post('/{orden}/pagos', [OrdenController::class, 'registrarPagos'])->name('pagos.store');
                 Route::post('/{orden}/cancelacion', [OrdenController::class, 'cancelarOrden'])->name('cancelacion');
                 Route::post('/{orden}/items/{item}/cancelacion', [OrdenController::class, 'cancelarItem'])->name('items.cancelacion');
@@ -179,6 +182,14 @@ Route::prefix('v1')->group(function (): void {
                     ->middleware('throttle:reportes-email')
                     ->name('enviar-correo');
             });
+        });
+
+        Route::prefix('whatsapp/conversaciones')->name('api.v1.whatsapp.conversaciones.')->group(function (): void {
+            Route::get('/', [WhatsAppHandoffController::class, 'index'])->name('index');
+            Route::get('/{conversacion}/mensajes', [WhatsAppHandoffController::class, 'mensajes'])->name('mensajes');
+            Route::post('/{conversacion}/tomar', [WhatsAppHandoffController::class, 'tomar'])->name('tomar');
+            Route::post('/{conversacion}/mensajes', [WhatsAppHandoffController::class, 'responder'])->name('responder');
+            Route::post('/{conversacion}/resolver', [WhatsAppHandoffController::class, 'resolver'])->name('resolver');
         });
 
         Route::post('/sistema/errores-criticos', ClienteErrorCriticoController::class)

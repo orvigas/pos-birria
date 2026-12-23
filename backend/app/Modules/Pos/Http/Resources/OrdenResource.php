@@ -36,6 +36,9 @@ class OrdenResource extends JsonResource
             $links['cancelacion'] = route('api.v1.pos.ordenes.cancelacion', ['orden' => $this->id]);
         } elseif ($estadoCodigo === 'COBRADA') {
             $links['cancelacion'] = route('api.v1.pos.ordenes.cancelacion', ['orden' => $this->id]);
+            if (in_array($this->estado_operativo, [Orden::OPERATIVO_EN_COCINA, Orden::OPERATIVO_LISTA, Orden::OPERATIVO_EN_REPARTO], true)) {
+                $links['estado_operativo'] = route('api.v1.pos.ordenes.estado-operativo', ['orden' => $this->id]);
+            }
         }
 
         $ultimoComprobante = null;
@@ -80,6 +83,8 @@ class OrdenResource extends JsonResource
             'descuento_mxn' => (string) $this->descuento_mxn,
             'total_mxn' => (string) $this->total_mxn,
             'notas' => $this->notas,
+            'estado_operativo' => $this->estado_operativo ?: Orden::OPERATIVO_EN_COCINA,
+            'expira_en' => $this->expira_en?->toIso8601String(),
             'creado_en' => $this->creado_en->toIso8601String(),
             'cobrado_en' => $this->cobrado_en?->toIso8601String(),
             'estado' => $this->whenLoaded('estado', fn (): ?array => $this->estado !== null ? [
@@ -151,6 +156,10 @@ class OrdenResource extends JsonResource
                 'tipo_entrega' => $this->contactoWhatsapp->tipo_entrega,
                 'referencia_pago_esperada' => $this->contactoWhatsapp->referencia_pago_esperada,
                 'tiempo_estimado_min' => $this->contactoWhatsapp->tiempo_estimado_min,
+                'direccion_entrega' => $this->contactoWhatsapp->direccion_entrega,
+                'referencias_domicilio' => $this->contactoWhatsapp->referencias_domicilio,
+                'maps_url' => $this->contactoWhatsapp->maps_url,
+                'distancia_km' => $this->contactoWhatsapp->distancia_km !== null ? (string) $this->contactoWhatsapp->distancia_km : null,
             ] : null),
             'comprobante_pago' => $ultimoComprobante,
             'tiempo_espera_sugerido' => $tiempoSugerido,

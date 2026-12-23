@@ -4,6 +4,16 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-23
+
+### Added
+- (`TKT-039`) Sesión unificada `WhatsAppSessionRepository`, debounce portable (`Cache::lock`, `bot.debounce_segundos`), menú WhatsApp sin truncamiento con paginación `9+1` en listas y combos, botón **"86 Agotado"** en 1 clic (`PATCH /api/v1/catalogo/productos/{producto}/agotado`, sync offline Dexie, protección `409 PRODUCTO_SISTEMA_PROTEGIDO` en `SYS-*`, bloqueo en bot/landing/combos y cron `pos:resetear-agotados` a las `05:00`) y corte pre-cierre (`bot.minutos_corte_antes_cierre`).
+- (`TKT-040`) Derivación fluida a humano (**Handoff operativo en POS**): tablas 5FN `pos.whatsapp_conversaciones` y `pos.whatsapp_mensajes`, disparadores por botón/keywords/quejas (`prioridad = 2` urgente)/3 fallos, silencio del bot y reactivación con `volver al bot`, alertas ETag (`PosAlertVersion::bumpHandoff()`) + Web Push incluso con turno cerrado, validación de ventana 24h de Meta (`409 VENTANA_24H_EXPIRADA` con fallback `wa.me`), API REST `/api/v1/whatsapp/conversaciones/*`, cron `pos:cerrar-handoffs-expirados` y bandeja `WhatsappHandoffDrawer.vue` en `OrdenesView.vue`.
+- (`TKT-041`) Cierre de gaps críticos del flujo WhatsApp/POS: creación temprana de `PENDIENTE_PAGO` con folio y TTL (`bot.ttl_pendiente_pago_min = 30`, cron `pos:expirar-ordenes-whatsapp`) antes de entregar la CLABE sin disparar falsas alarmas en caja hasta recibir comprobante; separación de `estado_operativo` (`en_cocina → lista → en_reparto → entregada`) con endpoint `PATCH /api/v1/pos/ordenes/{orden}/estado-operativo` y avisos automáticos por WhatsApp; modalidad `COMER_AQUI` con prepago obligatorio; referencias obligatorias de domicilio; e impresión térmica 58mm/80mm de `item.notas` y referencias de entrega en `printer.ts`.
+
+### Fixed
+- (`TKT-041`) Alineado `$dateFormat = 'Y-m-d H:i:sP'` en `Orden`, `MovimientoInventario` y `Merma` (y `WhatsappConversacion`/`WhatsappMensaje`) para escritura exacta de `TIMESTAMPTZ` evitando desfases de 6 horas entre UTC y `America/Mexico_City`.
+
 ## [1.9.0] - 2026-12-22
 
 ### Added

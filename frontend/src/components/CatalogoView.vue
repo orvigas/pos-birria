@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   AlertTriangle,
+  Ban,
   Banknote,
   CheckCircle2,
   ClipboardList,
@@ -15,18 +16,23 @@ import {
   Trash2,
 } from '@lucide/vue'
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
+import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
 import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
+import { useSystemStore } from '../stores/system'
 
+const auth = useAuthStore()
 const caja = useCajaStore()
 const catalogo = useCatalogoStore()
 const ordenes = useOrdenesStore()
+const system = useSystemStore()
 
 const aviso = ref<string | null>(null)
 const avisoImpresion = ref<string | null>(null)
 const ultimaOrdenCobrada = ref<OrdenDetalle | null>(null)
 const reimprimiendo = ref(false)
+const togglingAgotadoId = ref<number | null>(null)
 const productoConfig = ref<ProductoEnMenu | null>(null)
 const customNombre = ref('')
 const customPrecio = ref('')
@@ -63,7 +69,29 @@ const totalTexto = computed(() => centavosAPesos(ordenes.totalesCarrito.totalCen
 
 const modificadoresDisponibles = computed(() => catalogo.snapshot?.modificadores ?? [])
 
+const puedeCambiarDisponibilidad = computed(() =>
+  auth.hasPermission('catalogo.productos.disponibilidad'),
+)
+
+async function toggleAgotadoProducto(prod: ProductoEnMenu): Promise<void> {
+  if (!system.isOnline || togglingAgotadoId.value !== null) return
+  togglingAgotadoId.value = prod.id
+  aviso.value = null
+  try {
+    const nuevoEstado = !prod.agotado_hoy
+    const ok = await catalogo.toggleAgotadoHoy(prod.id, nuevoEstado)
+    if (ok) {
+      aviso.value = nuevoEstado
+        ? `"${prod.nombre}" marcado como 86 Agotado por hoy.`
+        : `"${prod.nombre}" marcado como Disponible nuevamente.`
+    }
+  } finally {
+    togglingAgotadoId.value = null
+  }
+}
+
 function seleccionarProducto(prod: ProductoEnMenu): void {
+  if (prod.agotado_hoy) return
   aviso.value = null
   const necesitaModal =
     prod.tipo === 'especial' || prod.combo_grupos.length > 0 || prod.modificador_ids.length > 0
@@ -389,24 +417,49 @@ async function reimprimirUltimoTicket(): Promise<void> {
           </header>
 
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <button
+            <div
               v-for="prod in grupo.productos"
               :key="`${grupo.key}-${prod.id}`"
-              type="button"
-              class="flex min-h-28 flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/95 p-3.5 text-left hover:border-birria-ambar/60 active:scale-[0.98] transition cursor-pointer"
-              @click="seleccionarProducto(prod)"
+              class="flex min-h-28 flex-col justify-between rounded-2xl border p-3.5 transition"
+              :class="prod.agotado_hoy ? 'border-red-900/70 bg-stone-950/80 opacity-85' : 'border-stone-800 bg-stone-900/95 hover:border-birria-ambar/60'"
             >
-              <div>
-                <div class="flex items-start justify-between gap-1.5">
-                  <span class="text-sm font-bold leading-snug text-stone-100">{{ prod.nombre }}</span>
-                  <span v-if="prod.tipo === 'combo'" class="shrink-0 rounded bg-amber-950 px-1.5 py-0.5 text-[10px] font-bold uppercase text-birria-dorado">Combo</span>
-                  <span v-else-if="prod.tipo === 'especial'" class="shrink-0 rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-300">Custom</span>
+              <button
+                type="button"
+                :disabled="prod.agotado_hoy"
+                class="flex flex-1 flex-col justify-between text-left active:scale-[0.98] transition"
+                :class="prod.agotado_hoy ? 'cursor-not-allowed' : 'cursor-pointer'"
+                @click="seleccionarProducto(prod)"
+              >
+                <div>
+                  <div class="flex items-start justify-between gap-1.5">
+                    <span class="text-sm font-bold leading-snug" :class="prod.agotado_hoy ? 'text-stone-400 line-through' : 'text-stone-100'">
+                      {{ prod.nombre }}
+                    </span>
+                    <span v-if="prod.agotado_hoy" class="shrink-0 rounded border border-red-700/70 bg-red-950/90 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-200">
+                      86 Agotado
+                    </span>
+                    <span v-else-if="prod.tipo === 'combo'" class="shrink-0 rounded bg-amber-950 px-1.5 py-0.5 text-[10px] font-bold uppercase text-birria-dorado">Combo</span>
+                    <span v-else-if="prod.tipo === 'especial'" class="shrink-0 rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-300">Custom</span>
+                  </div>
                 </div>
-              </div>
-              <span class="mt-2 text-base font-extrabold tabular-nums text-birria-dorado">
-                {{ prod.tipo === 'especial' ? 'Precio libre' : `$${prod.precio_efectivo_mxn}` }}
-              </span>
-            </button>
+                <span class="mt-2 text-base font-extrabold tabular-nums" :class="prod.agotado_hoy ? 'text-stone-500' : 'text-birria-dorado'">
+                  {{ prod.tipo === 'especial' ? 'Precio libre' : `$${prod.precio_efectivo_mxn}` }}
+                </span>
+              </button>
+
+              <button
+                v-if="puedeCambiarDisponibilidad && prod.tipo !== 'especial'"
+                type="button"
+                :disabled="!system.isOnline || togglingAgotadoId === prod.id"
+                class="mt-2.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                :class="prod.agotado_hoy ? 'border-emerald-700/70 bg-emerald-950/70 text-emerald-200 hover:bg-emerald-900/70' : 'border-stone-700 bg-stone-800/80 text-stone-300 hover:border-red-700/60 hover:text-red-200'"
+                @click.stop="toggleAgotadoProducto(prod)"
+              >
+                <CheckCircle2 v-if="prod.agotado_hoy" class="h-3.5 w-3.5 shrink-0" />
+                <Ban v-else class="h-3.5 w-3.5 shrink-0" />
+                <span>{{ prod.agotado_hoy ? 'Disponible' : '86 Agotado' }}</span>
+              </button>
+            </div>
           </div>
         </section>
       </div>
@@ -540,11 +593,16 @@ async function reimprimirUltimoTicket(): Promise<void> {
                 v-for="op in grupo.opciones"
                 :key="op.producto_id"
                 type="button"
-                class="min-h-10 rounded-xl border px-3 text-xs cursor-pointer"
-                :class="(opcionesComboSel[grupo.id] ?? []).includes(op.producto_id) ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
-                @click="toggleOpcionGrupo(grupo.id, op.producto_id, grupo.cantidad_requerida)"
+                :disabled="op.agotado_hoy"
+                class="min-h-10 rounded-xl border px-3 text-xs transition"
+                :class="op.agotado_hoy
+                  ? 'border-red-900/60 bg-stone-950/70 text-stone-500 line-through cursor-not-allowed opacity-60'
+                  : (opcionesComboSel[grupo.id] ?? []).includes(op.producto_id)
+                    ? 'border-birria-ambar bg-birria-guinda text-amber-100 cursor-pointer'
+                    : 'border-stone-700 bg-stone-950 text-stone-300 cursor-pointer'"
+                @click="!op.agotado_hoy && toggleOpcionGrupo(grupo.id, op.producto_id, grupo.cantidad_requerida)"
               >
-                {{ op.nombre }}
+                {{ op.nombre }}{{ op.agotado_hoy ? ' (86)' : '' }}
               </button>
             </div>
           </div>

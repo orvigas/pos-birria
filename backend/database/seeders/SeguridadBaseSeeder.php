@@ -23,6 +23,7 @@ class SeguridadBaseSeeder extends Seeder
         // Catálogo
         'catalogo.ver',
         'catalogo.gestionar',
+        'catalogo.productos.disponibilidad',
         // POS / Caja
         'pos.turno.abrir',
         'pos.turno.cerrar',
@@ -30,6 +31,8 @@ class SeguridadBaseSeeder extends Seeder
         'pos.ordenes.crear',
         'pos.ordenes.cobrar',
         'pos.ordenes.cancelar',
+        // WhatsApp Handoff
+        'whatsapp.handoff.atender',
         // Auditoría
         'auditoria.ver',
         // Configuración
@@ -58,12 +61,14 @@ class SeguridadBaseSeeder extends Seeder
         $gerente->syncPermissions([
             'catalogo.ver',
             'catalogo.gestionar',
+            'catalogo.productos.disponibilidad',
             'pos.turno.abrir',
             'pos.turno.cerrar',
             'pos.caja.movimientos',
             'pos.ordenes.crear',
             'pos.ordenes.cobrar',
             'pos.ordenes.cancelar',
+            'whatsapp.handoff.atender',
             'auditoria.ver',
             'inventario.ver',
             'inventario.gestionar',
@@ -75,10 +80,12 @@ class SeguridadBaseSeeder extends Seeder
         $cajero = Role::findOrCreate('cajero', self::GUARD);
         $cajero->syncPermissions([
             'catalogo.ver',
+            'catalogo.productos.disponibilidad',
             'pos.turno.abrir',
             'pos.turno.cerrar',
             'pos.ordenes.crear',
             'pos.ordenes.cobrar',
+            'whatsapp.handoff.atender',
         ]);
 
         Usuario::withoutAuditing(static function (): void {

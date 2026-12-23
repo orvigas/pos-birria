@@ -33,4 +33,30 @@ final class PosAlertVersion
 
         return is_int($next) ? $next : 1;
     }
+
+    public static function handoffKey(): string
+    {
+        return 'pos:wa:handoff_ver';
+    }
+
+    public static function currentHandoff(): int
+    {
+        $val = Cache::get(self::handoffKey());
+
+        return is_numeric($val) ? (int) $val : 0;
+    }
+
+    public static function bumpHandoff(): int
+    {
+        $key = self::handoffKey();
+        if (! Cache::has($key)) {
+            Cache::put($key, 1, now()->addHours(24));
+
+            return 1;
+        }
+
+        $next = Cache::increment($key);
+
+        return is_int($next) ? $next : 1;
+    }
 }

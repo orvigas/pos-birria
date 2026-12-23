@@ -22,6 +22,8 @@ class MovimientoInventario extends Model
 {
     protected $table = 'inventario.movimientos';
 
+    protected $dateFormat = 'Y-m-d H:i:sP';
+
     public const CREATED_AT = 'creado_en';
 
     public const UPDATED_AT = null;

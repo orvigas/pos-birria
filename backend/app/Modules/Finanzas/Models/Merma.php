@@ -24,6 +24,8 @@ class Merma extends Model
 {
     protected $table = 'finanzas.mermas';
 
+    protected $dateFormat = 'Y-m-d H:i:sP';
+
     public const CREATED_AT = 'creado_en';
 
     public const UPDATED_AT = 'actualizado_en';

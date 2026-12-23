@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalogo\Http\Controllers;
 
+use App\Modules\Auditoria\Enums\EstadoAuditLog;
+use App\Modules\Auditoria\Models\AuditLog;
+use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Catalogo\Enums\TipoProducto;
 use App\Modules\Catalogo\Http\Resources\ProductoResource;
 use App\Modules\Catalogo\Models\Categoria;
@@ -246,6 +249,71 @@ final readonly class ProductoController
         CatalogoCacheVersion::bump();
 
         return response()->noContent();
+    }
+
+    public function toggleAgotado(
+        Request $request,
+        Producto $producto,
+        AuditContextResolver $contextResolver,
+    ): JsonResponse {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+        if (! $usuario->can('catalogo.productos.disponibilidad')) {
+            throw new DomainProblemException(
+                403,
+                'PERMISO_DENEGADO',
+                'No tienes permiso para cambiar la disponibilidad de productos.',
+            );
+        }
+
+        /** @var array{agotado_hoy: bool} $validated */
+        $validated = $request->validate([
+            'agotado_hoy' => ['required', 'boolean'],
+        ]);
+
+        $agotadoHoy = $validated['agotado_hoy'];
+
+        if ($producto->tipo === TipoProducto::Especial && $agotadoHoy) {
+            throw new DomainProblemException(
+                409,
+                'PRODUCTO_SISTEMA_PROTEGIDO',
+                'Los productos especiales de sistema no pueden marcarse como agotados.',
+            );
+        }
+
+        DB::transaction(static function () use ($producto, $agotadoHoy, $usuario, $contextResolver): void {
+            $producto->update([
+                'agotado_hoy' => $agotadoHoy,
+                'agotado_en' => $agotadoHoy ? now() : null,
+            ]);
+
+            $ctx = $contextResolver->resolve();
+            AuditLog::query()->create([
+                'correlation_id' => $ctx['correlation_id'],
+                'usuario_id' => $usuario->id,
+                'rol_snapshot' => $ctx['rol_snapshot'],
+                'terminal_id' => $ctx['terminal_id'],
+                'modulo' => 'catalogo',
+                'accion' => 'disponibilidad_producto',
+                'paso' => $agotadoHoy ? 'marcar_agotado' : 'marcar_disponible',
+                'estado' => EstadoAuditLog::Ok,
+                'entidad' => 'catalogo.productos',
+                'entidad_id' => (string) $producto->id,
+                'payload' => [
+                    'producto_id' => $producto->id,
+                    'nombre' => $producto->nombre,
+                    'agotado_hoy' => $agotadoHoy,
+                ],
+                'ip_address' => $ctx['ip_address'],
+                'user_agent' => $ctx['user_agent'],
+            ]);
+        });
+
+        CatalogoCacheVersion::bump();
+
+        return response()->json([
+            'data' => new ProductoResource($producto),
+        ]);
     }
 
     private function ensureCanView(Request $request): void

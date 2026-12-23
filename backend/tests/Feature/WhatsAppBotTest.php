@@ -20,6 +20,7 @@ use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
+use Carbon\CarbonImmutable;
 use Database\Seeders\CatalogoBaseSeeder;
 use Database\Seeders\ConfiguracionBaseSeeder;
 use Database\Seeders\PosBaseSeeder;
@@ -172,13 +173,16 @@ class WhatsAppBotTest extends TestCase
         $this->sendWebhookText($waId, 'wamid.fast.1', 'Pedido: 3x Taco de Birria, 2x Refresco', 'Ana López');
         // 2. A domicilio -> location_request_message
         $this->sendWebhookInteractive($waId, 'wamid.fast.2', 'button_reply', 'btn_domicilio', 'A domicilio', 'Ana López');
-        // 3. Pin GPS en Cuautla (~2.5 km -> tarifa $35.00)
+        // 3. Pin GPS en Cuautla (~2.5 km -> tarifa $35.00) -> solicita referencias de domicilio (TKT-041)
         $this->sendWebhookLocation($waId, 'wamid.fast.3', 18.8120, -98.9480, 'Casa Ana', 'Centro Cuautla', 'Ana López');
-        // 4. Confirmar -> bot envía datos bancarios (BBVA / CLABE) y NO crea orden todavía
+        // 3b. Cliente envía referencias de domicilio
+        $this->sendWebhookText($waId, 'wamid.fast.3b', 'Casa azul portón blanco entre Morelos y Juárez', 'Ana López');
+        // 4. Confirmar -> bot crea orden PENDIENTE_PAGO inmediata y envía Folio + CLABE + TTL (sin push todavía)
         $this->sendWebhookInteractive($waId, 'wamid.fast.4', 'button_reply', 'btn_confirmar_orden', 'Ver datos de pago', 'Ana López');
-        $this->assertDatabaseCount('pos.ordenes', 0);
+        $this->assertDatabaseCount('pos.ordenes', 1);
+        Queue::assertNotPushed(EnviarPushOrdenNuevaJob::class);
 
-        // 5. Cliente envía imagen de comprobante CON caption "Hola, aquí va mi pago" (NO debe reiniciar sesión!)
+        // 5. Cliente envía imagen de comprobante CON caption "Hola, aquí va mi pago" (NO duplica orden ni reinicia sesión)
         $this->sendWebhookImage($waId, 'wamid.fast.5', 'media_receipt_1', 'Hola, aquí va mi pago', 'Ana López');
 
         $this->assertDatabaseCount('pos.ordenes', 1);
@@ -316,6 +320,8 @@ class WhatsAppBotTest extends TestCase
      */
     private function openShiftWithMenu(): array
     {
+        $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
+
         $horario = Horario::query()->create([
             'nombre' => 'Turno Día',
             'hora_inicio' => '08:00:00',

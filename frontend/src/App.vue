@@ -19,20 +19,24 @@ import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
 import OrdenesView from './components/OrdenesView.vue'
 import {
+  evaluateOrderAlerts,
   fetchOrderAlerts,
   isWebPushSupported,
   playNewOrderChime,
   subscribeToWebPush,
+  type AlertTrackingState,
   type AlertaOrdenResumen,
 } from './services/notifications'
 import { loadBusinessConfig, syncBusinessConfig } from './services/businessConfig'
 import { useAuthStore } from './stores/auth'
 import { useOrdenesStore } from './stores/ordenes'
 import { useSystemStore } from './stores/system'
+import { useWhatsappHandoffStore } from './stores/whatsappHandoff'
 
 const system = useSystemStore()
 const auth = useAuthStore()
 const ordenes = useOrdenesStore()
+const whatsappHandoff = useWhatsappHandoffStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'admin'>('caja')
 const assistantOpen = ref(false)
 const negocioNombre = ref(loadBusinessConfig().nombre)
@@ -47,8 +51,12 @@ const pushBusy = ref(false)
 const pushFeedback = ref<string | null>(null)
 
 let alertsEtag: string | null = null
-let lastSeenWaOrderId: number | null = null
-let lastSeenComprobanteId: number | null = null
+let alertTracking: AlertTrackingState = {
+  lastWaOrderId: null,
+  lastComprobanteId: null,
+  lastHandoffsPendientes: null,
+  lastHandoffMensajeId: null,
+}
 let alertsInterval: ReturnType<typeof setInterval> | null = null
 
 async function pollWhatsappAlerts(): Promise<void> {
@@ -66,24 +74,27 @@ async function pollWhatsappAlerts(): Promise<void> {
     }
 
     const payload = res.data.data
-    waPendientesCount.value = payload.pendientes_whatsapp
+    waPendientesCount.value = payload.pendientes_whatsapp + (payload.handoffs_pendientes ?? 0)
+    whatsappHandoff.sincronizarResumenAlertas(
+      payload.handoffs_pendientes ?? 0,
+      payload.handoffs_urgentes ?? 0,
+    )
+
     const newest = payload.ultimas[0] ?? null
-    const ultimoCompId = payload.ultimo_comprobante_id ?? 0
+    const evalResult = evaluateOrderAlerts(alertTracking, payload)
 
-    const isNewOrder = newest !== null && lastSeenWaOrderId !== null && newest.id > lastSeenWaOrderId
-    const isNewReceipt = lastSeenComprobanteId !== null && ultimoCompId > lastSeenComprobanteId
-
-    if (isNewOrder || isNewReceipt) {
-      if (newest) waBannerOrden.value = newest
+    if (evalResult.shouldChime) {
+      if (evalResult.isNewOrderOrReceipt && newest) {
+        waBannerOrden.value = newest
+      }
       playNewOrderChime()
-    } else if (newest && lastSeenWaOrderId === null && payload.pendientes_whatsapp > 0) {
+    } else if (newest && alertTracking.lastWaOrderId === null && payload.pendientes_whatsapp > 0) {
       waBannerOrden.value = newest
     } else if (payload.pendientes_whatsapp === 0) {
       waBannerOrden.value = null
     }
 
-    lastSeenWaOrderId = newest ? newest.id : 0
-    lastSeenComprobanteId = ultimoCompId
+    alertTracking = evalResult.nextState
   } catch {
     // Polling silencioso; el indicador de red y siguientes ciclos recuperan automáticamente.
   }
@@ -142,12 +153,18 @@ watch(
   (authenticated) => {
     if (authenticated) {
       alertsEtag = null
-      lastSeenWaOrderId = null
+      alertTracking = {
+        lastWaOrderId: null,
+        lastComprobanteId: null,
+        lastHandoffsPendientes: null,
+        lastHandoffMensajeId: null,
+      }
       startAlertsPolling()
     } else {
       stopAlertsPolling()
       waPendientesCount.value = 0
       waBannerOrden.value = null
+      whatsappHandoff.sincronizarResumenAlertas(0, 0)
     }
   },
 )

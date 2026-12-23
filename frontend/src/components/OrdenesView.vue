@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   AlertTriangle,
+  Bike,
   Bluetooth,
   CheckCircle2,
+  ChefHat,
   MapPin,
+  MessageSquare,
+  PackageCheck,
   Printer,
   Receipt,
+  ShoppingBag,
+  Utensils,
   X,
 } from '@lucide/vue'
 import ComprobanteViewer from './ComprobanteViewer.vue'
+import WhatsappHandoffDrawer from './WhatsappHandoffDrawer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
   conectarBluetooth,
@@ -29,11 +36,21 @@ import {
 } from '../services/printer'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
-import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
+import {
+  centavosAPesos,
+  pesosACentavos,
+  useOrdenesStore,
+  type EstadoOperativoOrden,
+  type OrdenDetalle,
+  type PagoInput,
+} from '../stores/ordenes'
+import { useWhatsappHandoffStore } from '../stores/whatsappHandoff'
 
 const authStore = useAuthStore()
 const ordenesStore = useOrdenesStore()
 const cajaStore = useCajaStore()
+const handoffStore = useWhatsappHandoffStore()
+const showHandoffDrawer = ref(false)
 
 const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
@@ -198,6 +215,72 @@ function updatePrinterSettings(): void {
 }
 
 const mensaje = ref<string | null>(null)
+const filtroVista = ref<'todas' | 'en_cocina' | 'lista' | 'en_reparto' | 'COMER_AQUI' | 'DOMICILIO' | 'RECOGER'>('todas')
+
+const ordenesFiltradas = computed(() => {
+  const f = filtroVista.value
+  if (f === 'todas') return ordenesStore.ordenes
+  if (f === 'COMER_AQUI' || f === 'DOMICILIO' || f === 'RECOGER') {
+    return ordenesStore.ordenes.filter((o) => o.contacto_whatsapp?.tipo_entrega === f)
+  }
+  return ordenesStore.ordenes.filter((o) => o.estado_operativo === f)
+})
+
+function etiquetaEstadoOperativo(estado?: EstadoOperativoOrden): string {
+  switch (estado) {
+    case 'pendiente_validacion':
+      return 'Pendiente pago'
+    case 'en_cocina':
+      return 'En cocina'
+    case 'lista':
+      return 'Lista'
+    case 'en_reparto':
+      return 'En reparto'
+    case 'entregada':
+      return 'Entregada'
+    case 'cancelada':
+      return 'Cancelada'
+    default:
+      return 'En cocina'
+  }
+}
+
+function claseEstadoOperativo(estado?: EstadoOperativoOrden): string {
+  switch (estado) {
+    case 'en_cocina':
+      return 'bg-amber-950/90 text-amber-200 border border-amber-600/60'
+    case 'lista':
+      return 'bg-sky-950/90 text-sky-200 border border-sky-600/60'
+    case 'en_reparto':
+      return 'bg-indigo-950/90 text-indigo-200 border border-indigo-500/60'
+    case 'entregada':
+      return 'bg-emerald-950/90 text-emerald-300 border border-emerald-700/60'
+    case 'cancelada':
+      return 'bg-red-950/90 text-red-300 border border-red-700/60'
+    default:
+      return 'bg-stone-800 text-stone-300 border border-stone-700'
+  }
+}
+
+function etiquetaTipoEntrega(tipo?: 'RECOGER' | 'DOMICILIO' | 'COMER_AQUI'): string {
+  if (tipo === 'DOMICILIO') return 'A domicilio'
+  if (tipo === 'COMER_AQUI') return 'Comer aquí'
+  return 'Recoger en local'
+}
+
+function resolveOrdenMapsUrl(orden: OrdenDetalle): string | null {
+  return orden.contacto_whatsapp?.maps_url || extractMapsUrl(orden.notas)
+}
+
+async function avanzarEstadoOperativo(orden: OrdenDetalle, nuevoEstado: EstadoOperativoOrden): Promise<void> {
+  try {
+    const actualizada = await ordenesStore.actualizarEstadoOperativo(orden.id, nuevoEstado)
+    mensaje.value = `Orden ${actualizada.folio} actualizada a "${etiquetaEstadoOperativo(actualizada.estado_operativo)}".`
+  } catch {
+    // Error visible en ordenesStore.error
+  }
+}
+
 const ordenCancelando = ref<OrdenDetalle | null>(null)
 const motivoId = ref<number | null>(null)
 const pinAutorizacion = ref('')
@@ -315,6 +398,33 @@ async function sincronizarAhora(): Promise<void> {
           @click="sincronizarAhora"
         >
           {{ ordenesStore.syncing ? 'Sincronizando...' : `Sync offline (${ordenesStore.pendientesCount})` }}
+        </button>
+        <button
+          v-if="handoffStore.puedeAtender"
+          type="button"
+          class="relative inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold cursor-pointer transition"
+          :class="
+            handoffStore.handoffsUrgentes > 0
+              ? 'border-red-500/80 bg-red-950/70 text-red-100 hover:bg-red-900/70'
+              : handoffStore.handoffsPendientes > 0
+                ? 'border-birria-dorado/70 bg-birria-guinda/80 text-amber-100 hover:bg-birria-guinda'
+                : 'border-stone-700 bg-stone-800 text-stone-200 hover:bg-stone-700'
+          "
+          @click="showHandoffDrawer = true"
+        >
+          <MessageSquare class="h-4 w-4 shrink-0" />
+          <span>Chats WA</span>
+          <span
+            v-if="handoffStore.handoffsPendientes > 0"
+            class="inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums"
+            :class="
+              handoffStore.handoffsUrgentes > 0
+                ? 'bg-red-500 text-white'
+                : 'bg-birria-dorado text-stone-950'
+            "
+          >
+            {{ handoffStore.handoffsPendientes }}
+          </span>
         </button>
         <button
           type="button"
@@ -497,21 +607,71 @@ async function sincronizarAhora(): Promise<void> {
       Aún no hay órdenes registradas en este turno.
     </div>
 
-    <div v-else class="space-y-3">
+    <template v-else>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          v-for="tab in [
+            { id: 'todas', label: 'Todas' },
+            { id: 'en_cocina', label: 'En cocina' },
+            { id: 'lista', label: 'Listas' },
+            { id: 'en_reparto', label: 'En reparto' },
+            { id: 'COMER_AQUI', label: 'Comer aquí' },
+            { id: 'DOMICILIO', label: 'Domicilio' },
+            { id: 'RECOGER', label: 'Recoger' },
+          ] as const"
+          :key="tab.id"
+          type="button"
+          class="min-h-9 rounded-full border px-3 text-xs font-semibold cursor-pointer transition"
+          :class="
+            filtroVista === tab.id
+              ? 'border-birria-dorado/80 bg-birria-guinda text-amber-100'
+              : 'border-stone-800 bg-stone-900 text-stone-300 hover:bg-stone-800'
+          "
+          @click="filtroVista = tab.id"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+
+      <div v-if="ordenesFiltradas.length === 0" class="rounded-2xl border border-stone-800 bg-stone-900/60 p-6 text-center text-xs text-stone-400">
+        No hay órdenes que coincidan con este filtro.
+      </div>
+
+      <div v-else class="space-y-3">
       <article
-        v-for="orden in ordenesStore.ordenes"
+        v-for="orden in ordenesFiltradas"
         :key="orden.id"
         class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-mono text-sm font-bold text-birria-dorado">{{ orden.folio }}</span>
-            <span class="ml-2 text-xs text-stone-400">
+            <span class="text-xs text-stone-400">
               {{ orden.canal_venta?.nombre }}{{ orden.mesa ? ` · ${orden.mesa.nombre}` : '' }}
               {{ orden.referencia_cliente ? ` · ${orden.referencia_cliente}` : '' }}
             </span>
+            <span
+              v-if="orden.contacto_whatsapp"
+              class="inline-flex items-center gap-1 rounded-full border border-stone-700 bg-stone-800 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-200"
+            >
+              <Bike v-if="orden.contacto_whatsapp.tipo_entrega === 'DOMICILIO'" class="h-3 w-3 shrink-0" />
+              <Utensils v-else-if="orden.contacto_whatsapp.tipo_entrega === 'COMER_AQUI'" class="h-3 w-3 shrink-0" />
+              <ShoppingBag v-else class="h-3 w-3 shrink-0" />
+              <span>{{ etiquetaTipoEntrega(orden.contacto_whatsapp.tipo_entrega) }}</span>
+            </span>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="
+                orden.estado_operativo &&
+                  orden.estado_operativo !== 'pendiente_validacion' &&
+                  orden.estado_operativo !== 'cancelada'
+              "
+              class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase"
+              :class="claseEstadoOperativo(orden.estado_operativo)"
+            >
+              {{ etiquetaEstadoOperativo(orden.estado_operativo) }}
+            </span>
             <span
               class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase"
               :class="
@@ -529,11 +689,43 @@ async function sincronizarAhora(): Promise<void> {
         </div>
 
         <ul class="space-y-1 text-xs text-stone-300">
-          <li v-for="item in orden.items" :key="item.id" class="flex justify-between" :class="item.estado === 'cancelado' ? 'line-through text-stone-500' : ''">
-            <span>{{ item.cantidad }}x {{ item.nombre_snapshot }}</span>
-            <span class="tabular-nums">${{ item.subtotal_mxn }}</span>
+          <li v-for="item in orden.items" :key="item.id" :class="item.estado === 'cancelado' ? 'line-through text-stone-500' : ''">
+            <div class="flex justify-between">
+              <span>{{ item.cantidad }}x {{ item.nombre_snapshot }}</span>
+              <span class="tabular-nums">${{ item.subtotal_mxn }}</span>
+            </div>
+            <p v-if="item.notas" class="pl-3 text-[11px] italic text-amber-300/90">
+              * {{ item.notas }}
+            </p>
           </li>
         </ul>
+
+        <div
+          v-if="orden.contacto_whatsapp?.direccion_entrega || orden.contacto_whatsapp?.referencias_domicilio"
+          class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-amber-700/50 bg-amber-950/30 px-3 py-2 text-xs text-amber-100"
+        >
+          <div class="space-y-0.5 min-w-0 flex-1">
+            <p v-if="orden.contacto_whatsapp.direccion_entrega" class="break-words">
+              <strong class="text-amber-300">Dirección:</strong> {{ orden.contacto_whatsapp.direccion_entrega }}
+              <span v-if="orden.contacto_whatsapp.distancia_km" class="text-amber-300/80">
+                ({{ orden.contacto_whatsapp.distancia_km }} km)
+              </span>
+            </p>
+            <p v-if="orden.contacto_whatsapp.referencias_domicilio" class="break-words">
+              <strong class="text-amber-300">Referencias:</strong> {{ orden.contacto_whatsapp.referencias_domicilio }}
+            </p>
+          </div>
+          <a
+            v-if="resolveOrdenMapsUrl(orden)"
+            :href="resolveOrdenMapsUrl(orden) ?? '#'"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-700/60 bg-emerald-950/80 px-2.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-900/70"
+          >
+            <MapPin class="h-3.5 w-3.5 shrink-0" />
+            <span>Abrir en Maps</span>
+          </a>
+        </div>
 
         <div
           v-if="orden.notas"
@@ -541,7 +733,11 @@ async function sincronizarAhora(): Promise<void> {
         >
           <span class="break-words">{{ orden.notas }}</span>
           <a
-            v-if="extractMapsUrl(orden.notas)"
+            v-if="
+              !orden.contacto_whatsapp?.direccion_entrega &&
+                !orden.contacto_whatsapp?.referencias_domicilio &&
+                extractMapsUrl(orden.notas)
+            "
             :href="extractMapsUrl(orden.notas) ?? '#'"
             target="_blank"
             rel="noopener noreferrer"
@@ -554,7 +750,7 @@ async function sincronizarAhora(): Promise<void> {
 
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-800">
           <button
-            v-if="orden.estado?.codigo === 'PENDIENTE_PAGO'"
+            v-if="orden.estado?.codigo === 'PENDIENTE_PAGO' && orden.comprobante_pago?.estado === 'pendiente'"
             type="button"
             class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 text-xs font-extrabold text-stone-950 hover:bg-amber-400 cursor-pointer"
             @click="abrirValidacion(orden)"
@@ -562,6 +758,12 @@ async function sincronizarAhora(): Promise<void> {
             <Receipt class="h-4 w-4 shrink-0" />
             <span>Validar comprobante</span>
           </button>
+          <span
+            v-else-if="orden.estado?.codigo === 'PENDIENTE_PAGO'"
+            class="inline-flex min-h-10 items-center rounded-xl border border-stone-700 bg-stone-950/80 px-3 text-[11px] font-semibold text-stone-400"
+          >
+            Esperando comprobante del cliente
+          </span>
           <button
             v-if="orden.estado?.codigo === 'ABIERTA' || orden.estado?.codigo === 'EN_COCINA'"
             type="button"
@@ -569,6 +771,40 @@ async function sincronizarAhora(): Promise<void> {
             @click="abrirCobro(orden)"
           >
             Cobrar
+          </button>
+          <button
+            v-if="orden.estado?.codigo === 'COBRADA' && orden.estado_operativo === 'en_cocina'"
+            type="button"
+            :disabled="ordenesStore.loading"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 text-xs font-bold text-white hover:bg-sky-600 cursor-pointer disabled:opacity-50"
+            @click="avanzarEstadoOperativo(orden, 'lista')"
+          >
+            <ChefHat class="h-4 w-4 shrink-0" />
+            <span>Marcar Lista</span>
+          </button>
+          <button
+            v-if="orden.estado?.codigo === 'COBRADA' && orden.estado_operativo === 'lista' && orden.contacto_whatsapp?.tipo_entrega === 'DOMICILIO'"
+            type="button"
+            :disabled="ordenesStore.loading"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 text-xs font-bold text-white hover:bg-indigo-600 cursor-pointer disabled:opacity-50"
+            @click="avanzarEstadoOperativo(orden, 'en_reparto')"
+          >
+            <Bike class="h-4 w-4 shrink-0" />
+            <span>En reparto</span>
+          </button>
+          <button
+            v-if="
+              orden.estado?.codigo === 'COBRADA' &&
+                (orden.estado_operativo === 'en_reparto' ||
+                  (orden.estado_operativo === 'lista' && orden.contacto_whatsapp?.tipo_entrega !== 'DOMICILIO'))
+            "
+            type="button"
+            :disabled="ordenesStore.loading"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-50"
+            @click="avanzarEstadoOperativo(orden, 'entregada')"
+          >
+            <PackageCheck class="h-4 w-4 shrink-0" />
+            <span>Entregada</span>
           </button>
           <button
             type="button"
@@ -595,7 +831,8 @@ async function sincronizarAhora(): Promise<void> {
           </button>
         </div>
       </article>
-    </div>
+      </div>
+    </template>
 
     <!-- Modal Validación Manual de Comprobante WhatsApp -->
     <div v-if="ordenValidando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
@@ -772,5 +1009,6 @@ async function sincronizarAhora(): Promise<void> {
         </div>
       </div>
     </div>
+    <WhatsappHandoffDrawer :open="showHandoffDrawer" @close="showHandoffDrawer = false" />
   </section>
 </template>
