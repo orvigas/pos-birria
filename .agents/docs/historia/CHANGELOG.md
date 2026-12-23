@@ -4,6 +4,13 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-22
+
+### Added
+- (`TKT-038`) Alertas automáticas de fallos críticos por correo a todos los `administrador` activos (+ `notificaciones.alertas_correos_extra` configurable en *Admin → Configuración*): captura excepciones críticas del backend (HTTP 500+, BD/Redis), `Queue::failing` (excluyendo `EnviarAlertaFalloCriticoJob` para cero loops) y errores fatales del frontend PWA (`POST /api/v1/sistema/errores-criticos` con deduplicación cliente de 5 min), con anti-tormentas en Redis (deduplicación por huella + tope global 3/10 min), redacción estricta de tokens Sanctum/JSON/contraseñas/PINs y registro en `auditoria.audit_logs`.
+- (`TKT-038`) Envío de reportes financieros por correo (`POST /api/v1/finanzas/reportes/enviar-correo`, permiso `finanzas.ver`, throttle 5/min, rango máx. 366 días): refactorización DRY `GenerarReporteCsvAction` compartida entre descarga HTTP y adjuntos CSV, tabla HTML del P&L en el cuerpo, envío exclusivo al correo del usuario autenticado (`$request->user()->email`), bloque **"Enviar a mi correo"** en `ReportesPanel.vue` (deshabilitado en modo offline) y registro en `auditoria.audit_logs`.
+- (`TKT-038`) Infraestructura SMTP interna: `aliases: [mail.birriaelmuneco.com]` en `pos-mail` (`deploy/compose.prod.yaml`, red `internal`) para validación TLS estricta contra Stalwart, `MAIL_TIMEOUT` configurable (default 10s en `backend/config/mail.php` para no bloquear Octane) y `MAIL_ALERTS_FALLBACK_TO`.
+
 ## [1.8.1] - 2026-12-22
 
 ### Added

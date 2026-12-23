@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.7.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.9.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -71,5 +71,8 @@ Tu PIN de supervisor autoriza:
    - `ventas` (detalle de órdenes)
    - `gastos` (registro de egresos)
    - `mermas` (pérdidas operativas)
+4. **Enviar reportes a tu correo de usuario:** en la tarjeta **Enviar a mi correo** dentro de **Admin → Reportes**, selecciona los CSV que deseas adjuntar (individuales o los 4 juntos) y presiona **Enviar a mi correo**.
+   - El correo se envía **exclusivamente a tu correo registrado de usuario** (mostrado en solo lectura por seguridad) desde `admin@birriaelmuneco.com`, incluyendo la **tabla HTML del resumen P&L** en el cuerpo y los archivos CSV adjuntos.
+   - Requiere conexión a internet (se deshabilita automáticamente en modo offline) y soporta rangos de hasta **366 días** (máximo 5 envíos/minuto por usuario).
 
 ![Dashboard de Reportes Financieros P&L, Top 10 y exportación CSV](./imagenes/12-admin-reportes-pl.png)

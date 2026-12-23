@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\ApiSecurityAndCacheHeaders;
 use App\Http\Middleware\CorrelationIdMiddleware;
+use App\Modules\Sistema\Services\CriticalErrorReporter;
 use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -31,6 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(static function (Throwable $e): void {
+            app(CriticalErrorReporter::class)->report($e);
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/*') || $request->expectsJson(),
         );

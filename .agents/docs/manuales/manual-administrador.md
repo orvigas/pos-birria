@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.7.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.9.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -38,6 +38,14 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 ### Cuenta para Depósito / Transferencia y Comprobantes
 - **Banco**, **Titular** y **CLABE (18 dígitos) / Tarjeta:** el bot de WhatsApp lee estos valores directamente para solicitar prepago obligatorio antes de preparar el pedido.
 - **Rotación de comprobantes (`pagos.retencion_comprobantes_dias`):** valor predeterminado **`60` días (bimestral)**, editable a **`30` días (mensual)** o lo que requiera tu contabilidad. La tarea programada `pos:purgar-comprobantes` elimina comprobantes vencidos del volumen privado `pos-private`.
+
+### Notificaciones y Alertas de Fallos Críticos
+- La aplicación monitorea automáticamente errores críticos del servidor (HTTP 500+, BD/Redis), fallos en tareas en segundo plano (WhatsApp/Push/Outbox) y errores fatales del navegador en la PWA, enviando una alerta por correo desde `admin@birriaelmuneco.com` a **todos los usuarios activos con rol `administrador`**.
+- Parámetros configurables en **Admin → Configuración → Notificaciones y Alertas**:
+  - `notificaciones.alertas_criticas_activas` (`true` por defecto): enciende o apaga las alertas críticas sin reiniciar servicios.
+  - `notificaciones.alertas_cooldown_min` (`15` min por defecto): evita correos repetidos del mismo fallo (además de un tope global anti-tormentas de **3 alertas cada 10 minutos**).
+  - `notificaciones.alertas_correos_extra`: correos adicionales separados por coma (ej. un Gmail personal) que recibirán copia de las alertas críticas.
+- Por seguridad, los correos de alerta **redactan automáticamente** cualquier token, cookie, contraseña o PIN y registran el evento en `auditoria.audit_logs`.
 
 ![Panel dinámico de Configuración: negocio, bot de envíos y cuenta bancaria](./imagenes/14-admin-configuracion.png)
 
