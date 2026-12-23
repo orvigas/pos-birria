@@ -6,8 +6,18 @@ export interface TicketItem {
   precio_unitario_mxn: string
   subtotal_mxn: string
   estado: string
+  notas?: string | null
   componentes?: Array<{ nombre_snapshot: string; cantidad: number }>
   modificadores?: Array<{ nombre_snapshot: string; precio_extra_mxn: string }>
+}
+
+export interface TicketContactoWhatsapp {
+  tipo_entrega: 'RECOGER' | 'DOMICILIO' | 'COMER_AQUI'
+  referencia_pago_esperada?: string
+  direccion_entrega?: string | null
+  referencias_domicilio?: string | null
+  maps_url?: string | null
+  distancia_km?: string | null
 }
 
 export interface TicketPago {
@@ -29,6 +39,7 @@ export interface TicketOrden {
   descuento_mxn: string
   total_mxn: string
   notas?: string | null
+  contacto_whatsapp?: TicketContactoWhatsapp | null
   estado: { codigo: string; nombre: string } | null
   items: TicketItem[]
   pagos: TicketPago[]
@@ -455,6 +466,11 @@ export function generarEscPosTicket(
         out.push(...encodeEscPosCP850(`${line}\n`))
       }
     }
+    if (item.notas && item.notas.trim() !== '') {
+      for (const line of wrapText(`  * Nota: ${item.notas.trim()}`, cols)) {
+        out.push(...encodeEscPosCP850(`${line}\n`))
+      }
+    }
   }
 
   out.push(...encodeEscPosCP850(`${divider}\n`))
@@ -470,6 +486,28 @@ export function generarEscPosTicket(
     out.push(...encodeEscPosCP850(`${formatRow(`Pago ${pago.metodo_pago ?? ''}:`, `$${pago.monto_mxn}`, cols)}\n`))
     if (Number(pago.cambio_mxn) > 0) {
       out.push(...encodeEscPosCP850(`${formatRow('Cambio:', `$${pago.cambio_mxn}`, cols)}\n`))
+    }
+  }
+
+  if (orden.contacto_whatsapp) {
+    const wa = orden.contacto_whatsapp
+    const entregaLabel =
+      wa.tipo_entrega === 'DOMICILIO'
+        ? 'A domicilio'
+        : wa.tipo_entrega === 'COMER_AQUI'
+          ? 'Comer aquí'
+          : 'Recoger en local'
+    out.push(...encodeEscPosCP850(`${divider}\n`))
+    out.push(...encodeEscPosCP850(`Entrega: ${entregaLabel}\n`))
+    if (wa.direccion_entrega && wa.direccion_entrega.trim() !== '') {
+      for (const line of wrapText(`Dir: ${wa.direccion_entrega.trim()}`, cols)) {
+        out.push(...encodeEscPosCP850(`${line}\n`))
+      }
+    }
+    if (wa.referencias_domicilio && wa.referencias_domicilio.trim() !== '') {
+      for (const line of wrapText(`Ref: ${wa.referencias_domicilio.trim()}`, cols)) {
+        out.push(...encodeEscPosCP850(`${line}\n`))
+      }
     }
   }
 
@@ -966,7 +1004,11 @@ export function imprimirTicketHtml(
             `<div style="font-size:${subFontSize};padding-left:8px;word-break:break-word;">+ ${escapeHtml(m.nombre_snapshot)} ($${escapeHtml(m.precio_extra_mxn)})</div>`,
         )
         .join('')
-      return `<div style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;gap:4px;"><span style="word-break:break-word;">${i.cantidad}x ${escapeHtml(i.nombre_snapshot)}</span><span style="white-space:nowrap;">$${escapeHtml(i.subtotal_mxn)}</span></div>${comps}${mods}</div>`
+      const itemNota =
+        i.notas && i.notas.trim() !== ''
+          ? `<div style="font-size:${subFontSize};padding-left:8px;word-break:break-word;font-style:italic;">* Nota: ${escapeHtml(i.notas.trim())}</div>`
+          : ''
+      return `<div style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;gap:4px;"><span style="word-break:break-word;">${i.cantidad}x ${escapeHtml(i.nombre_snapshot)}</span><span style="white-space:nowrap;">$${escapeHtml(i.subtotal_mxn)}</span></div>${comps}${mods}${itemNota}</div>`
     })
     .join('')
 
@@ -979,6 +1021,26 @@ export function imprimirTicketHtml(
           : ''),
     )
     .join('')
+
+  const entregaHtml = (() => {
+    const wa = orden.contacto_whatsapp
+    if (!wa) return ''
+    const entregaLabel =
+      wa.tipo_entrega === 'DOMICILIO'
+        ? 'A domicilio'
+        : wa.tipo_entrega === 'COMER_AQUI'
+          ? 'Comer aquí'
+          : 'Recoger en local'
+    const dirLine =
+      wa.direccion_entrega && wa.direccion_entrega.trim() !== ''
+        ? `<div><strong>Dir:</strong> ${escapeHtml(wa.direccion_entrega.trim())}</div>`
+        : ''
+    const refLine =
+      wa.referencias_domicilio && wa.referencias_domicilio.trim() !== ''
+        ? `<div><strong>Ref:</strong> ${escapeHtml(wa.referencias_domicilio.trim())}</div>`
+        : ''
+    return `<hr/><div style="font-size:${subFontSize};word-break:break-word;"><div><strong>Entrega:</strong> ${escapeHtml(entregaLabel)}</div>${dirLine}${refLine}</div>`
+  })()
 
   const notasHtml =
     orden.notas && orden.notas.trim() !== ''
@@ -1006,6 +1068,7 @@ export function imprimirTicketHtml(
     ${Number(orden.descuento_mxn) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Descuento</span><span style="white-space:nowrap;">-$${escapeHtml(orden.descuento_mxn)}</span></div>` : ''}
     <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:${totalFontSize};margin-top:4px;"><span>TOTAL</span><span style="white-space:nowrap;">$${escapeHtml(orden.total_mxn)}</span></div>
     ${pagosHtml ? `<hr/>${pagosHtml}` : ''}
+    ${entregaHtml}
     ${notasHtml}
     <hr/>
     <div style="text-align:center;font-size:${subFontSize};">¡Gracias por su preferencia!</div>

@@ -7,6 +7,7 @@ namespace App\Modules\Pos\Actions;
 use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
+use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenComprobantePago;
@@ -23,6 +24,7 @@ final readonly class RechazarPagoOrdenAction
     public function __construct(
         private AuditContextResolver $contextResolver,
         private WhatsAppSessionRepository $sessionRepository,
+        private ConfiguracionService $configuracion,
     ) {}
 
     public function execute(
@@ -78,7 +80,11 @@ final readonly class RechazarPagoOrdenAction
 
             if ($cancelarOrden) {
                 $estadoCancelada = EstadoOrden::query()->where('codigo', 'CANCELADA')->firstOrFail();
-                $locked->update(['estado_id' => $estadoCancelada->id]);
+                $locked->update([
+                    'estado_id' => $estadoCancelada->id,
+                    'estado_operativo' => Orden::OPERATIVO_CANCELADA,
+                    'expira_en' => null,
+                ]);
 
                 OutboxEvent::query()->create([
                     'event_type' => 'pos.orden.cancelada',
@@ -90,6 +96,11 @@ final readonly class RechazarPagoOrdenAction
                         'motivo' => $motivo,
                         'reingresa_stock' => false,
                     ],
+                ]);
+            } else {
+                $ttlMin = max(5, $this->configuracion->getInt('bot.ttl_pendiente_pago_min', 30));
+                $locked->update([
+                    'expira_en' => now()->addMinutes($ttlMin),
                 ]);
             }
 
@@ -138,16 +149,20 @@ final readonly class RechazarPagoOrdenAction
 
         PosAlertVersion::bump($result['orden']->turno_caja_id);
 
-        // Si se permite reenvío, aseguramos que la sesión de WhatsApp esté lista en esperando_comprobante
-        if (! $cancelarOrden && $result['wa_id'] !== null && $result['wa_id'] !== '') {
-            $contactoOrden = $result['orden']->contactoWhatsapp;
-            $this->sessionRepository->resetForResendComprobante(
-                waId: $result['wa_id'],
-                ordenId: $result['orden']->id,
-                referenciaPago: $result['ref_esperada'],
-                tipoEntrega: $contactoOrden !== null ? $contactoOrden->tipo_entrega : 'RECOGER',
-                nombreCliente: $contactoOrden?->nombre_perfil,
-            );
+        // Si se cancela la orden, limpiamos la sesión; si se permite reenvío, aseguramos esperando_comprobante
+        if ($result['wa_id'] !== null && $result['wa_id'] !== '') {
+            if ($cancelarOrden) {
+                $this->sessionRepository->clear($result['wa_id']);
+            } else {
+                $contactoOrden = $result['orden']->contactoWhatsapp;
+                $this->sessionRepository->resetForResendComprobante(
+                    waId: $result['wa_id'],
+                    ordenId: $result['orden']->id,
+                    referenciaPago: $result['ref_esperada'],
+                    tipoEntrega: $contactoOrden !== null ? $contactoOrden->tipo_entrega : 'RECOGER',
+                    nombreCliente: $contactoOrden?->nombre_perfil,
+                );
+            }
         }
 
         if ($result['wa_id'] !== null && $result['mensaje'] !== null) {

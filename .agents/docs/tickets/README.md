@@ -54,7 +54,8 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-037](./TKT-037-paridad-bluetooth-finanzas-birria.md) | Paridad Exacta de Impresión Bluetooth 58mm con `finanzas-birria` (Auto + CP850 + Logo Raster) | Fase 1 | Publicado (`v1.8.1`) |
 | [TKT-038](./TKT-038-alertas-criticas-y-reportes-correo.md) | Alertas de Fallos Críticos a Administradores + Envío de Reportes Financieros por Correo | Fase 3 / Cross-Cutting | Publicado (`v1.9.0`) |
 | [TKT-039](./TKT-039-sesion-debounce-paginacion-agotado.md) | Sesión Unificada, Debounce Portable, Fin del Truncamiento y "86 Agotado" + Corte Pre-Cierre | Fase 1.5 | En QA |
-| [TKT-040](./TKT-040-handoff-humano-pos.md) | Derivación a Humano (Handoff Operativo en POS) | Fase 1.5 | En Desarrollo |
+| [TKT-040](./TKT-040-handoff-humano-pos.md) | Derivación a Humano (Handoff Operativo en POS) | Fase 1.5 | En QA |
+| [TKT-041](./TKT-041-gaps-flujo-operativo-whatsapp.md) | Cierre de Gaps Críticos (`PENDIENTE_PAGO` previo + TTL, `estado_operativo`, `COMER_AQUI`, Referencias e Impresión) | Fase 1.5 | En Desarrollo |
 
 ---
 

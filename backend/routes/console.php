@@ -26,3 +26,7 @@ Schedule::command('pos:resetear-agotados')
 Schedule::command('pos:cerrar-handoffs-expirados')
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+Schedule::command('pos:expirar-ordenes-whatsapp')
+    ->everyMinute()
+    ->withoutOverlapping();

@@ -65,11 +65,21 @@ export interface PagoInput {
   referencia?: string
 }
 
+export type EstadoOperativoOrden =
+  | 'pendiente_validacion'
+  | 'en_cocina'
+  | 'lista'
+  | 'en_reparto'
+  | 'entregada'
+  | 'cancelada'
+
 export interface OrdenDetalle extends TicketOrden {
   id: number
   client_uuid: string
   turno_caja_id: number
   notas: string | null
+  estado_operativo?: EstadoOperativoOrden
+  expira_en?: string | null
   usuario: { id: number; nombre: string } | null
   cancelacion: {
     motivo_id: number
@@ -79,9 +89,13 @@ export interface OrdenDetalle extends TicketOrden {
     cancelado_en: string
   } | null
   contacto_whatsapp?: {
-    tipo_entrega: 'RECOGER' | 'DOMICILIO'
+    tipo_entrega: 'RECOGER' | 'DOMICILIO' | 'COMER_AQUI'
     referencia_pago_esperada: string
     tiempo_estimado_min: number | null
+    direccion_entrega?: string | null
+    referencias_domicilio?: string | null
+    maps_url?: string | null
+    distancia_km?: string | null
   } | null
   comprobante_pago?: {
     id: number
@@ -105,6 +119,7 @@ export interface OrdenDetalle extends TicketOrden {
     precio_unitario_mxn: string
     subtotal_mxn: string
     estado: string
+    notas?: string | null
     componentes: Array<{ componente_producto_id: number; nombre_snapshot: string; cantidad: number }>
     modificadores: Array<{ modificador_id: number; nombre_snapshot: string; precio_extra_mxn: string }>
   }>
@@ -461,6 +476,30 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
+  async function actualizarEstadoOperativo(
+    ordenId: number,
+    estadoOperativo: EstadoOperativoOrden,
+  ): Promise<OrdenDetalle> {
+    if (!auth.token) throw new Error('Sesión no iniciada.')
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: OrdenDetalle }>(`/pos/ordenes/${ordenId}/estado-operativo`, {
+        method: 'PATCH',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: { estado_operativo: estadoOperativo },
+      })
+      ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error al actualizar el estado operativo.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     catalogos,
     carrito,
@@ -490,5 +529,6 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cancelarOrden,
     validarPagoWhatsapp,
     rechazarPagoWhatsapp,
+    actualizarEstadoOperativo,
   }
 })
