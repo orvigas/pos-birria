@@ -8,6 +8,10 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 - (`TKT-042`) Venta sugerida en WhatsApp: máximo una oferta por pedido al finalizar (`bot.upsell_activo`), reglas 5FN `catalogo.reglas_upsell` y exclusiones, atribución a la orden en `pos.whatsapp_upsell_eventos`, CRUD `/api/v1/catalogo/reglas-upsell`, panel en `Admin → Productos y Precios` con conversión a 30 días y migración de datos con las reglas iniciales.
 - (`TKT-043`) NLU híbrido del bot: sinónimos (`catalogo.producto_sinonimos`), tolerancia a errores de escritura, extra de queso y notas de cocina en carrito y orden, botones de extra al elegir por lista, intenciones (estatus, horario/ubicación, quitar producto) e IA opcional compatible con OpenAI (OpenRouter por defecto, apagada), con circuit breaker, privacidad (`data_collection: deny`, ZDR) y botón **Probar modelo** en Admin.
 
+### Fixed
+- (`TKT-043`) La pestaña `Órdenes` muestra los extras de cada platillo, no solo las notas.
+- El formulario de usuarios ya no aparece bajo las demás pestañas de Admin.
+
 ### Changed
 - (`TKT-043`) Nuevas variables opcionales `NLU_BASE_URL` y `NLU_API_KEY` en `deploy/compose.prod.yaml`.
 

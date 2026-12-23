@@ -694,6 +694,9 @@ async function sincronizarAhora(): Promise<void> {
               <span>{{ item.cantidad }}x {{ item.nombre_snapshot }}</span>
               <span class="tabular-nums">${{ item.subtotal_mxn }}</span>
             </div>
+            <p v-for="mod in item.modificadores ?? []" :key="mod.modificador_id" class="pl-3 text-[11px] font-semibold text-amber-200">
+              + {{ mod.nombre_snapshot }}
+            </p>
             <p v-if="item.notas" class="pl-3 text-[11px] italic text-amber-300/90">
               * {{ item.notas }}
             </p>
