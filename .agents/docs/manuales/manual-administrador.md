@@ -86,7 +86,7 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - **Terminal POS:** `https://pos.birriaelmuneco.com` (`noindex, nofollow`).
 - **Bot WhatsApp:** `+52 1 735 278 2306` (webhook Meta Cloud API).
 - **Despliegue, Respaldos y Rollback:** consulta el procedimiento completo en [despliegue-produccion.md](../devops/despliegue-produccion.md).
-  - Respaldos automáticos (`03:00 America/Mexico_City`, cifrados con `age` hacia Cloudflare R2): diarios (8 días), semanales los domingos (29) y mensuales el día 1 (186). Si fallan, Healthchecks avisa por correo.
+  - Respaldos automáticos de la base de datos, el correo, las fotos de productos y los comprobantes (`03:00 America/Mexico_City`, cifrados con `age` hacia Cloudflare R2): diarios (8 días), semanales los domingos (29) y mensuales el día 1 (186). Si fallan, Healthchecks avisa por correo.
   - Cualquier release a producción requiere autorización explícita antes de integrar `develop → main`.
 
 ![Landing Pública dinámica (birriaelmuneco.com) — Portada oficial](./imagenes/15a-landing-hero.png)

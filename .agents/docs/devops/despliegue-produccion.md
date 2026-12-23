@@ -239,7 +239,7 @@ sudo journalctl -u pos-birria-backup.service -n 20 --no-pager
 systemctl list-timers pos-birria-backup.timer
 ```
 
-**Qué no se respalda offsite:** los volúmenes `pos-media` (fotos subidas desde Admin) y `pos-private` (comprobantes de pago).
+**Qué se respalda:** la base de datos, el correo, las fotos de productos (`pos-media`) y los comprobantes de pago (`pos-private`). Los comprobantes se purgan del servidor según `pagos.retencion_comprobantes_dias`, pero en las copias mensuales se conservan hasta 186 días.
 
 **Aviso de fallos:** `BACKUP_HEALTHCHECK_URL` en `.env` recibe un ping al terminar bien; si un día no llega, Healthchecks avisa.
 

@@ -24,11 +24,16 @@ probar() { # fecha, carpetas esperadas
   got=$(sed 's#^r2:b/##; s#/.*##' "$LOG" | sort -u | tr '\n' ' ')
   n=$(wc -l <"$LOG" | tr -d ' ')
   local esperado=($2)
-  if [[ "$got" == "$2 " && "$n" == $((4 * ${#esperado[@]})) ]]; then echo "ok   $1 -> $2"
+  if [[ "$got" == "$2 " && "$n" == $((6 * ${#esperado[@]})) ]]; then echo "ok   $1 -> $2"
   else echo "FALLA $1: esperaba '$2', subió '$got' ($n archivos)"; fallos=1; fi
 }
 probar 2026-12-22 'daily'                  # martes
 probar 2026-12-27 'daily weekly'           # domingo
 probar 2027-01-01 'daily monthly'          # día 1 (viernes)
 probar 2026-11-01 'daily monthly weekly'   # domingo y día 1
+
+# Las fotos subidas desde Admin y los comprobantes viven en volúmenes propios
+for v in pos-media pos-private; do
+  if grep -q "/$v-" "$T/subidas"; then echo "ok   incluye $v"; else echo "FALLA no respalda $v"; fallos=1; fi
+done
 exit $fallos
