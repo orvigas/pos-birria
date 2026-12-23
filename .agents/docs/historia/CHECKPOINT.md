@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-22
-- **Versión en producción (`main`):** `v1.11.0` (`d877994`) — **CI y CD Deploy VPS en verde**
-- **Rama de desarrollo (`develop`):** sincronizada con `v1.11.0` (+ este checkpoint)
+- **Versión en producción (`main`):** `v1.11.1` (`cd0294c`) — **CI y CD Deploy VPS en verde**
+- **Rama de desarrollo (`develop`):** sincronizada con `v1.11.1` (+ este checkpoint)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - **Plan del Corte 2 (publicado):** `/Users/orvigas/.gemini/antigravity/brain/cb47c0c4-0b38-4ce4-8133-a21183a435c4/bot_opensource_handoff_upsell_gaps_plan.md`
 
@@ -12,7 +12,9 @@
 - Publicados `TKT-042` (venta sugerida) y `TKT-043` (NLU híbrido; IA **apagada**). Verificado en producción: migraciones ejecutadas, 3 reglas y 8 sinónimos sembrados, `/health` 200.
 - El primer CD falló (código 4) porque cambió `deploy/compose.prod.yaml`; se copió al VPS (respaldo `compose.prod.yaml.v1.10.0.bak`) y se relanzó. **Antes de publicar un cambio en `compose.prod.yaml` o `deploy.sh`, actualizar `/opt/pos-birria/deploy/`.**
 - Manuales PDF `v1.11.0` enviados a `orlando@birriaelmuneco.com` y `orvigas@gmail.com`.
-- **Pendiente:** crear la llave limitada y probar un modelo real antes de encender la IA (`devops/ia-bot-openrouter.md`); corregir el healthcheck heredado de `pos-worker` (marca `unhealthy` sin fallo real).
+- `v1.11.1`: IA **encendida** con `google/gemini-3.5-flash-lite` (llave en `.env`, límite $3/mes, vence 2027-12-23); healthcheck de `pos-worker` corregido.
+- Clave `age` de respaldos rotada (la anterior se expuso en una sesión; no había cifrado ningún respaldo offsite).
+- **⚠️ Pendiente crítico: no existen respaldos offsite.** `rclone` no está instalado en el VPS y `pos-birria-backup.service` falla (antes, por falta de la clave). Solo hay los dumps previos a cada despliegue en `/opt/pos-birria/backups/`, en el mismo servidor.
 
 ---
 
