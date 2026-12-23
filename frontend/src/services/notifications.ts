@@ -15,7 +15,56 @@ export interface AlertasOrdenesPayload {
     pendientes_whatsapp: number
     pendientes_pago_whatsapp?: number
     ultimo_comprobante_id?: number
+    handoffs_pendientes?: number
+    handoffs_urgentes?: number
+    ultimo_handoff_mensaje_id?: number
     ultimas: AlertaOrdenResumen[]
+  }
+}
+
+export interface AlertTrackingState {
+  lastWaOrderId: number | null
+  lastComprobanteId: number | null
+  lastHandoffsPendientes: number | null
+  lastHandoffMensajeId: number | null
+}
+
+export interface AlertEvaluationResult {
+  shouldChime: boolean
+  isNewOrderOrReceipt: boolean
+  isNewHandoffEvent: boolean
+  nextState: AlertTrackingState
+}
+
+export function evaluateOrderAlerts(
+  prev: AlertTrackingState,
+  payload: AlertasOrdenesPayload['data'],
+): AlertEvaluationResult {
+  const newestOrderId = payload.ultimas[0]?.id ?? 0
+  const ultimoCompId = payload.ultimo_comprobante_id ?? 0
+  const handoffsPendientes = payload.handoffs_pendientes ?? 0
+  const ultimoHandoffMsgId = payload.ultimo_handoff_mensaje_id ?? 0
+
+  const isNewOrder = newestOrderId > 0 && prev.lastWaOrderId !== null && newestOrderId > prev.lastWaOrderId
+  const isNewReceipt = prev.lastComprobanteId !== null && ultimoCompId > prev.lastComprobanteId
+  const isNewHandoffCount =
+    prev.lastHandoffsPendientes !== null && handoffsPendientes > prev.lastHandoffsPendientes
+  const isNewHandoffMsg =
+    prev.lastHandoffMensajeId !== null && ultimoHandoffMsgId > prev.lastHandoffMensajeId
+
+  const isNewOrderOrReceipt = isNewOrder || isNewReceipt
+  const isNewHandoffEvent = isNewHandoffCount || isNewHandoffMsg
+
+  return {
+    shouldChime: isNewOrderOrReceipt || isNewHandoffEvent,
+    isNewOrderOrReceipt,
+    isNewHandoffEvent,
+    nextState: {
+      lastWaOrderId: newestOrderId,
+      lastComprobanteId: ultimoCompId,
+      lastHandoffsPendientes: handoffsPendientes,
+      lastHandoffMensajeId: ultimoHandoffMsgId,
+    },
   }
 }
 

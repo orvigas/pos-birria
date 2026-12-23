@@ -48,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ?string $title = null,
             array $errors = [],
             array $headers = [],
+            array $details = [],
         ): JsonResponse {
             $correlationId = $request->attributes->get('correlation_id')
                 ?? Context::get('correlation_id');
@@ -66,6 +67,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 $body['errors'] = $errors;
             }
 
+            if ($details !== []) {
+                $body['details'] = $details;
+            }
+
             return response()
                 ->json($body, $status, array_merge($headers, ['Content-Type' => 'application/problem+json']));
         };
@@ -75,7 +80,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            return $buildProblem($request, $e->status, $e->errorCode, $e->detail, $e->title, $e->errors, $e->headers);
+            return $buildProblem($request, $e->status, $e->errorCode, $e->detail, $e->title, $e->errors, $e->headers, $e->details);
         });
 
         $exceptions->render(function (ValidationException $e, Request $request) use ($buildProblem): ?JsonResponse {

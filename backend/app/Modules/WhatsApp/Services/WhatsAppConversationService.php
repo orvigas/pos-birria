@@ -24,6 +24,8 @@ use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Modules\WhatsApp\Models\WhatsappConversacion;
+use App\Modules\WhatsApp\Models\WhatsappMensaje;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use App\Support\Exceptions\DomainProblemException;
 use Carbon\CarbonImmutable;
@@ -45,6 +47,26 @@ final readonly class WhatsAppConversationService
 
     private const LIST_PAGE_SIZE = 9;
 
+    /** @var list<string> */
+    private const HANDOFF_HUMAN_KEYWORDS = [
+        'humano',
+        'persona',
+        'asesor',
+        'encargado',
+        'hablar con alguien',
+    ];
+
+    /** @var list<string> */
+    private const HANDOFF_COMPLAINT_KEYWORDS = [
+        'queja',
+        'reclamo',
+        'reembolso',
+        'factura',
+        'cobraron doble',
+        'mal servicio',
+        'equivocado',
+    ];
+
     /** @var array<int, string> */
     private const DIAS_SEMANA = [
         1 => 'Lun',
@@ -64,6 +86,7 @@ final readonly class WhatsAppConversationService
         private ConfiguracionService $configuracion,
         private OptimizarComprobanteImagenService $optimizadorComprobantes,
         private WhatsAppSessionRepository $sessions,
+        private WhatsAppHandoffService $handoff,
     ) {}
 
     /**
@@ -88,8 +111,8 @@ final readonly class WhatsAppConversationService
         }
         RateLimiter::hit("wa:rate:{$phoneHash}", 60);
 
-        $this->sessions->withLock($from, function () use ($from, $phoneHash, $text, $interactiveId, $contactName, $location, $media): void {
-            $this->processLocked($from, $phoneHash, trim($text), $interactiveId, trim($contactName), $location, $media);
+        $this->sessions->withLock($from, function () use ($from, $wamid, $phoneHash, $text, $interactiveId, $contactName, $location, $media): void {
+            $this->processLocked($from, $wamid, $phoneHash, trim($text), $interactiveId, trim($contactName), $location, $media);
         });
     }
 
@@ -99,6 +122,7 @@ final readonly class WhatsAppConversationService
      */
     private function processLocked(
         string $from,
+        string $wamid,
         string $phoneHash,
         string $text,
         ?string $interactiveId,
@@ -108,10 +132,63 @@ final readonly class WhatsAppConversationService
     ): void {
         $session = $this->sessions->load($from);
         $lowerText = mb_strtolower($text);
+        $normalizedText = $this->normalizeForKeywords($text);
+
+        // Prioridad #0: Si existe una conversación de handoff activa, silenciar el bot (salvo "volver al bot" / "menu bot")
+        $activeHandoff = $this->handoff->findActiveByWaId($from);
+        if ($activeHandoff !== null) {
+            if (in_array($normalizedText, ['volver al bot', 'menu bot'], true)) {
+                $this->handoff->resolveConversation($activeHandoff, null, false, 'cliente_volvio_al_bot');
+                $session['failed_attempts'] = 0;
+                $session['state'] = 'inicio';
+                $this->sessions->save($from, $session);
+                $this->sendQuickMenuOrWelcome($from, $contactName, $session['cart']);
+
+                return;
+            }
+
+            [$msgTipo, $msgBody] = $this->formatIncomingForHandoff($text, $interactiveId, $location, $media);
+            $this->handoff->recordIncomingMessage($activeHandoff, $msgBody, $wamid !== '' ? $wamid : null, $msgTipo);
+
+            return;
+        }
 
         // Prioridad #1: si envía foto/PDF en estado esperando_comprobante, procesarlo ANTES de palabras clave ("hola, aquí va mi pago")
         if ($media !== null && $session['state'] === 'esperando_comprobante') {
             $this->handleComprobanteMedia($from, $phoneHash, $session, $media, $contactName);
+
+            return;
+        }
+
+        // Disparador prioritario de Handoff: quejas, reclamos o problemas de cobro (prioridad 2 - urgente)
+        if ($interactiveId === null && $normalizedText !== '' && $this->matchesKeywordList($normalizedText, self::HANDOFF_COMPLAINT_KEYWORDS)) {
+            $this->triggerHandoff(
+                $from,
+                $wamid,
+                $text,
+                $interactiveId,
+                $contactName,
+                $session,
+                WhatsappConversacion::MOTIVO_QUEJA_RECLAMO,
+            );
+
+            return;
+        }
+
+        // Disparador de Handoff: solicitud explícita de hablar con humano (prioridad 1)
+        if (
+            $interactiveId === 'btn_hablar_humano'
+            || ($interactiveId === null && $normalizedText !== '' && $this->matchesKeywordList($normalizedText, self::HANDOFF_HUMAN_KEYWORDS))
+        ) {
+            $this->triggerHandoff(
+                $from,
+                $wamid,
+                $text !== '' ? $text : 'Solicitud de atención humana',
+                $interactiveId,
+                $contactName,
+                $session,
+                WhatsappConversacion::MOTIVO_SOLICITUD_CLIENTE,
+            );
 
             return;
         }
@@ -130,6 +207,7 @@ final readonly class WhatsAppConversationService
             $session['delivery_quote'] = null;
             $session['pending_orden_id'] = null;
             $session['referencia_pago'] = null;
+            $session['failed_attempts'] = 0;
             $session['state'] = 'inicio';
             $this->sessions->save($from, $session);
             $this->sendQuickMenuOrWelcome($from, $contactName, []);
@@ -138,19 +216,9 @@ final readonly class WhatsAppConversationService
         }
 
         if ($interactiveId === 'btn_horarios' || in_array($lowerText, ['horario', 'horarios'], true)) {
+            $session['failed_attempts'] = 0;
+            $this->sessions->save($from, $session);
             $this->client->sendText($from, $this->formatHorariosMessage());
-
-            return;
-        }
-
-        if ($interactiveId === 'btn_hablar_humano') {
-            $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
-            $telefono = $this->configuracion->getString('negocio.telefono_display', '');
-            $contactoLine = $telefono !== '' ? "\n📞 Teléfono / WhatsApp de atención: *{$telefono}*" : '';
-            $this->client->sendText(
-                $from,
-                "👤 Con gusto te atendemos personalmente en *{$negocio}*.{$contactoLine}\n\nSi deseas continuar con tu pedido automatizado, escribe *menú*.",
-            );
 
             return;
         }
@@ -158,6 +226,7 @@ final readonly class WhatsAppConversationService
         if (in_array($lowerText, ['hola', 'menu', 'menú', 'inicio', 'buenos dias', 'buenas tardes', 'buenas noches'], true)) {
             $session['state'] = 'inicio';
             $session['pending_combo'] = null;
+            $session['failed_attempts'] = 0;
             $this->sessions->save($from, $session);
             $this->sendQuickMenuOrWelcome($from, $contactName, $session['cart']);
 
@@ -244,13 +313,13 @@ final readonly class WhatsAppConversationService
         }
 
         match ($session['state']) {
-            'categoria' => $this->handleCategoriaState($from, $phoneHash, $session, $text, $interactiveId),
-            'producto' => $this->handleProductoState($from, $phoneHash, $session, $text, $interactiveId),
+            'categoria' => $this->handleCategoriaState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
+            'producto' => $this->handleProductoState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
             'combo_opciones' => $this->handleComboOpcionesState($from, $phoneHash, $session, $interactiveId),
             'entrega_y_datos' => $this->handleEntregaYDatosState($from, $phoneHash, $session, $text, $interactiveId, $contactName, $location),
             'confirmacion' => $this->handleConfirmacionState($from, $phoneHash, $session, $interactiveId, $contactName),
             'esperando_comprobante' => $this->remindWaitingForComprobante($from, $session),
-            default => $this->handleInicioOrQuickOrder($from, $phoneHash, $session, $text, $contactName),
+            default => $this->handleInicioOrQuickOrder($from, $wamid, $phoneHash, $session, $text, $contactName),
         };
     }
 
@@ -259,12 +328,26 @@ final readonly class WhatsAppConversationService
      */
     private function handleInicioOrQuickOrder(
         string $from,
+        string $wamid,
         string $phoneHash,
         array $session,
         string $text,
         string $contactName,
     ): void {
         if ($text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text)) {
+            return;
+        }
+
+        if ($text !== '') {
+            $this->handleUnrecognizedText(
+                $from,
+                $wamid,
+                $text,
+                $contactName,
+                $session,
+                fn () => $this->sendQuickMenuOrWelcome($from, $contactName, $session['cart']),
+            );
+
             return;
         }
 
@@ -349,6 +432,7 @@ final readonly class WhatsAppConversationService
             return true;
         }
 
+        $session['failed_attempts'] = 0;
         $session['state'] = 'producto';
         $this->sessions->save($from, $session);
 
@@ -364,14 +448,22 @@ final readonly class WhatsAppConversationService
     /**
      * @param  array<string, mixed>  $session
      */
-    private function handleCategoriaState(string $from, string $phoneHash, array $session, string $text, ?string $interactiveId): void
-    {
+    private function handleCategoriaState(
+        string $from,
+        string $wamid,
+        string $phoneHash,
+        array $session,
+        string $text,
+        ?string $interactiveId,
+        string $contactName,
+    ): void {
         if ($interactiveId !== null && preg_match('/^cat_(\d+)_p_(\d+)$/', $interactiveId, $m) === 1) {
             $catId = (int) $m[1];
             $page = max(1, (int) $m[2]);
             if ($catId > 0) {
                 $session['selected_categoria_id'] = $catId;
                 $session['state'] = 'producto';
+                $session['failed_attempts'] = 0;
                 $this->sessions->save($from, $session);
                 $this->sendProductsList($from, $catId, $page);
 
@@ -384,6 +476,7 @@ final readonly class WhatsAppConversationService
             if ($catId > 0) {
                 $session['selected_categoria_id'] = $catId;
                 $session['state'] = 'producto';
+                $session['failed_attempts'] = 0;
                 $this->sessions->save($from, $session);
                 $this->sendProductsList($from, $catId, 1);
 
@@ -395,16 +488,36 @@ final readonly class WhatsAppConversationService
             return;
         }
 
+        if ($interactiveId === null && $text !== '') {
+            $this->handleUnrecognizedText(
+                $from,
+                $wamid,
+                $text,
+                $contactName,
+                $session,
+                fn () => $this->sendCategoriesList($from),
+            );
+
+            return;
+        }
+
         $this->sendCategoriesList($from);
     }
 
     /**
      * @param  array<string, mixed>  $session
      */
-    private function handleProductoState(string $from, string $phoneHash, array $session, string $text, ?string $interactiveId): void
-    {
+    private function handleProductoState(
+        string $from,
+        string $wamid,
+        string $phoneHash,
+        array $session,
+        string $text,
+        ?string $interactiveId,
+        string $contactName,
+    ): void {
         if ($interactiveId !== null && str_starts_with($interactiveId, 'cat_')) {
-            $this->handleCategoriaState($from, $phoneHash, $session, $text, $interactiveId);
+            $this->handleCategoriaState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName);
 
             return;
         }
@@ -472,6 +585,20 @@ final readonly class WhatsAppConversationService
         }
 
         if ($interactiveId === null && $text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text)) {
+            return;
+        }
+
+        if ($interactiveId === null && $text !== '') {
+            $catId = is_int($session['selected_categoria_id']) ? $session['selected_categoria_id'] : 0;
+            $this->handleUnrecognizedText(
+                $from,
+                $wamid,
+                $text,
+                $contactName,
+                $session,
+                fn () => $catId > 0 ? $this->sendProductsList($from, $catId, 1) : $this->sendCategoriesList($from),
+            );
+
             return;
         }
 
@@ -1721,6 +1848,171 @@ final readonly class WhatsAppConversationService
         }
 
         return $product;
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function handleUnrecognizedText(
+        string $from,
+        string $wamid,
+        string $text,
+        string $contactName,
+        array $session,
+        callable $fallback,
+    ): void {
+        $attempts = is_int($session['failed_attempts'] ?? null) ? $session['failed_attempts'] + 1 : 1;
+        $session['failed_attempts'] = $attempts;
+        $this->sessions->save($from, $session);
+
+        if ($attempts >= 3) {
+            $session['failed_attempts'] = 0;
+            $this->sessions->save($from, $session);
+            $this->triggerHandoff(
+                $from,
+                $wamid,
+                $text,
+                null,
+                $contactName,
+                $session,
+                WhatsappConversacion::MOTIVO_NO_ENTENDIDO_REPETIDO,
+            );
+
+            return;
+        }
+
+        if ($attempts === 2) {
+            $this->client->sendButtons(
+                $from,
+                'No logré entender tu mensaje. Puedes elegir del menú o hablar directamente con una persona de nuestro equipo:',
+                [
+                    ['id' => 'btn_hablar_humano', 'title' => 'Hablar con persona'],
+                    ['id' => 'btn_ver_menu', 'title' => 'Elegir por lista'],
+                    ['id' => 'btn_horarios', 'title' => 'Horarios'],
+                ],
+            );
+
+            return;
+        }
+
+        $fallback();
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function triggerHandoff(
+        string $from,
+        string $wamid,
+        string $text,
+        ?string $interactiveId,
+        string $contactName,
+        array $session,
+        string $motivo,
+    ): void {
+        $openShift = $this->resolveOpenShift();
+        $pendingOrdenId = is_int($session['pending_orden_id'] ?? null) ? $session['pending_orden_id'] : null;
+
+        $tipo = $interactiveId !== null
+            ? WhatsappMensaje::TIPO_INTERACTIVE
+            : WhatsappMensaje::TIPO_TEXT;
+
+        $result = $this->handoff->openOrReuseHandoff(
+            $from,
+            $contactName,
+            $motivo,
+            $text,
+            $wamid !== '' ? $wamid : null,
+            $tipo,
+            $session,
+            $openShift?->id,
+            $pendingOrdenId,
+        );
+
+        $session['failed_attempts'] = 0;
+        $this->sessions->save($from, $session);
+
+        if (! $result['created']) {
+            return;
+        }
+
+        $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
+        $mostrarEnlace = $this->configuracion->getBool('bot.handoff_mostrar_enlace_directo', true);
+        $enlaceLine = '';
+        if ($mostrarEnlace) {
+            $telWhatsapp = $this->client->normalizeOutboundPhone(
+                $this->configuracion->getString('negocio.telefono_whatsapp', ''),
+            );
+            if ($telWhatsapp !== '') {
+                $enlaceLine = "\n📲 Enlace directo opcional: https://wa.me/{$telWhatsapp}";
+            }
+        }
+
+        $confirmacion = "👤 Te hemos conectado con una persona del equipo de *{$negocio}*. En un momento te atenderán en este mismo chat.{$enlaceLine}\n\nSi deseas regresar al asistente automático en cualquier momento, escribe *volver al bot*.";
+
+        $this->client->sendText($from, $confirmacion);
+        $this->handoff->recordBotMessage($result['conversacion'], $confirmacion);
+    }
+
+    private function normalizeForKeywords(string $text): string
+    {
+        $lower = mb_strtolower(trim($text));
+        $noAccents = strtr($lower, [
+            'á' => 'a',
+            'é' => 'e',
+            'í' => 'i',
+            'ó' => 'o',
+            'ú' => 'u',
+            'ü' => 'u',
+            'ñ' => 'n',
+        ]);
+
+        return trim((string) preg_replace('/\s+/', ' ', $noAccents));
+    }
+
+    /**
+     * @param  list<string>  $keywords
+     */
+    private function matchesKeywordList(string $normalizedText, array $keywords): bool
+    {
+        foreach ($keywords as $kw) {
+            if (preg_match('/(?<![a-z0-9])'.preg_quote($kw, '/').'(?![a-z0-9])/u', $normalizedText) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  ?array{latitude: float, longitude: float, name?: string, address?: string}  $location
+     * @param  ?array{id: string, mime_type?: string, filename?: string}  $media
+     * @return array{0: string, 1: string}
+     */
+    private function formatIncomingForHandoff(
+        string $text,
+        ?string $interactiveId,
+        ?array $location,
+        ?array $media,
+    ): array {
+        if ($media !== null) {
+            $label = $text !== '' ? "[Archivo adjunto] {$text}" : '[Archivo adjunto]';
+
+            return [WhatsappMensaje::TIPO_MEDIA, $label];
+        }
+
+        if ($location !== null) {
+            $coords = sprintf('[Ubicación] %.6f, %.6f', $location['latitude'], $location['longitude']);
+            $extra = trim(($location['name'] ?? '').' '.($location['address'] ?? ''));
+
+            return [WhatsappMensaje::TIPO_LOCATION, $extra !== '' ? "{$coords} ({$extra})" : $coords];
+        }
+
+        if ($interactiveId !== null) {
+            return [WhatsappMensaje::TIPO_INTERACTIVE, $text !== '' ? $text : "[Botón: {$interactiveId}]"];
+        }
+
+        return [WhatsappMensaje::TIPO_TEXT, $text !== '' ? $text : '[Mensaje]'];
     }
 
     private function resolveBotUser(): Usuario
