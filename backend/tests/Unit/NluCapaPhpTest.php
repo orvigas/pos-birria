@@ -22,6 +22,8 @@ class NluCapaPhpTest extends TestCase
         ];
 
         return [
+            // Va primero: sin "de queso" en la frase, ganaría el empate entre molotes
+            $p(8, 'Molote de Setas', [self::QUESO]),
             $p(1, 'Taco de Birria'),
             $p(2, 'Refresco'),
             $p(3, 'Molote de Rajas con Queso', [self::QUESO]),
