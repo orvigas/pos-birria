@@ -50,7 +50,6 @@ x-api-env: &api-env
   QUEUE_CONNECTION: redis
   SESSION_DRIVER: redis
   OCTANE_SERVER: frankenphp
-  POS_SEED_BIRRIA_CATALOGO: ${POS_SEED_BIRRIA_CATALOGO:-false}
   POS_BOOTSTRAP_ADMIN_EMAIL: ${POS_BOOTSTRAP_ADMIN_EMAIL:-}
   POS_BOOTSTRAP_ADMIN_PASSWORD: ${POS_BOOTSTRAP_ADMIN_PASSWORD:-}
   POS_BOOTSTRAP_ADMIN_PIN: ${POS_BOOTSTRAP_ADMIN_PIN:-}
@@ -160,9 +159,6 @@ services:
         set -eu
         php artisan migrate --force
         php artisan db:seed --force
-        if [ "$${POS_SEED_BIRRIA_CATALOGO:-false}" = "true" ]; then
-          php artisan db:seed --class=BirriaCatalogoSeeder --force
-        fi
         php artisan pos:bootstrap-admin
     environment:
       <<: *api-env

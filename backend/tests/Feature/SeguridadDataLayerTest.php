@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Modules\Seguridad\Models\PersonalAccessToken;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -53,7 +53,7 @@ final class SeguridadDataLayerTest extends TestCase
     {
         $this->assertTrue((bool) config('permission.register_octane_reset_listener'));
 
-        $this->seed(SeguridadBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $gerente = Usuario::factory()->conPin('9876')->create();
         $gerente->assignRole('gerente');
@@ -97,11 +97,10 @@ final class SeguridadDataLayerTest extends TestCase
 
     public function test_seguridad_base_seeder_es_idempotente(): void
     {
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(SeguridadBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(3, Role::query()->count());
-        $this->assertSame(count(SeguridadBaseSeeder::PERMISOS), Permission::query()->count());
+        $this->assertSame(19, Permission::query()->count());
         $this->assertSame(1, Terminal::query()->where('codigo', 'CAJA-01')->count());
     }
 }

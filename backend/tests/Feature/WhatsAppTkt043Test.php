@@ -17,11 +17,7 @@ use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use Carbon\CarbonImmutable;
-use Database\Seeders\BirriaCatalogoSeeder;
-use Database\Seeders\CatalogoBaseSeeder;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
@@ -51,11 +47,9 @@ class WhatsAppTkt043Test extends TestCase
 
         $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->config('pagos.banco', 'BBVA');
         $this->config('pagos.titular', 'Birriería El Muñeco');

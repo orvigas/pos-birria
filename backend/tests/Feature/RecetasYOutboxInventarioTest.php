@@ -34,7 +34,6 @@ use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\InventarioBaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -70,7 +69,6 @@ class RecetasYOutboxInventarioTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->seed(InventarioBaseSeeder::class);
 
         $catIng = InsumoCategoria::query()->where('nombre', 'Ingrediente')->firstOrFail();
         $catEmp = InsumoCategoria::query()->where('nombre', 'Embalaje')->firstOrFail();

@@ -176,3 +176,7 @@
 
 ### 2026-12-22 — `v1.11.2`: respaldos offsite activos, semanales y mensuales
 - Se instaló y configuró `rclone` en el VPS (los respaldos offsite nunca se habían completado) y `backup.sh` añade copias semanales y mensuales.
+
+### 2026-12-23 — `v1.12.0`: una migración, un seeder y fin de la venta por kilo (`TKT-044`)
+- Se consolidaron 24 migraciones en `esquema_inicial` y los seeders en `DatabaseSeeder` + `datos.json`, con el catálogo real y sus fotos.
+- Se desactivaron los productos por kilo y se configuró Healthchecks para los respaldos.

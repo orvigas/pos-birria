@@ -17,8 +17,7 @@ use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\PushSubscription;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -34,8 +33,7 @@ class PushNotificationsApiTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
         Cache::flush();
     }
 

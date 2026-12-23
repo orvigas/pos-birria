@@ -10,7 +10,7 @@ use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Context;
@@ -91,7 +91,7 @@ final class AuditTrailAndSoftDeleteTest extends TestCase
 
     public function test_auditable_registra_diffs_sin_secretos_y_sin_duplicar_en_restore(): void
     {
-        $this->seed(SeguridadBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $actor = Usuario::factory()->create(['nombre' => 'Supervisor']);
         $actor->assignRole('gerente');

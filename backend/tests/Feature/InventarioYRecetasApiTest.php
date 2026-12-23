@@ -12,7 +12,6 @@ use App\Modules\Inventario\Models\UnidadMedida;
 use App\Modules\Pos\Models\CanalVenta;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\InventarioBaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -29,7 +28,6 @@ class InventarioYRecetasApiTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->seed(InventarioBaseSeeder::class);
 
         $this->gerente = Usuario::factory()->create();
         $this->gerente->assignRole('gerente');

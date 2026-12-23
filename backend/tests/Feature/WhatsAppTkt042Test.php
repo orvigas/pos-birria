@@ -18,12 +18,7 @@ use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use App\Modules\WhatsApp\Models\WhatsappUpsellEvento;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use Carbon\CarbonImmutable;
-use Database\Seeders\BirriaCatalogoSeeder;
-use Database\Seeders\CatalogoBaseSeeder;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\ReglasUpsellSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
@@ -51,11 +46,9 @@ class WhatsAppTkt042Test extends TestCase
         // Domingo 11:00: menú Birria de fin de semana vigente
         $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         ConfiguracionParametro::query()->where('llave', 'pagos.banco')->update(['valor' => 'BBVA']);
         ConfiguracionParametro::query()->where('llave', 'pagos.titular')->update(['valor' => 'Birriería El Muñeco']);
@@ -171,7 +164,7 @@ class WhatsAppTkt042Test extends TestCase
         $this->assertGreaterThanOrEqual(3, $total);
 
         ReglaUpsell::query()->orderBy('id')->firstOrFail()->delete();
-        $this->seed(ReglasUpsellSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame($total - 1, ReglaUpsell::query()->count());
     }

@@ -58,6 +58,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-041](./TKT-041-gaps-flujo-operativo-whatsapp.md) | Cierre de Gaps Críticos (`PENDIENTE_PAGO` previo + TTL, `estado_operativo`, `COMER_AQUI`, Referencias e Impresión) | Fase 1.5 | Publicado (`v1.10.0`) |
 | [TKT-042](./TKT-042-upselling-contextual.md) | Upselling / Cross-Selling Contextual en WhatsApp | Fase 1.5 | Publicado (`v1.11.0`) |
 | [TKT-043](./TKT-043-nlu-hibrido-gemini.md) | NLU Híbrido, Modificadores/Notas, Sinónimos e IA agnóstica | Fase 1.5 | Publicado (`v1.11.0`) |
+| [TKT-044](./TKT-044-consolidacion-migraciones-seeder.md) | Consolidación de migraciones y seeder; fin de la venta por kilo | Fase 1.5 | Publicado (`v1.12.0`) |
 
 ---
 
