@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\Menu;
-use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
-use Database\Seeders\BirriaCatalogoSeeder;
-use Illuminate\Database\Migrations\Migration;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -48,8 +45,10 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
 
     public function test_catalogo_nuevo_tiene_precios_horarios_y_promos_descriptivas(): void
     {
-        $this->seed(BirriaCatalogoSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertPrecios();
         $this->assertHorario('Menú Birria Fin de Semana', [6, 7]);
@@ -64,7 +63,8 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
 
     public function test_combos_reflejan_las_ordenes_con_consome_y_limitan_bebidas(): void
     {
-        $this->seed(BirriaCatalogoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertCombos();
         $this->assertStringContainsString('consomé de cortesía (8 oz)', (string) $this->producto('Orden de 3 Quesabirrias')->descripcion);
@@ -76,62 +76,10 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
 
     public function test_extra_de_queso_solo_se_ofrece_en_molotes(): void
     {
-        $this->seed(BirriaCatalogoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertExtraSoloEnMolotes();
-    }
-
-    public function test_migracion_renombra_sin_duplicar_y_conserva_ids(): void
-    {
-        $this->seed(BirriaCatalogoSeeder::class);
-        foreach (['Consomé Chico', 'Consomé Grande', 'Consomé 1/2 Litro'] as $consome) {
-            Producto::factory()->create(['nombre' => $consome]);
-        }
-        $total = Producto::query()->count();
-        $ids = Producto::query()->pluck('id', 'nombre');
-
-        // Regresa a los nombres, precios y extras anteriores
-        foreach ([
-            'Quesabirria' => ['Quesabirria Individual', '38.00'],
-            'Molote de Queso' => ['Molote de Quesillo', '30.00'],
-            'Agua Fresca 1 Litro' => ['Agua 1 Litro', '35.00'],
-            'Antojo Entre Semana: 2 Molotes + Bebida' => ['Combo Entre Semana', '80.00'],
-            'Orden de 3 Quesabirrias' => ['Orden de Quesabirrias', '95.00'],
-            'Festín Familiar: 6 Quesabirrias, 2 Consomés y 2 L de Agua' => ['Paquete Familiar 6 Quesabirrias + 1/2L Consomé', '260.00'],
-            'Dúo Birriero: 2 Órdenes de Quesabirrias + 1 Taco' => ['Combo Pareja Birriera', '210.00'],
-        ] as $nuevo => [$anterior, $precio]) {
-            Producto::query()->where('nombre', $nuevo)->firstOrFail()
-                ->update(['nombre' => $anterior, 'precio_base_mxn' => $precio]);
-        }
-        $queso = Modificador::query()->where('nombre', 'Extra de queso')->firstOrFail();
-        $queso->update(['nombre' => 'Queso extra']);
-        Producto::query()->where('nombre', 'Taco de Birria')->firstOrFail()->modificadores()->attach($queso->id);
-        Horario::query()->where('nombre', 'Fin de semana (8:30-15:00)')->firstOrFail()
-            ->update(['nombre' => 'Fin de semana (8:00-15:00)', 'hora_inicio' => '08:00:00']);
-
-        $this->migracion()->up();
-        $this->migracion()->up();
-
-        $this->assertSame($total, Producto::query()->count());
-        $this->assertSame($ids->sort()->values()->all(), Producto::query()->orderBy('id')->pluck('id')->all());
-        $this->assertSame(
-            $ids['Quesabirria'],
-            Producto::query()->where('nombre', 'Quesabirria')->value('id'),
-        );
-        $this->assertPrecios();
-        $this->assertHorario('Menú Birria Fin de Semana', [6, 7]);
-        $this->assertSame(1, Modificador::query()->count());
-        $this->assertExtraSoloEnMolotes();
-        $this->assertCombos();
-        $this->assertSame(0, Producto::query()->activos()->whereIn('nombre', ['Consomé Chico', 'Consomé Grande', 'Consomé 1/2 Litro'])->count());
-    }
-
-    public function test_migracion_no_hace_nada_sin_catalogo_de_birria(): void
-    {
-        $this->migracion()->up();
-
-        $this->assertSame(0, Producto::query()->count());
-        $this->assertSame(0, Menu::query()->count());
     }
 
     private function producto(string $nombre): Producto
@@ -188,10 +136,5 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
         $molotes = Producto::query()->where('nombre', 'like', 'Molote %')->pluck('nombre');
 
         $this->assertEqualsCanonicalizing($molotes->all(), $conExtra->all());
-    }
-
-    private function migracion(): Migration
-    {
-        return require database_path('migrations/2026_01_01_000015_actualizar_menus_birria_molotes.php');
     }
 }

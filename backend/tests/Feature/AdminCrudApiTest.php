@@ -9,7 +9,6 @@ use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\BirriaCatalogoSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -29,7 +28,8 @@ class AdminCrudApiTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->admin = Usuario::factory()->create(['activo' => true]);
         $this->admin->assignRole('administrador');

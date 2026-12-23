@@ -18,6 +18,13 @@
 
 ---
 
+## Sesión 2026-12-23
+- Healthchecks configurado (`BACKUP_HEALTHCHECK_URL`, el chequeo diario que usaba `restaurante`).
+- Productos por kilo desactivados en producción.
+- `TKT-044` (una migración y un seeder) listo en `refactor/consolidar-migraciones-seeders`, sin publicar.
+
+---
+
 ## 1. Estado Actual en Producción (VPS Hostinger `179.236.68.95`)
 
 - **Dominios HTTPS (Traefik + Let's Encrypt):**

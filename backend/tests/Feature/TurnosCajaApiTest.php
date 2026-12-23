@@ -8,7 +8,7 @@ use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,7 +23,7 @@ final class TurnosCajaApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(SeguridadBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
         $this->terminal = Terminal::query()->where('codigo', 'CAJA-01')->firstOrFail();
         $this->horario = Horario::factory()->create(['nombre' => 'Fin de semana']);
     }

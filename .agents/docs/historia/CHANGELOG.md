@@ -4,6 +4,11 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Changed
+- Las 24 migraciones se consolidaron en `0001_01_01_000000_esquema_inicial.php`; en una base existente no hace nada.
+- Un único `DatabaseSeeder` carga `seeders/datos.json` (catálogo real y catálogos de sistema, con fotos) sin sobrescribir lo editado. Se retiró `POS_SEED_BIRRIA_CATALOGO`.
+- Productos por kilo desactivados (no se venden actualmente).
+
 ## [1.11.2] - 2026-12-22
 
 ### Added

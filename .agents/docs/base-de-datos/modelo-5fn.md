@@ -588,3 +588,9 @@ CREATE TABLE finanzas.gasto_caja_movimientos (
   caja_movimiento_id BIGINT NOT NULL UNIQUE REFERENCES pos.caja_movimientos(id) ON DELETE RESTRICT
 );
 ```
+
+## Migraciones y datos iniciales (desde `v1.12.0`)
+
+- El esquema completo vive en `backend/database/migrations/0001_01_01_000000_esquema_inicial.php`. Todo cambio posterior va en una migración nueva.
+- Tras cambiar el esquema, regenerar `backend/database/schema/columnas-phpstan.sql` (una prueba falla si se desactualiza).
+- `DatabaseSeeder` solo llena tablas vacías. Un dato nuevo para una instalación existente se agrega con una migración.

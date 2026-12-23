@@ -28,6 +28,7 @@
         <env name="BCRYPT_ROUNDS" value="4" force="true"/>
         <env name="BROADCAST_CONNECTION" value="null" force="true"/>
         <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="POS_SEED_CATALOGO" value="false" force="true"/>
         <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_HOST" value="pos-db"/>
         <env name="DB_PORT" value="5432"/>

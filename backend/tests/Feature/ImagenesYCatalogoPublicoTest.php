@@ -7,10 +7,10 @@ namespace Tests\Feature;
 use App\Modules\Catalogo\Models\Imagen;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\BirriaCatalogoSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -26,7 +26,8 @@ class ImagenesYCatalogoPublicoTest extends TestCase
 
         Storage::fake('public', ['url' => '/media']);
         $this->seed(DatabaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->gerente = Usuario::factory()->create(['activo' => true]);
         $this->gerente->assignRole('gerente');
@@ -35,6 +36,7 @@ class ImagenesYCatalogoPublicoTest extends TestCase
     public function test_galeria_producto_mantiene_unica_principal_y_promueve_al_borrar(): void
     {
         $producto = Producto::query()->where('nombre', 'Orden de 3 Quesabirrias')->firstOrFail();
+        DB::table('catalogo.producto_imagenes')->where('producto_id', $producto->id)->delete();
 
         // 1. Primera imagen queda automáticamente como principal
         $img1 = $this->fakePng('qsa1.png');

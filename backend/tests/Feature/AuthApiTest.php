@@ -8,7 +8,7 @@ use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
@@ -20,7 +20,7 @@ final class AuthApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(SeguridadBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
     }
 
     public function test_login_exitoso_devuelve_token_sanctum_roles_terminal_y_audita(): void
