@@ -1,6 +1,6 @@
 # TKT-044 — Consolidar migraciones y seeders; dejar de vender por kilo
 
-**Estado:** En rama `refactor/consolidar-migraciones-seeders`, QA aprobado, pendiente de autorización de release (`v1.12.0`).
+**Estado:** Publicado (`v1.12.0`)
 **Solicitud (2026-12-23):** deshabilitar productos por kilo y sus promociones; un solo seeder con el contenido de la base y una sola migración.
 
 ## Criterios
