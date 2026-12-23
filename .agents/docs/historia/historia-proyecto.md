@@ -173,3 +173,6 @@
 
 ### 2026-12-22 — `v1.11.1`: IA con Gemini 3.5 Flash Lite y healthcheck del worker
 - Se quitó `temperature` de la petición a la IA y `pos-worker` usa en producción el mismo chequeo que en local.
+
+### 2026-12-22 — `v1.11.2`: respaldos offsite activos, semanales y mensuales
+- Se instaló y configuró `rclone` en el VPS (los respaldos offsite nunca se habían completado) y `backup.sh` añade copias semanales y mensuales.

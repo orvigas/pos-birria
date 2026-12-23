@@ -1,8 +1,8 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
 - **Fecha:** 2026-12-22
-- **Versión en producción (`main`):** `v1.11.1` (`cd0294c`) — **CI y CD Deploy VPS en verde**
-- **Rama de desarrollo (`develop`):** sincronizada con `v1.11.1` (+ este checkpoint)
+- **Versión en producción (`main`):** `v1.11.2` — **CI y CD Deploy VPS en verde**
+- **Rama de desarrollo (`develop`):** sincronizada con `v1.11.2` (+ este checkpoint)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - **Plan del Corte 2 (publicado):** `/Users/orvigas/.gemini/antigravity/brain/cb47c0c4-0b38-4ce4-8133-a21183a435c4/bot_opensource_handoff_upsell_gaps_plan.md`
 
@@ -14,7 +14,7 @@
 - Manuales PDF `v1.11.0` enviados a `orlando@birriaelmuneco.com` y `orvigas@gmail.com`.
 - `v1.11.1`: IA **encendida** con `google/gemini-3.5-flash-lite` (llave en `.env`, límite $3/mes, vence 2027-12-23); healthcheck de `pos-worker` corregido.
 - Clave `age` de respaldos rotada (la anterior se expuso en una sesión; no había cifrado ningún respaldo offsite).
-- **Respaldos offsite activos (2026-12-22):** bucket R2 compartido `restaurante-respaldos` (`BACKUP_R2_REMOTE=r2:restaurante-respaldos`), primer respaldo completo verificado (descarga y descifrado). El bucket tiene bloqueo (`daily/` 7 días, `weekly/` 28, `monthly/` y `env/` 180) y caducidad (8, 29, 186 y 365 días); quedan 14 archivos históricos de `restaurante` bloqueados. `backup.sh` solo escribe en `daily/`, así que `pos-birria` conserva 8 días de historial. Pendiente: configurar `BACKUP_HEALTHCHECK_URL` para enterarse si falla.
+- **Respaldos offsite activos (2026-12-22):** bucket R2 compartido `restaurante-respaldos` (`BACKUP_R2_REMOTE=r2:restaurante-respaldos`), primer respaldo completo verificado (descarga y descifrado). El bucket tiene bloqueo (`daily/` 7 días, `weekly/` 28, `monthly/` y `env/` 180) y caducidad (8, 29, 186 y 365 días); quedan 14 archivos históricos de `restaurante` bloqueados. Desde `v1.11.2`, `backup.sh` sube además a `weekly/` los domingos y a `monthly/` el día 1. Pendiente: configurar `BACKUP_HEALTHCHECK_URL` para enterarse si falla.
 
 ---
 

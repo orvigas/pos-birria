@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Respaldo diario offsite para pos-birria (PostgreSQL 16 + correo -> age -> R2)
+# Respaldo offsite (diario, semanal y mensual) para pos-birria (PostgreSQL 16 + correo -> age -> R2)
 #
 # Pensado para ejecutarse vía systemd timer a las 03:00 America/Mexico_City
 # (reemplazando el timer de /opt/restaurante). Comparte deploy.lock.
@@ -43,6 +43,11 @@ exec 9>"$STATE_DIR/deploy.lock"
 flock -w 1800 9 || fail 'timeout esperando deploy.lock'
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+# Cada respaldo va a daily/; los domingos también a weekly/ y el día 1 a monthly/.
+# La caducidad y el bloqueo de cada carpeta se configuran en el bucket de R2.
+DESTINOS=(daily)
+if [[ "$(date -u +%u)" == 7 ]]; then DESTINOS+=(weekly); fi
+if [[ "$(date -u +%d)" == 01 ]]; then DESTINOS+=(monthly); fi
 RAW_FILE="$BACKUP_DIR/pos-birria-$STAMP.sql.gz"
 ENC_FILE="$RAW_FILE.age"
 TEMP_FILES=("$RAW_FILE" "$ENC_FILE")
@@ -71,6 +76,13 @@ cleanup() {
   done
 }
 trap cleanup EXIT
+
+subir() {
+  local archivo=$1 destino
+  for destino in "${DESTINOS[@]}"; do
+    rclone copyto "$archivo" "$R2_REMOTE/$destino/$(basename -- "$archivo")"
+  done
+}
 
 backup_volume() {
   local vol_name=$1
@@ -105,7 +117,7 @@ backup_volume() {
 
   gzip -t -- "$raw_vol" || fail "gzip corrupto en respaldo de $label"
   age -r "$AGE_PUB" -o "$enc_vol" "$raw_vol"
-  rclone copyto "$enc_vol" "$R2_REMOTE/daily/$(basename -- "$enc_vol")"
+  subir "$enc_vol"
   rm -f -- "$raw_vol" "$enc_vol"
   log "respaldo de volumen completado: $(basename -- "$enc_vol")"
 }
@@ -119,7 +131,7 @@ gzip -t -- "$RAW_FILE" || fail 'gzip corrupto'
 zgrep -q -- '-- PostgreSQL database dump complete' "$RAW_FILE" || fail 'pg_dump incompleto'
 
 age -r "$AGE_PUB" -o "$ENC_FILE" "$RAW_FILE"
-rclone copyto "$ENC_FILE" "$R2_REMOTE/daily/$(basename -- "$ENC_FILE")"
+subir "$ENC_FILE"
 rm -f -- "$RAW_FILE" "$ENC_FILE"
 
 # --- Volúmenes de correo (solo si existen — TKT-033) --------------------------
