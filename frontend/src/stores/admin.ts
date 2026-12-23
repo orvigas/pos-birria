@@ -35,6 +35,35 @@ export interface AdminUsuario {
   roles: string[]
 }
 
+export interface ReglaUpsell {
+  id: number
+  producto_origen: { id: number; nombre: string } | null
+  categoria_origen: { id: number; nombre: string } | null
+  producto_sugerido: { id: number; nombre: string } | null
+  mensaje_corto: string
+  prioridad: number
+  activo: boolean
+  exclusion_ids: number[]
+}
+
+export interface ReglaUpsellPayload {
+  id?: number
+  producto_origen_id?: number | null
+  categoria_origen_id?: number | null
+  producto_sugerido_id?: number
+  mensaje_corto?: string
+  prioridad?: number
+  activo?: boolean
+  exclusion_ids?: number[]
+}
+
+export interface ConversionUpsell {
+  ofrecidas: number
+  aceptadas: number
+  en_orden: number
+  tasa_pct: number
+}
+
 export const useAdminStore = defineStore('admin', () => {
   const auth = useAuthStore()
   const catalogo = useCatalogoStore()
@@ -239,7 +268,55 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
+  const reglasUpsell = ref<ReglaUpsell[]>([])
+  const conversionUpsell = ref<ConversionUpsell | null>(null)
+
+  async function cargarReglasUpsell(): Promise<void> {
+    if (!auth.token) return
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: ReglaUpsell[]; meta: { conversion_30d: ConversionUpsell } }>('/catalogo/reglas-upsell', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      reglasUpsell.value = res.data
+      conversionUpsell.value = res.meta.conversion_30d
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cargando las sugerencias.'
+    }
+  }
+
+  async function mutarReglaUpsell(url: string, method: 'POST' | 'PUT' | 'DELETE', body?: ReglaUpsellPayload): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(url, { method, token: auth.token, terminalId: auth.terminal?.id ?? null, body })
+      await cargarReglasUpsell()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo guardar la sugerencia.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function guardarReglaUpsell({ id, ...body }: ReglaUpsellPayload): Promise<void> {
+    return id
+      ? mutarReglaUpsell(`/catalogo/reglas-upsell/${id}`, 'PUT', body)
+      : mutarReglaUpsell('/catalogo/reglas-upsell', 'POST', body)
+  }
+
+  function eliminarReglaUpsell(id: number): Promise<void> {
+    return mutarReglaUpsell(`/catalogo/reglas-upsell/${id}`, 'DELETE')
+  }
+
   return {
+    reglasUpsell,
+    conversionUpsell,
+    cargarReglasUpsell,
+    guardarReglaUpsell,
+    eliminarReglaUpsell,
     productos,
     usuarios,
     loading,

@@ -94,6 +94,7 @@ final readonly class WhatsAppConversationService
         private WhatsAppSessionRepository $sessions,
         private WhatsAppHandoffService $handoff,
         private AuditContextResolver $contextResolver,
+        private WhatsAppUpsellService $upsell,
     ) {}
 
     /**
@@ -290,6 +291,9 @@ final readonly class WhatsAppConversationService
             $session['direccion'] = null;
             $session['referencias_domicilio'] = null;
             $session['delivery_quote'] = null;
+            if ($this->offerUpsell($from, $session)) {
+                return;
+            }
             $this->sessions->save($from, $session);
             $this->sendDeliveryChoice($from);
 
@@ -301,6 +305,7 @@ final readonly class WhatsAppConversationService
             in_array($interactiveId, ['btn_delivery', 'btn_domicilio', 'btn_pickup', 'btn_recoger', 'btn_comer_aqui'], true)
             && $session['cart'] !== []
         ) {
+            $this->upsell->responder($session['draft_uuid'], false);
             $session['state'] = 'entrega_y_datos';
             $this->handleEntregaYDatosState($from, $phoneHash, $session, $text, $interactiveId, $contactName, $location);
 
@@ -324,7 +329,7 @@ final readonly class WhatsAppConversationService
         }
 
         // Si envía ubicación GPS teniendo carrito activo, cotizar envío directo (si envíos están activos)
-        if ($location !== null && $session['cart'] !== [] && in_array($session['state'], ['entrega_y_datos', 'referencias_domicilio', 'confirmacion', 'producto', 'inicio'], true)) {
+        if ($location !== null && $session['cart'] !== [] && in_array($session['state'], ['entrega_y_datos', 'referencias_domicilio', 'confirmacion', 'producto', 'inicio', 'upsell'], true)) {
             if (! $this->areDeliveriesEnabled()) {
                 $this->sendDeliveriesDisabledMessage($from);
 
@@ -341,6 +346,7 @@ final readonly class WhatsAppConversationService
             'categoria' => $this->handleCategoriaState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
             'producto' => $this->handleProductoState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
             'combo_opciones' => $this->handleComboOpcionesState($from, $phoneHash, $session, $interactiveId),
+            'upsell' => $this->handleUpsellState($from, $session, $text, $interactiveId),
             'entrega_y_datos' => $this->handleEntregaYDatosState($from, $phoneHash, $session, $text, $interactiveId, $contactName, $location),
             'referencias_domicilio' => $this->handleReferenciasDomicilioState($from, $session, $text),
             'confirmacion' => $this->handleConfirmacionState($from, $phoneHash, $session, $interactiveId, $contactName),
@@ -1098,6 +1104,7 @@ final readonly class WhatsAppConversationService
         }
 
         $orden = $result['orden'];
+        $this->upsell->atribuirOrden($draftUuid, $orden->id);
 
         OrdenContactoWhatsapp::query()->updateOrCreate(
             ['orden_id' => $orden->id],
@@ -1699,6 +1706,64 @@ final readonly class WhatsAppConversationService
             null,
             'Pago previo por transferencia/depósito',
         );
+    }
+
+    /**
+     * Envía la sugerencia si hay una aplicable y deja la sesión esperando respuesta.
+     *
+     * @param  array<string, mixed>  $session
+     */
+    private function offerUpsell(string $from, array $session): bool
+    {
+        $oferta = $this->upsell->ofrecer($session['draft_uuid'], $session['cart'], $this->buildNumberedCatalog());
+        if ($oferta === null) {
+            return false;
+        }
+
+        $session['state'] = 'upsell';
+        $this->sessions->save($from, $session);
+
+        $precio = str_replace('.00', '', number_format((float) $oferta['item']['precio_mxn'], 2, '.', ''));
+        $titulo = "Sí, agregar (\${$precio})";
+        $this->client->sendButtons($from, $oferta['mensaje'], [
+            ['id' => 'btn_upsell_si', 'title' => mb_strlen($titulo) <= 20 ? $titulo : 'Sí, agregar'],
+            ['id' => 'btn_upsell_no', 'title' => 'No, continuar'],
+        ]);
+
+        return true;
+    }
+
+    /**
+     * Cualquier respuesta avanza a la modalidad de entrega; solo un "sí" agrega el producto.
+     *
+     * @param  array<string, mixed>  $session
+     */
+    private function handleUpsellState(string $from, array $session, string $text, ?string $interactiveId): void
+    {
+        $respuesta = $this->normalizeForKeywords($text);
+        $acepta = $interactiveId === 'btn_upsell_si'
+            || ($interactiveId === null && preg_match('/^si\b/', $respuesta) === 1 && preg_match('/\bno\b/', $respuesta) !== 1);
+        $productoId = $this->upsell->responder($session['draft_uuid'], $acepta);
+
+        if ($acepta && $productoId !== null) {
+            $item = collect($this->buildNumberedCatalog())->firstWhere('producto_id', $productoId);
+            if ($item !== null) {
+                $session['cart'] = $this->addItemToCart($session['cart'], [
+                    'producto_id' => $productoId,
+                    'menu_id' => $item['menu_id'] > 0 ? $item['menu_id'] : null,
+                    'nombre' => $item['nombre'],
+                    'precio_mxn' => $item['precio_mxn'],
+                    'cantidad' => 1,
+                    'opciones_combo' => [],
+                ]);
+            } else {
+                $this->client->sendText($from, '⚠️ Ese producto se acaba de agotar; continuamos con tu pedido.');
+            }
+        }
+
+        $session['state'] = 'entrega_y_datos';
+        $this->sessions->save($from, $session);
+        $this->sendDeliveryChoice($from);
     }
 
     private function sendDeliveryChoice(string $from): void

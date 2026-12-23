@@ -40,6 +40,8 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
   - `bot.handoff_timeout_min` (`30` min por defecto) y `bot.handoff_mostrar_enlace_directo` (`true`): tiempo de cierre automático por inactividad de chats humanos y enlace opcional `wa.me` al número del negocio.
   - `bot.ttl_pendiente_pago_min` (`30` min por defecto, en *Cuenta para Depósito / Transferencia*): vigencia de órdenes `PENDIENTE_PAGO` antes de cancelarse automáticamente por el cron `pos:expirar-ordenes-whatsapp`.
 
+- **Venta sugerida (`v1.11.0`):** `bot.upsell_activo` (`true`) enciende o apaga la sugerencia al finalizar el pedido; las reglas se editan en `Admin → Productos y Precios`.
+
 ### Cuenta para Depósito / Transferencia y Comprobantes
 - **Banco**, **Titular** y **CLABE (18 dígitos) / Tarjeta:** el bot de WhatsApp lee estos valores directamente para solicitar prepago obligatorio antes de preparar el pedido.
 - **Rotación de comprobantes (`pagos.retencion_comprobantes_dias`):** valor predeterminado **`60` días (bimestral)**, editable a **`30` días (mensual)** o lo que requiera tu contabilidad. La tarea programada `pos:purgar-comprobantes` elimina comprobantes vencidos del volumen privado `pos-private`.
