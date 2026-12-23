@@ -170,3 +170,6 @@
 - El bot ofrece como máximo un complemento por pedido, con reglas 5FN editables en Admin y conversión a 30 días.
 - Entiende sin IA sinónimos, errores de escritura, extra de queso, notas de cocina e intenciones (estatus, horario, quitar, persona). La IA es una capa opcional, apagada por defecto y agnóstica (protocolo compatible con OpenAI, OpenRouter por defecto), que sustituye el diseño inicial con Gemini directo.
 - `Órdenes` muestra los extras de cada platillo y se corrigió el formulario de usuarios que aparecía en otras pestañas de Admin.
+
+### 2026-12-22 — `v1.11.1`: IA con Gemini 3.5 Flash Lite y healthcheck del worker
+- Se quitó `temperature` de la petición a la IA y `pos-worker` usa en producción el mismo chequeo que en local.

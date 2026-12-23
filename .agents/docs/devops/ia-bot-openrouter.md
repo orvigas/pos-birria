@@ -147,6 +147,8 @@ curl -s https://openrouter.ai/api/v1/chat/completions \
 
 Aprueba un modelo solo si: responde JSON válido con los IDs correctos, tarda menos de 4 s y acierta en un lote de unos 40 mensajes reales sin datos personales.
 
+> Los filtros de privacidad (`zdr`, `require_parameters`) descartan endpoints: un modelo puede dar 404 aunque exista. Pulsa siempre **Probar modelo** antes de guardar.
+
 ## 7. Cambiar de modelo desde el POS
 
 El POS guarda **un texto** como modelo y lo envía tal cual. Por eso el mismo campo admite:
