@@ -4,6 +4,11 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-22
+
+### Added
+- Respaldos offsite semanales (domingo) y mensuales (día 1) además de los diarios, con prueba `tests/deploy/backup-copias.sh`.
+
 ## [1.11.1] - 2026-12-22
 
 ### Fixed

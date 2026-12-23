@@ -194,6 +194,8 @@ Inicia sesión en `https://pos.birriaelmuneco.com` con el administrador inicial,
 
 ## 6. Fase 5 — Respaldos Offsite Diarios (`age` + Cloudflare R2 + Healthchecks.io)
 
+`backup.sh` sube cada respaldo a `daily/`, los domingos también a `weekly/` y el día 1 a `monthly/` (fecha UTC). Requiere `rclone` instalado y el remoto en `/home/deploy/.config/rclone/rclone.conf`. La retención la define el bucket (hoy: `daily/` 8 días, `weekly/` 29, `monthly/` 186). `backup.sh` no forma parte de la verificación de `deploy.sh`: tras cambiarlo, cópialo a `/opt/pos-birria/deploy/`.
+
 Crea las dos unidades systemd en el VPS:
 
 ```bash
