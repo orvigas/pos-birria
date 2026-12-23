@@ -24,10 +24,11 @@ use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use App\Support\Exceptions\DomainProblemException;
+use Carbon\CarbonImmutable;
 use Database\Seeders\CatalogoBaseSeeder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,6 +40,10 @@ use Spatie\Permission\Models\Role;
 final readonly class WhatsAppConversationService
 {
     private const BOT_USER_EMAIL = 'bot-whatsapp@sistema.local';
+
+    private const MAX_TEXT_CHUNK_CHARS = 3800;
+
+    private const LIST_PAGE_SIZE = 9;
 
     /** @var array<int, string> */
     private const DIAS_SEMANA = [
@@ -58,6 +63,7 @@ final readonly class WhatsAppConversationService
         private DeliveryQuoteService $deliveryQuote,
         private ConfiguracionService $configuracion,
         private OptimizarComprobanteImagenService $optimizadorComprobantes,
+        private WhatsAppSessionRepository $sessions,
     ) {}
 
     /**
@@ -73,7 +79,7 @@ final readonly class WhatsAppConversationService
         ?array $location = null,
         ?array $media = null,
     ): void {
-        $phoneHash = $this->phoneHash($from);
+        $phoneHash = $this->sessions->phoneHash($from);
 
         if (RateLimiter::tooManyAttempts("wa:rate:{$phoneHash}", 20)) {
             Log::notice('WhatsApp rate limit exceeded for sender.', ['phone_hash' => substr($phoneHash, 0, 12)]);
@@ -82,7 +88,7 @@ final readonly class WhatsAppConversationService
         }
         RateLimiter::hit("wa:rate:{$phoneHash}", 60);
 
-        Cache::lock("wa:lock:{$phoneHash}", 15)->block(10, function () use ($from, $phoneHash, $text, $interactiveId, $contactName, $location, $media): void {
+        $this->sessions->withLock($from, function () use ($from, $phoneHash, $text, $interactiveId, $contactName, $location, $media): void {
             $this->processLocked($from, $phoneHash, trim($text), $interactiveId, trim($contactName), $location, $media);
         });
     }
@@ -100,7 +106,7 @@ final readonly class WhatsAppConversationService
         ?array $location,
         ?array $media,
     ): void {
-        $session = $this->loadSession($phoneHash);
+        $session = $this->sessions->load($from);
         $lowerText = mb_strtolower($text);
 
         // Prioridad #1: si envía foto/PDF en estado esperando_comprobante, procesarlo ANTES de palabras clave ("hola, aquí va mi pago")
@@ -112,7 +118,7 @@ final readonly class WhatsAppConversationService
 
         // Comandos globales en cualquier estado
         if (in_array($lowerText, ['cancelar', 'reiniciar', 'salir'], true) || $interactiveId === 'btn_cancelar_orden') {
-            $this->clearSession($phoneHash);
+            $this->sessions->clear($from);
             $this->sendQuickMenuOrWelcome($from, $contactName, []);
 
             return;
@@ -125,7 +131,7 @@ final readonly class WhatsAppConversationService
             $session['pending_orden_id'] = null;
             $session['referencia_pago'] = null;
             $session['state'] = 'inicio';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendQuickMenuOrWelcome($from, $contactName, []);
 
             return;
@@ -137,10 +143,22 @@ final readonly class WhatsAppConversationService
             return;
         }
 
+        if ($interactiveId === 'btn_hablar_humano') {
+            $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
+            $telefono = $this->configuracion->getString('negocio.telefono_display', '');
+            $contactoLine = $telefono !== '' ? "\n📞 Teléfono / WhatsApp de atención: *{$telefono}*" : '';
+            $this->client->sendText(
+                $from,
+                "👤 Con gusto te atendemos personalmente en *{$negocio}*.{$contactoLine}\n\nSi deseas continuar con tu pedido automatizado, escribe *menú*.",
+            );
+
+            return;
+        }
+
         if (in_array($lowerText, ['hola', 'menu', 'menú', 'inicio', 'buenos dias', 'buenas tardes', 'buenas noches'], true)) {
             $session['state'] = 'inicio';
             $session['pending_combo'] = null;
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendQuickMenuOrWelcome($from, $contactName, $session['cart']);
 
             return;
@@ -148,14 +166,14 @@ final readonly class WhatsAppConversationService
 
         // Botones compartidos entre estados
         if ($interactiveId === 'btn_ver_menu' || $interactiveId === 'btn_agregar_mas' || $interactiveId === 'btn_volver_menu') {
-            if (! $this->hasOpenShift()) {
-                $this->client->sendText($from, $this->formatClosedShiftMessage());
+            if (! $this->isWithinOrderWindow()) {
+                $this->client->sendText($from, $this->formatUnavailableForOrdersMessage());
 
                 return;
             }
             $session['state'] = 'categoria';
             $session['pending_combo'] = null;
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendCategoriesList($from);
 
             return;
@@ -182,7 +200,7 @@ final readonly class WhatsAppConversationService
             $session['entrega'] = null;
             $session['direccion'] = null;
             $session['delivery_quote'] = null;
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendDeliveryChoice($from);
 
             return;
@@ -205,7 +223,7 @@ final readonly class WhatsAppConversationService
             $session['state'] = 'entrega_y_datos';
             $session['entrega'] = 'DOMICILIO';
             $session['delivery_quote'] = null;
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->requestDeliveryLocation($from);
 
             return;
@@ -258,8 +276,8 @@ final readonly class WhatsAppConversationService
      */
     private function tryParseQuickOrder(string $from, string $phoneHash, array $session, string $text): bool
     {
-        if (! $this->hasOpenShift()) {
-            $this->client->sendText($from, $this->formatClosedShiftMessage());
+        if (! $this->isWithinOrderWindow()) {
+            $this->client->sendText($from, $this->formatUnavailableForOrdersMessage());
 
             return true;
         }
@@ -280,6 +298,7 @@ final readonly class WhatsAppConversationService
                 $producto = Producto::query()
                     ->whereKey($item['producto_id'])
                     ->where('activo', true)
+                    ->where('agotado_hoy', false)
                     ->with(['gruposCombo' => static fn ($q) => $q->orderBy('orden_display')->with('opciones')])
                     ->first();
 
@@ -319,7 +338,7 @@ final readonly class WhatsAppConversationService
         if ($pendingComboToConfigure !== null) {
             $session['pending_combo'] = $pendingComboToConfigure;
             $session['state'] = 'combo_opciones';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendComboGroupOptions(
                 $from,
                 $pendingComboToConfigure['nombre'],
@@ -330,7 +349,7 @@ final readonly class WhatsAppConversationService
         }
 
         $session['state'] = 'producto';
-        $this->saveSession($phoneHash, $session);
+        $this->sessions->save($from, $session);
 
         $unmatchedNote = $parsed['unmatched'] !== []
             ? "\n⚠️ No reconocí: ".implode(', ', $parsed['unmatched']).".\n"
@@ -346,13 +365,26 @@ final readonly class WhatsAppConversationService
      */
     private function handleCategoriaState(string $from, string $phoneHash, array $session, string $text, ?string $interactiveId): void
     {
+        if ($interactiveId !== null && preg_match('/^cat_(\d+)_p_(\d+)$/', $interactiveId, $m) === 1) {
+            $catId = (int) $m[1];
+            $page = max(1, (int) $m[2]);
+            if ($catId > 0) {
+                $session['selected_categoria_id'] = $catId;
+                $session['state'] = 'producto';
+                $this->sessions->save($from, $session);
+                $this->sendProductsList($from, $catId, $page);
+
+                return;
+            }
+        }
+
         if ($interactiveId !== null && str_starts_with($interactiveId, 'cat_')) {
             $catId = (int) substr($interactiveId, 4);
             if ($catId > 0) {
                 $session['selected_categoria_id'] = $catId;
                 $session['state'] = 'producto';
-                $this->saveSession($phoneHash, $session);
-                $this->sendProductsList($from, $catId);
+                $this->sessions->save($from, $session);
+                $this->sendProductsList($from, $catId, 1);
 
                 return;
             }
@@ -383,12 +415,13 @@ final readonly class WhatsAppConversationService
             $producto = Producto::query()
                 ->whereKey($productoId)
                 ->where('activo', true)
+                ->where('agotado_hoy', false)
                 ->where('tipo', '!=', TipoProducto::Especial->value)
                 ->with(['gruposCombo' => static fn ($q) => $q->orderBy('orden_display')->with('opciones')])
                 ->first();
 
             if ($producto === null) {
-                $this->client->sendText($from, 'Ese producto ya no está disponible. Elige otro del menú.');
+                $this->client->sendText($from, 'Ese producto ya no está disponible hoy. Elige otro del menú.');
                 $this->sendCategoriesList($from);
 
                 return;
@@ -416,7 +449,7 @@ final readonly class WhatsAppConversationService
                     'opciones_elegidas' => [],
                 ];
                 $session['state'] = 'combo_opciones';
-                $this->saveSession($phoneHash, $session);
+                $this->sessions->save($from, $session);
                 $this->sendComboGroupOptions($from, $producto->nombre, $grupos[0]['grupo_id']);
 
                 return;
@@ -431,7 +464,7 @@ final readonly class WhatsAppConversationService
                 'opciones_combo' => [],
             ]);
             $session['state'] = 'producto';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendCartActions($from, $session['cart']);
 
             return;
@@ -443,7 +476,7 @@ final readonly class WhatsAppConversationService
 
         $catId = is_int($session['selected_categoria_id']) ? $session['selected_categoria_id'] : 0;
         if ($catId > 0) {
-            $this->sendProductsList($from, $catId);
+            $this->sendProductsList($from, $catId, 1);
         } else {
             $this->sendCategoriesList($from);
         }
@@ -467,7 +500,7 @@ final readonly class WhatsAppConversationService
         $pending = is_array($session['pending_combo']) ? $session['pending_combo'] : null;
         if ($pending === null) {
             $session['state'] = 'categoria';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendCategoriesList($from);
 
             return;
@@ -477,10 +510,20 @@ final readonly class WhatsAppConversationService
         if ($grupoActual === null) {
             $session['pending_combo'] = null;
             $session['state'] = 'categoria';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendCategoriesList($from);
 
             return;
+        }
+
+        if ($interactiveId !== null && preg_match('/^optpage_(\d+)_(\d+)$/', $interactiveId, $m) === 1) {
+            $grupoId = (int) $m[1];
+            $page = max(1, (int) $m[2]);
+            if ($grupoId === $grupoActual['grupo_id']) {
+                $this->sendComboGroupOptions($from, $pending['nombre'], $grupoActual['grupo_id'], $page);
+
+                return;
+            }
         }
 
         if ($interactiveId !== null && preg_match('/^opt_(\d+)_(\d+)$/', $interactiveId, $m) === 1) {
@@ -491,7 +534,7 @@ final readonly class WhatsAppConversationService
                 $grupoModel = ComboGrupo::query()->with('opciones')->find($grupoId);
                 $opcionModel = $grupoModel?->opciones->firstWhere('id', $opcionProdId);
 
-                if ($opcionModel !== null) {
+                if ($opcionModel !== null && $opcionModel->activo && ! $opcionModel->agotado_hoy) {
                     /** @var ComboGrupoOpcion $opPivot */
                     $opPivot = $opcionModel->pivot;
                     if ($opPivot->activo) {
@@ -522,14 +565,14 @@ final readonly class WhatsAppConversationService
                             ]);
                             $session['pending_combo'] = null;
                             $session['state'] = 'producto';
-                            $this->saveSession($phoneHash, $session);
+                            $this->sessions->save($from, $session);
                             $this->sendCartActions($from, $session['cart']);
 
                             return;
                         }
 
                         $session['pending_combo'] = $pending;
-                        $this->saveSession($phoneHash, $session);
+                        $this->sessions->save($from, $session);
                         $nextGroup = $pending['grupos'][$pending['grupo_index']];
                         $this->sendComboGroupOptions($from, $pending['nombre'], $nextGroup['grupo_id']);
 
@@ -561,7 +604,7 @@ final readonly class WhatsAppConversationService
             $session['direccion'] = null;
             $session['delivery_quote'] = null;
             $session['state'] = 'confirmacion';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendOrderConfirmationPrompt($from, $session);
 
             return;
@@ -576,7 +619,7 @@ final readonly class WhatsAppConversationService
             $session['entrega'] = 'DOMICILIO';
             $session['nombre_cliente'] = $contactName !== '' ? $contactName : 'Cliente WhatsApp';
             $session['delivery_quote'] = null;
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->requestDeliveryLocation($from);
 
             return;
@@ -629,7 +672,7 @@ final readonly class WhatsAppConversationService
             $session['direccion'] = mb_substr($quote['address'], 0, 220);
             $session['delivery_quote'] = $quote;
             $session['state'] = 'confirmacion';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendOrderConfirmationPrompt($from, $session);
 
             return;
@@ -655,8 +698,8 @@ final readonly class WhatsAppConversationService
         }
 
         $terminal = $this->resolveTerminal();
-        if ($terminal === null || ! $this->hasOpenShiftForTerminal($terminal->id)) {
-            $this->client->sendText($from, $this->formatClosedShiftMessage());
+        if ($terminal === null || ! $this->hasOpenShiftForTerminal($terminal->id) || ! $this->isWithinOrderWindow()) {
+            $this->client->sendText($from, $this->formatUnavailableForOrdersMessage());
 
             return;
         }
@@ -666,7 +709,7 @@ final readonly class WhatsAppConversationService
             $session['entrega'] = null;
             $session['delivery_quote'] = null;
             $session['state'] = 'entrega_y_datos';
-            $this->saveSession($phoneHash, $session);
+            $this->sessions->save($from, $session);
             $this->sendDeliveriesDisabledMessage($from);
 
             return;
@@ -692,7 +735,7 @@ final readonly class WhatsAppConversationService
             ? $session['nombre_cliente']
             : ($contactName !== '' ? $contactName : 'Cliente WhatsApp');
         $session['state'] = 'esperando_comprobante';
-        $this->saveSession($phoneHash, $session);
+        $this->sessions->save($from, $session);
 
         $this->sendBankPaymentInstructions($from, $session, $bank);
     }
@@ -761,8 +804,8 @@ final readonly class WhatsAppConversationService
 
         // Primera entrega de comprobante -> crear la orden en estado PENDIENTE_PAGO
         $terminal = $this->resolveTerminal();
-        if ($terminal === null || ! $this->hasOpenShiftForTerminal($terminal->id)) {
-            $this->client->sendText($from, $this->formatClosedShiftMessage());
+        if ($terminal === null || ! $this->hasOpenShiftForTerminal($terminal->id) || ! $this->isWithinOrderWindow()) {
+            $this->client->sendText($from, $this->formatUnavailableForOrdersMessage());
 
             return;
         }
@@ -781,7 +824,7 @@ final readonly class WhatsAppConversationService
         /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}> $cart */
         $cart = $session['cart'];
         if ($cart === []) {
-            $this->clearSession($phoneHash);
+            $this->sessions->clear($from);
             $this->sendQuickMenuOrWelcome($from, $contactName, []);
 
             return;
@@ -860,6 +903,11 @@ final readonly class WhatsAppConversationService
 
                 return;
             }
+            if ($e->errorCode === 'PRODUCTO_AGOTADO') {
+                $this->client->sendText($from, "⚠️ {$e->detail} Escribe *menú* para actualizar tu pedido.");
+
+                return;
+            }
             Log::warning('WhatsApp prepaid order creation error.', ['code' => $e->errorCode, 'detail' => $e->detail]);
             $this->client->sendText($from, 'Hubo un problema al registrar tu pedido. Escribe *menú* para intentar de nuevo.');
 
@@ -893,7 +941,7 @@ final readonly class WhatsAppConversationService
         EnviarPushOrdenNuevaJob::dispatch($orden->id, 'comprobante')->onQueue('push');
 
         $session['pending_orden_id'] = $orden->id;
-        $this->saveSession($phoneHash, $session);
+        $this->sessions->save($from, $session);
 
         $this->client->sendText(
             $from,
@@ -967,10 +1015,10 @@ final readonly class WhatsAppConversationService
         $saludo = $contactName !== '' ? "¡Hola, {$contactName}!" : '¡Hola!';
         $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
 
-        if (! $this->hasOpenShift()) {
+        if (! $this->isWithinOrderWindow()) {
             $this->client->sendButtons(
                 $from,
-                "{$saludo} Bienvenido a *{$negocio}* 🌮\n\n".$this->formatClosedShiftMessage(),
+                "{$saludo} Bienvenido a *{$negocio}* 🌮\n\n".$this->formatUnavailableForOrdersMessage(),
                 [
                     ['id' => 'btn_horarios', 'title' => 'Horarios'],
                 ],
@@ -984,10 +1032,8 @@ final readonly class WhatsAppConversationService
         $buttons = [
             ['id' => 'btn_ver_menu', 'title' => 'Elegir por lista'],
             ['id' => 'btn_horarios', 'title' => 'Horarios'],
+            ['id' => 'btn_hablar_humano', 'title' => 'Hablar con persona'],
         ];
-        if ($cart !== []) {
-            $buttons[] = ['id' => 'btn_mi_pedido', 'title' => 'Mi Pedido'];
-        }
 
         if ($catalog === []) {
             $this->client->sendButtons(
@@ -1000,21 +1046,75 @@ final readonly class WhatsAppConversationService
             return;
         }
 
-        $lines = ["{$saludo} *Menú de hoy — {$negocio}* 🌮\n"];
+        /** @var array<string, list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string}>> $byCategory */
+        $byCategory = [];
         foreach ($catalog as $entry) {
-            $lines[] = "{$entry['num']}. {$entry['nombre']} — \${$entry['precio_mxn']}";
+            $byCategory[$entry['categoria']][] = $entry;
         }
-        $lines[] = "\n💬 *Pedido rápido:* escribe lo que deseas en un solo mensaje (ej: *3 tacos birria, 1 refresco* o *1x3, 2x1*) o toca *Elegir por lista*.";
 
-        $body = mb_substr(implode("\n", $lines), 0, 1024);
+        $lines = ["{$saludo} *Menú de hoy — {$negocio}* 🌮"];
+        foreach ($byCategory as $catName => $entries) {
+            $lines[] = "\n*{$catName}*";
+            foreach ($entries as $entry) {
+                $lines[] = "{$entry['num']}. {$entry['nombre']} — \${$entry['precio_mxn']}";
+            }
+        }
 
+        foreach ($this->splitTextChunks($lines, self::MAX_TEXT_CHUNK_CHARS) as $chunk) {
+            $this->client->sendText($from, $chunk);
+        }
+
+        $cartHint = $cart !== [] ? "\n🛒 Tienes productos en tu carrito." : '';
         $this->client->sendButtons(
             $from,
-            $body,
+            "💬 *Pedido rápido:* escribe lo que deseas en un solo mensaje (ej: *3 tacos birria, 1 refresco* o *1x3, 2x1*) o elige una opción:{$cartHint}",
             $buttons,
             $negocio,
             'Escribe tu pedido o usa botones',
         );
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private function splitTextChunks(array $lines, int $maxChars): array
+    {
+        $chunks = [];
+        $current = '';
+
+        foreach ($lines as $line) {
+            $candidate = $current === '' ? $line : "{$current}\n{$line}";
+            if (mb_strlen($candidate) <= $maxChars) {
+                $current = $candidate;
+
+                continue;
+            }
+
+            if ($current !== '') {
+                $chunks[] = $current;
+                $current = '';
+            }
+
+            if (mb_strlen($line) <= $maxChars) {
+                $current = $line;
+
+                continue;
+            }
+
+            $offset = 0;
+            $len = mb_strlen($line);
+            while ($offset < $len) {
+                $chunks[] = mb_substr($line, $offset, $maxChars);
+                $offset += $maxChars;
+            }
+        }
+
+        if ($current !== '') {
+            $chunks[] = $current;
+        }
+
+        return $chunks;
     }
 
     private function requestDeliveryLocation(string $from): void
@@ -1100,7 +1200,7 @@ final readonly class WhatsAppConversationService
         );
     }
 
-    private function sendProductsList(string $from, int $categoriaId): void
+    private function sendProductsList(string $from, int $categoriaId, int $page = 1): void
     {
         $menus = $this->activeMenusWithProducts();
         $rows = [];
@@ -1140,17 +1240,25 @@ final readonly class WhatsAppConversationService
             return;
         }
 
+        $pageRows = $this->paginateListRows($rows, $page, "cat_{$categoriaId}_p_");
+
         $this->client->sendList(
             $from,
             'Elige un *producto* para agregarlo a tu pedido:',
             'Elegir producto',
-            [['title' => 'Productos', 'rows' => array_slice($rows, 0, 10)]],
+            [['title' => 'Productos', 'rows' => $pageRows]],
         );
     }
 
-    private function sendComboGroupOptions(string $from, string $comboNombre, int $grupoId): void
+    private function sendComboGroupOptions(string $from, string $comboNombre, int $grupoId, int $page = 1): void
     {
-        $grupo = ComboGrupo::query()->with('opciones')->find($grupoId);
+        $grupo = ComboGrupo::query()
+            ->with([
+                'opciones' => static fn ($q) => $q
+                    ->where('catalogo.productos.activo', true)
+                    ->where('catalogo.productos.agotado_hoy', false),
+            ])
+            ->find($grupoId);
         if ($grupo === null) {
             return;
         }
@@ -1173,12 +1281,40 @@ final readonly class WhatsAppConversationService
             ];
         }
 
+        $pageRows = $this->paginateListRows($rows, $page, "optpage_{$grupo->id}_");
+
         $this->client->sendList(
             $from,
             "Personaliza tu *{$comboNombre}*\nElige *{$grupo->nombre}*:",
             'Elegir opción',
-            [['title' => $grupo->nombre, 'rows' => array_slice($rows, 0, 10)]],
+            [['title' => $grupo->nombre, 'rows' => $pageRows]],
         );
+    }
+
+    /**
+     * @param  list<array{id: string, title: string, description?: string}>  $rows
+     * @return list<array{id: string, title: string, description?: string}>
+     */
+    private function paginateListRows(array $rows, int $page, string $idPrefix): array
+    {
+        if (count($rows) <= 10) {
+            return $rows;
+        }
+
+        $totalPages = (int) ceil(count($rows) / self::LIST_PAGE_SIZE);
+        $currentPage = max(1, min($page, $totalPages));
+        $slice = array_slice($rows, ($currentPage - 1) * self::LIST_PAGE_SIZE, self::LIST_PAGE_SIZE);
+        $nextPage = $currentPage < $totalPages ? $currentPage + 1 : 1;
+
+        $slice[] = [
+            'id' => "{$idPrefix}{$nextPage}",
+            'title' => "Ver más (pág. {$nextPage}/{$totalPages})",
+            'description' => $currentPage < $totalPages
+                ? 'Ver siguientes opciones'
+                : 'Volver a la página 1',
+        ];
+
+        return $slice;
     }
 
     /**
@@ -1334,7 +1470,7 @@ final readonly class WhatsAppConversationService
     }
 
     /**
-     * @return list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool}>
+     * @return list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string}>
      */
     private function buildNumberedCatalog(): array
     {
@@ -1355,6 +1491,9 @@ final readonly class WhatsAppConversationService
                     ? (string) $pivot->precio_menu_mxn
                     : (string) $producto->precio_base_mxn;
 
+                $cat = $producto->categorias->first();
+                $catName = $cat !== null ? $cat->nombre : 'Otros';
+
                 $list[] = [
                     'num' => $num++,
                     'producto_id' => $producto->id,
@@ -1362,6 +1501,7 @@ final readonly class WhatsAppConversationService
                     'nombre' => $producto->nombre,
                     'precio_mxn' => $precio,
                     'es_combo' => $producto->tipo === TipoProducto::Combo,
+                    'categoria' => $catName,
                 ];
             }
         }
@@ -1382,6 +1522,7 @@ final readonly class WhatsAppConversationService
             ->with([
                 'productos' => static fn ($q) => $q
                     ->where('catalogo.productos.activo', true)
+                    ->where('catalogo.productos.agotado_hoy', false)
                     ->where('catalogo.productos.tipo', '!=', TipoProducto::Especial->value)
                     ->wherePivot('activo', true)
                     ->orderBy('catalogo.menu_productos.orden_display')
@@ -1451,6 +1592,22 @@ final readonly class WhatsAppConversationService
             ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
     }
 
+    private function formatUnavailableForOrdersMessage(): string
+    {
+        $openShift = $this->resolveOpenShift();
+        if ($openShift === null) {
+            return $this->formatClosedShiftMessage();
+        }
+
+        $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
+        $horaFin = $openShift->horario !== null ? substr((string) $openShift->horario->hora_fin, 0, 5) : '';
+        $cierreInfo = $horaFin !== '' ? " (cierre {$horaFin})" : '';
+
+        return "⏰ Estamos próximos al cierre de turno{$cierreInfo} y cerramos la recepción de pedidos por WhatsApp {$minutosCorte} minutos antes para poder preparar todo a tiempo.\n\n"
+            .$this->formatHorariosMessage()
+            ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
+    }
+
     private function resolveTerminal(): ?Terminal
     {
         $codigo = (string) config('whatsapp.terminal_codigo', 'CAJA-01');
@@ -1468,12 +1625,37 @@ final readonly class WhatsAppConversationService
         return TurnoCaja::query()
             ->where('terminal_id', $terminal->id)
             ->where('estado', EstadoTurnoCaja::Abierto)
+            ->with('horario')
             ->first();
     }
 
-    private function hasOpenShift(): bool
+    private function isWithinOrderWindow(): bool
     {
-        return $this->resolveOpenShift() !== null;
+        $openShift = $this->resolveOpenShift();
+        if ($openShift === null) {
+            return false;
+        }
+
+        $horario = $openShift->horario;
+        if ($horario === null) {
+            return true;
+        }
+
+        $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
+        $horaInicioStr = (string) $horario->hora_inicio;
+        $horaFinStr = (string) $horario->hora_fin;
+
+        $now = CarbonImmutable::now('America/Mexico_City');
+        $fin = $now->setTimeFromTimeString($horaFinStr);
+
+        $cruzaMedianoche = $horaFinStr <= $horaInicioStr;
+        if ($cruzaMedianoche && $now->format('H:i:s') >= $horaInicioStr) {
+            $fin = $fin->addDay();
+        }
+
+        $corte = $fin->subMinutes($minutosCorte);
+
+        return $now->lt($corte);
     }
 
     private function hasOpenShiftForTerminal(int $terminalId): bool
@@ -1534,82 +1716,5 @@ final readonly class WhatsAppConversationService
         }
 
         return $user;
-    }
-
-    private function phoneHash(string $from): string
-    {
-        return hash_hmac('sha256', $this->client->normalizeOutboundPhone($from), (string) config('app.key'));
-    }
-
-    /**
-     * @return array{
-     *     state: string,
-     *     cart: list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>,
-     *     selected_categoria_id: ?int,
-     *     pending_combo: ?array<string, mixed>,
-     *     entrega: ?string,
-     *     nombre_cliente: ?string,
-     *     direccion: ?string,
-     *     delivery_quote: ?array<string, mixed>,
-     *     referencia_pago: ?string,
-     *     pending_orden_id: ?int,
-     *     draft_uuid: string
-     * }
-     */
-    private function loadSession(string $phoneHash): array
-    {
-        $raw = Cache::get("wa:session:{$phoneHash}");
-        if (is_string($raw) && $raw !== '') {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded) && isset($decoded['state'], $decoded['cart']) && is_string($decoded['state']) && is_array($decoded['cart'])) {
-                $decoded['delivery_quote'] = is_array($decoded['delivery_quote'] ?? null) ? $decoded['delivery_quote'] : null;
-                $decoded['referencia_pago'] = is_string($decoded['referencia_pago'] ?? null) ? $decoded['referencia_pago'] : null;
-                $decoded['pending_orden_id'] = is_int($decoded['pending_orden_id'] ?? null) ? $decoded['pending_orden_id'] : null;
-
-                /** @var array{
-                 *     state: string,
-                 *     cart: list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>,
-                 *     selected_categoria_id: ?int,
-                 *     pending_combo: ?array<string, mixed>,
-                 *     entrega: ?string,
-                 *     nombre_cliente: ?string,
-                 *     direccion: ?string,
-                 *     delivery_quote: ?array<string, mixed>,
-                 *     referencia_pago: ?string,
-                 *     pending_orden_id: ?int,
-                 *     draft_uuid: string
-                 * } $decoded
-                 */
-                return $decoded;
-            }
-        }
-
-        return [
-            'state' => 'inicio',
-            'cart' => [],
-            'selected_categoria_id' => null,
-            'pending_combo' => null,
-            'entrega' => null,
-            'nombre_cliente' => null,
-            'direccion' => null,
-            'delivery_quote' => null,
-            'referencia_pago' => null,
-            'pending_orden_id' => null,
-            'draft_uuid' => (string) Str::uuid(),
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $session
-     */
-    private function saveSession(string $phoneHash, array $session): void
-    {
-        $ttl = (int) config('whatsapp.session_ttl_seconds', 7200);
-        Cache::put("wa:session:{$phoneHash}", (string) json_encode($session, JSON_THROW_ON_ERROR), $ttl);
-    }
-
-    private function clearSession(string $phoneHash): void
-    {
-        Cache::forget("wa:session:{$phoneHash}");
     }
 }

@@ -43,6 +43,7 @@ final readonly class CatalogoPublicoController
                     'horarios' => static fn ($q) => $q->where('activo', true)->with('dias')->orderBy('hora_inicio'),
                     'productos' => static fn ($q) => $q
                         ->where('catalogo.productos.activo', true)
+                        ->where('catalogo.productos.agotado_hoy', false)
                         ->where('catalogo.productos.tipo', '!=', TipoProducto::Especial->value)
                         ->wherePivot('activo', true)
                         ->orderBy('catalogo.menu_productos.orden_display')
@@ -51,7 +52,11 @@ final readonly class CatalogoPublicoController
                             'modificadores' => static fn ($mq) => $mq->where('activo', true),
                             'imagenes',
                             'componentesCombo',
-                            'gruposCombo' => static fn ($gq) => $gq->orderBy('orden_display')->with('opciones'),
+                            'gruposCombo' => static fn ($gq) => $gq->orderBy('orden_display')->with([
+                                'opciones' => static fn ($oq) => $oq
+                                    ->where('catalogo.productos.activo', true)
+                                    ->where('catalogo.productos.agotado_hoy', false),
+                            ]),
                         ]),
                 ])
                 ->get();

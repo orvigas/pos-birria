@@ -166,6 +166,13 @@ final readonly class CrearOrdenAction
                 if ($producto === null) {
                     throw new DomainProblemException(422, 'PRODUCTO_INVALIDO', 'Producto no encontrado o inactivo.');
                 }
+                if ($producto->agotado_hoy) {
+                    throw new DomainProblemException(
+                        409,
+                        'PRODUCTO_AGOTADO',
+                        "El producto '{$producto->nombre}' se encuentra agotado por hoy.",
+                    );
+                }
 
                 $cantidad = $itemData['cantidad'];
                 $menuId = $itemData['menu_id'] ?? null;
@@ -227,6 +234,13 @@ final readonly class CrearOrdenAction
                 $compSnapshots = [];
                 if ($producto->tipo === TipoProducto::Combo) {
                     foreach ($producto->componentesCombo as $comp) {
+                        if ($comp->agotado_hoy) {
+                            throw new DomainProblemException(
+                                409,
+                                'PRODUCTO_AGOTADO',
+                                "El componente '{$comp->nombre}' del combo '{$producto->nombre}' se encuentra agotado por hoy.",
+                            );
+                        }
                         /** @var ComboItem $pivot */
                         $pivot = $comp->pivot;
                         $qty = $pivot->cantidad * $cantidad;
@@ -268,6 +282,13 @@ final readonly class CrearOrdenAction
                             $opPivot = $opProd->pivot;
                             if (! $opPivot->activo) {
                                 throw new DomainProblemException(422, 'COMBO_OPCION_INACTIVA', 'Opción de combo inactiva.');
+                            }
+                            if ($opProd->agotado_hoy) {
+                                throw new DomainProblemException(
+                                    409,
+                                    'PRODUCTO_AGOTADO',
+                                    "La opción '{$opProd->nombre}' del combo '{$producto->nombre}' se encuentra agotada por hoy.",
+                                );
                             }
 
                             /** @var numeric-string $precioExtraOp */

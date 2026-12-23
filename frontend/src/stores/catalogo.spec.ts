@@ -65,6 +65,7 @@ const snapshotFixture: CatalogoSnapshot = {
       tipo: 'simple',
       precio_base_mxn: '32.00',
       tasa_iva: '0.0000',
+      agotado_hoy: false,
       categoria_ids: [1],
       modificador_ids: [],
       combo_items: [],
@@ -78,6 +79,7 @@ const snapshotFixture: CatalogoSnapshot = {
       tipo: 'simple',
       precio_base_mxn: '35.00',
       tasa_iva: '0.0000',
+      agotado_hoy: false,
       categoria_ids: [2],
       modificador_ids: [],
       combo_items: [],
@@ -91,6 +93,7 @@ const snapshotFixture: CatalogoSnapshot = {
       tipo: 'simple',
       precio_base_mxn: '25.00',
       tasa_iva: '0.0000',
+      agotado_hoy: false,
       categoria_ids: [1],
       modificador_ids: [],
       combo_items: [],
@@ -104,6 +107,7 @@ const snapshotFixture: CatalogoSnapshot = {
       tipo: 'simple',
       precio_base_mxn: '40.00',
       tasa_iva: '0.0000',
+      agotado_hoy: false,
       categoria_ids: [1],
       modificador_ids: [],
       combo_items: [],
@@ -117,6 +121,7 @@ const snapshotFixture: CatalogoSnapshot = {
       tipo: 'especial',
       precio_base_mxn: '0.00',
       tasa_iva: '0.0000',
+      agotado_hoy: false,
       categoria_ids: [3],
       modificador_ids: [],
       combo_items: [],
@@ -220,5 +225,68 @@ describe('catalogo offline helpers', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'))
     expect(await store.sincronizarCatalogo()).toBe(false)
     expect(store.error).toContain('Sin conexión')
+  })
+
+  it('alterna agotado_hoy en toggleAgotadoHoy actualizando memoria reactiva, Dexie y manejando errores', async () => {
+    const { createPinia, setActivePinia } = await import('pinia')
+    const { vi } = await import('vitest')
+    const { posDb } = await import('../db/dexie')
+    const { useAuthStore } = await import('./auth')
+    const { useCatalogoStore } = await import('./catalogo')
+
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    const store = useCatalogoStore()
+
+    // Sin token no realiza petición
+    expect(await store.toggleAgotadoHoy(100, true)).toBe(false)
+
+    auth.token = 'tok-86'
+    auth.terminal = { id: 1, codigo: 'CAJA-01', nombre: 'Caja', activa: true }
+    store.snapshot = structuredClone(snapshotFixture)
+    store.etag = 'W/"cat-old"'
+
+    const putSpy = vi.spyOn(posDb.catalog, 'put').mockResolvedValue('catalogo_snapshot_v1')
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 100, agotado_hoy: true } }), { status: 200 }),
+    )
+
+    expect(await store.toggleAgotadoHoy(100, true)).toBe(true)
+    expect(store.snapshot?.productos.find((p) => p.id === 100)?.agotado_hoy).toBe(true)
+    expect(store.etag).toBeNull()
+
+    // Verificar persistencia en Dexie
+    expect(putSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'catalogo_snapshot_v1',
+        payload: expect.objectContaining({
+          productos: expect.arrayContaining([
+            expect.objectContaining({ id: 100, agotado_hoy: true }),
+          ]),
+        }),
+      }),
+    )
+
+    // Volver a marcar disponible (incluso si Dexie falla no rompe)
+    putSpy.mockRejectedValueOnce(new Error('idb error'))
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 100, agotado_hoy: false } }), { status: 200 }),
+    )
+    expect(await store.toggleAgotadoHoy(100, false)).toBe(true)
+    expect(store.snapshot?.productos.find((p) => p.id === 100)?.agotado_hoy).toBe(false)
+    putSpy.mockRestore()
+
+    // Error HTTP API (403)
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'Permiso denegado' }), { status: 403 }),
+    )
+    expect(await store.toggleAgotadoHoy(100, true)).toBe(false)
+    expect(store.error).toBe('Permiso denegado')
+
+    // Error de red
+    fetchSpy.mockRejectedValueOnce(new Error('network down'))
+    expect(await store.toggleAgotadoHoy(100, true)).toBe(false)
+    expect(store.error).toContain('No fue posible actualizar')
   })
 })

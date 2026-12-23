@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { posDb } from '../db/dexie'
-import { apiFetchConditional, ApiError } from '../services/api'
+import { apiFetch, apiFetchConditional, ApiError } from '../services/api'
 import { useAuthStore } from './auth'
 import { useCajaStore } from './caja'
 
@@ -52,6 +52,7 @@ export interface SyncComboGrupoOpcion {
   nombre: string
   precio_extra_mxn: string
   activo: boolean
+  agotado_hoy?: boolean
 }
 
 export interface SyncComboGrupo {
@@ -70,6 +71,7 @@ export interface SyncProducto {
   tipo: 'simple' | 'combo' | 'especial'
   precio_base_mxn: string
   tasa_iva: string
+  agotado_hoy: boolean
   categoria_ids: number[]
   modificador_ids: number[]
   combo_items: SyncComboItem[]
@@ -521,6 +523,50 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     }
   }
 
+  async function toggleAgotadoHoy(productoId: number, agotadoHoy: boolean): Promise<boolean> {
+    const auth = useAuthStore()
+    if (!auth.token) return false
+    error.value = null
+
+    try {
+      await apiFetch(`/catalogo/productos/${productoId}/agotado`, {
+        method: 'PATCH',
+        body: { agotado_hoy: agotadoHoy },
+        token: auth.token,
+        terminalId: auth.terminal?.id,
+      })
+
+      if (snapshot.value) {
+        const updatedSnapshot: CatalogoSnapshot = {
+          ...snapshot.value,
+          productos: snapshot.value.productos.map((p) =>
+            p.id === productoId ? { ...p, agotado_hoy: agotadoHoy } : p,
+          ),
+        }
+        snapshot.value = updatedSnapshot
+        etag.value = null
+
+        try {
+          await posDb.catalog.put({
+            key: CACHE_KEY,
+            payload: updatedSnapshot,
+            updatedAt: new Date().toISOString(),
+          })
+        } catch {
+          // No bloquea si falla escritura en IndexedDB
+        }
+      }
+
+      return true
+    } catch (err) {
+      error.value =
+        err instanceof ApiError
+          ? err.message
+          : 'No fue posible actualizar la disponibilidad del producto.'
+      return false
+    }
+  }
+
   return {
     snapshot,
     etag,
@@ -539,5 +585,6 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     inicializarMenuPorTurno,
     hidratarDesdeDexie,
     sincronizarCatalogo,
+    toggleAgotadoHoy,
   }
 })
