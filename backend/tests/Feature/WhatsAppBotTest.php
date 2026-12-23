@@ -21,10 +21,7 @@ use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use Carbon\CarbonImmutable;
-use Database\Seeders\CatalogoBaseSeeder;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
@@ -50,10 +47,7 @@ class WhatsAppBotTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         // Configurar cuenta bancaria en BD para pruebas de prepago
         ConfiguracionParametro::query()->where('llave', 'pagos.banco')->update(['valor' => 'BBVA']);

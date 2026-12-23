@@ -25,8 +25,6 @@ use App\Modules\Recetas\Actions\GuardarRecetaAction;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\FinanzasBaseSeeder;
-use Database\Seeders\InventarioBaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -43,8 +41,6 @@ class FinanzasApiTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->seed(InventarioBaseSeeder::class);
-        $this->seed(FinanzasBaseSeeder::class);
 
         $this->gerente = Usuario::factory()->create();
         $this->gerente->assignRole('gerente');

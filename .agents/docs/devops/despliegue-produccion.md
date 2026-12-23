@@ -108,7 +108,6 @@ echo "REDIS_PASSWORD=$(openssl rand -hex 32)"
 Edita `/opt/pos-birria/.env` (`sudo -u deploy nano /opt/pos-birria/.env`) y configura:
 - `LANDING_DOMAIN=birriaelmuneco.com`, `POS_APP_DOMAIN=pos.birriaelmuneco.com` y `MEDIA_URL=/media`
 - `APP_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD` *(los valores generados arriba)*
-- `POS_SEED_BIRRIA_CATALOGO=true` *(si deseas cargar el menú real inicial; `false` para base vacía)*
 - `POS_BOOTSTRAP_ADMIN_NAME`, `POS_BOOTSTRAP_ADMIN_EMAIL`, `POS_BOOTSTRAP_ADMIN_PASSWORD` (mín. 12 caracteres) y `POS_BOOTSTRAP_ADMIN_PIN` (4–16 dígitos).
 - `BACKUP_AGE_PUBLIC_KEY`, `BACKUP_R2_REMOTE`, `BACKUP_HEALTHCHECK_URL` *(para los respaldos offsite)*.
 
@@ -162,7 +161,7 @@ Internamente `deploy/deploy.sh` ejecuta:
 2. Descarga `pos-birria-api@sha256:...` y `pos-birria-frontend@sha256:...` desde GHCR.
 3. Levanta `pos-db` y `pos-redis` y espera a que ambos estén `healthy`.
 4. Ejecuta `pg_dump` previo comprimido con `gzip`, verifica `gzip -t` y el pie `-- PostgreSQL database dump complete` (retención: últimos 7 respaldos locales).
-5. Ejecuta `pos-migrate`: `migrate --force` → `db:seed --force` → `BirriaCatalogoSeeder` (si `POS_SEED_BIRRIA_CATALOGO=true`) → `pos:bootstrap-admin` (idempotente).
+5. Ejecuta `pos-migrate`: `migrate --force` → `db:seed --force` (`DatabaseSeeder`: solo inserta donde no hay datos) → `pos:bootstrap-admin` (idempotente).
 6. Levanta `pos-api` y sondea `https://<POS_APP_DOMAIN>/api/v1/health` a través de Traefik (valida PostgreSQL + Redis).
 7. Levanta `pos-frontend` y sondea `https://<POS_APP_DOMAIN>/healthz`.
 8. Registra el release en `/opt/pos-birria/state/release.env` y `releases.log`. Si cualquier paso falla, imprime las últimas 50 líneas de log y hace rollback automático verificado.

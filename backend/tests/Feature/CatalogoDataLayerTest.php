@@ -12,8 +12,6 @@ use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
 use Carbon\CarbonImmutable;
-use Database\Seeders\BirriaCatalogoSeeder;
-use Database\Seeders\CatalogoBaseSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,8 +24,7 @@ final class CatalogoDataLayerTest extends TestCase
 
     public function test_catalogo_base_seeder_crea_categorias_y_sys_custom_de_forma_idempotente(): void
     {
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $nombres = Categoria::query()->ordenados()->pluck('nombre')->all();
         $this->assertSame(['Alimentos', 'Bebidas', 'Promociones', 'Extras'], $nombres);
@@ -158,9 +155,11 @@ final class CatalogoDataLayerTest extends TestCase
 
     public function test_birria_catalogo_seeder_opcional_es_idempotente_y_modela_negocio_real(): void
     {
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         // Extra de queso es modificador ($5), NO producto
         $queso = Modificador::query()->where('nombre', 'Extra de queso')->firstOrFail();

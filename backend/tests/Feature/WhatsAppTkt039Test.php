@@ -23,10 +23,7 @@ use App\Modules\WhatsApp\Jobs\ProcesarMensajeWhatsAppJob;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use App\Modules\WhatsApp\Services\WhatsAppConversationService;
 use Carbon\CarbonImmutable;
-use Database\Seeders\CatalogoBaseSeeder;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
@@ -51,10 +48,7 @@ class WhatsAppTkt039Test extends TestCase
         // Fijar reloj dentro de horario operativo (11:00 America/Mexico_City)
         $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         config()->set('whatsapp.enabled', true);
         config()->set('whatsapp.phone_number_id', $this->phoneNumberId);

@@ -21,10 +21,7 @@ use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use Carbon\CarbonImmutable;
-use Database\Seeders\CatalogoBaseSeeder;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Artisan;
@@ -51,10 +48,7 @@ class WhatsAppTkt041Test extends TestCase
 
         $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         ConfiguracionParametro::query()->where('llave', 'pagos.banco')->update(['valor' => 'BBVA']);
         ConfiguracionParametro::query()->where('llave', 'pagos.titular')->update(['valor' => 'Birriería El Muñeco']);

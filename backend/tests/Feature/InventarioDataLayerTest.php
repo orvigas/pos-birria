@@ -24,9 +24,7 @@ use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\BirriaCatalogoSeeder;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\InventarioBaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -41,12 +39,11 @@ class InventarioDataLayerTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->seed(InventarioBaseSeeder::class);
     }
 
     public function test_inventario_base_seeder_es_idempotente_y_crea_conversiones_si(): void
     {
-        $this->seed(InventarioBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(5, InsumoCategoria::query()->count());
         $this->assertSame(5, UnidadMedida::query()->count());
@@ -97,7 +94,8 @@ class InventarioDataLayerTest extends TestCase
 
     public function test_movimiento_origen_pos_garantiza_idempotencia_de_venta_y_reverso(): void
     {
-        $this->seed(BirriaCatalogoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $cat = InsumoCategoria::query()->where('nombre', 'Ingrediente')->firstOrFail();
         $gramo = UnidadMedida::query()->where('codigo', 'g')->firstOrFail();

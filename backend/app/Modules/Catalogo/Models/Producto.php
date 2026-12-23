@@ -34,6 +34,10 @@ use Illuminate\Support\Carbon;
 #[UseFactory(ProductoFactory::class)]
 class Producto extends Model
 {
+    public const SKU_PEDIDO_ESPECIAL = 'SYS-CUSTOM';
+
+    public const SKU_ENVIO_DOMICILIO = 'SYS-DELIVERY';
+
     /** @use HasFactory<ProductoFactory> */
     use Auditable, Blameable, HasFactory, HasSpanishSoftDeletes;
 

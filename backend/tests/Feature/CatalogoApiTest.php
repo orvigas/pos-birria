@@ -7,8 +7,7 @@ namespace Tests\Feature;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\BirriaCatalogoSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,8 +20,9 @@ final class CatalogoApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
 
         $this->cajero = Usuario::factory()->create();
         $this->cajero->assignRole('cajero');

@@ -17,9 +17,7 @@ use App\Modules\Pos\Models\OutboxEvent;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\BirriaCatalogoSeeder;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\MesasDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -42,8 +40,9 @@ class OrdenesApiTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->seed(BirriaCatalogoSeeder::class);
-        $this->seed(MesasDemoSeeder::class);
+        config()->set('pos.sembrar_catalogo', true);
+        $this->seed(DatabaseSeeder::class);
+        $this->sembrarMesas();
 
         $this->terminal = Terminal::query()->where('codigo', 'CAJA-01')->firstOrFail();
         $horario = Horario::query()->firstOrFail();
@@ -352,5 +351,12 @@ class OrdenesApiTest extends TestCase
             1,
             OutboxEvent::query()->where('event_type', 'pos.orden.cancelada')->where('aggregate_id', $ordenId)->count(),
         );
+    }
+
+    private function sembrarMesas(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            Mesa::query()->updateOrCreate(['codigo' => "MESA-0{$i}"], ['nombre' => "Mesa {$i}", 'capacidad' => 4, 'activa' => true]);
+        }
     }
 }

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Pos\Services;
 
+use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Models\Orden;
-use Database\Seeders\CatalogoBaseSeeder;
 
 final readonly class TiempoEsperaService
 {
@@ -30,7 +30,7 @@ final readonly class TiempoEsperaService
             }
             // Excluir concepto de envío del conteo de piezas de cocina
             if (str_starts_with(mb_strtolower($item->nombre_snapshot), 'envío a domicilio')
-                || $item->producto?->sku === CatalogoBaseSeeder::SKU_ENVIO_DOMICILIO) {
+                || $item->producto?->sku === Producto::SKU_ENVIO_DOMICILIO) {
                 continue;
             }
             $unidades += $item->cantidad;

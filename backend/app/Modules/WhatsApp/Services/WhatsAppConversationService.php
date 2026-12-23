@@ -38,7 +38,6 @@ use App\Modules\WhatsApp\Services\Nlu\OpenAiCompatibleNluResolver;
 use App\Modules\WhatsApp\Services\Nlu\WhatsAppIntentClassifier;
 use App\Support\Exceptions\DomainProblemException;
 use Carbon\CarbonImmutable;
-use Database\Seeders\CatalogoBaseSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
@@ -2357,12 +2356,12 @@ final readonly class WhatsAppConversationService
     private function resolveDeliveryProduct(): Producto
     {
         /** @var ?Producto $product */
-        $product = Producto::withTrashed()->where('sku', CatalogoBaseSeeder::SKU_ENVIO_DOMICILIO)->first();
+        $product = Producto::withTrashed()->where('sku', Producto::SKU_ENVIO_DOMICILIO)->first();
 
         if ($product === null) {
             return Producto::withoutAuditing(static function (): Producto {
                 return Producto::query()->create([
-                    'sku' => CatalogoBaseSeeder::SKU_ENVIO_DOMICILIO,
+                    'sku' => Producto::SKU_ENVIO_DOMICILIO,
                     'nombre' => 'Envío a domicilio',
                     'descripcion' => 'Tarifa de envío calculada por distancia.',
                     'tipo' => TipoProducto::Especial,

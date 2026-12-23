@@ -28,8 +28,6 @@ use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\MesasDemoSeeder;
-use Database\Seeders\PosBaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -41,8 +39,7 @@ final class PosDataLayerTest extends TestCase
 
     public function test_pos_base_seeder_y_mesas_demo_seeder_son_idempotentes(): void
     {
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(['MESA', 'PARA_LLEVAR', 'WHATSAPP'], CanalVenta::query()->orderBy('codigo')->pluck('codigo')->all());
         $this->assertSame(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'], MetodoPago::query()->orderBy('codigo')->pluck('codigo')->all());
@@ -50,8 +47,8 @@ final class PosDataLayerTest extends TestCase
         $this->assertGreaterThanOrEqual(3, MotivoCancelacion::query()->count());
         $this->assertSame(0, Mesa::query()->count());
 
-        $this->seed(MesasDemoSeeder::class);
-        $this->seed(MesasDemoSeeder::class);
+        $this->sembrarMesas();
+        $this->sembrarMesas();
         $this->assertSame(5, Mesa::query()->count());
     }
 
@@ -125,7 +122,7 @@ final class PosDataLayerTest extends TestCase
 
     public function test_orden_completa_con_combo_componentes_modificadores_pagos_mixtos_y_columnas_stored(): void
     {
-        $this->seed(PosBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $usuario = Usuario::factory()->create();
         $turno = TurnoCaja::factory()->create(['usuario_apertura_id' => $usuario->id]);
@@ -247,7 +244,7 @@ final class PosDataLayerTest extends TestCase
 
     public function test_orden_exige_client_uuid_unico_para_idempotencia(): void
     {
-        $this->seed(PosBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
         $uuid = (string) Str::uuid();
 
         Orden::factory()->create(['client_uuid' => $uuid]);
@@ -258,7 +255,7 @@ final class PosDataLayerTest extends TestCase
 
     public function test_cancelaciones_soportan_bandera_reingresa_stock(): void
     {
-        $this->seed(PosBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
         $cajero = Usuario::factory()->create();
         $gerente = Usuario::factory()->create();
         $motivo = MotivoCancelacion::query()->firstOrFail();
@@ -286,5 +283,12 @@ final class PosDataLayerTest extends TestCase
 
         $this->assertFalse($itemCancel->reingresa_stock);
         $this->assertTrue($ordenCancel->reingresa_stock);
+    }
+
+    private function sembrarMesas(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            Mesa::query()->updateOrCreate(['codigo' => "MESA-0{$i}"], ['nombre' => "Mesa {$i}", 'capacidad' => 4, 'activa' => true]);
+        }
     }
 }

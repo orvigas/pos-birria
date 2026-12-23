@@ -15,9 +15,7 @@ use App\Modules\Pos\Models\OrdenComprobantePago;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -31,9 +29,7 @@ class PurgarComprobantesCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
         Storage::fake('local');
     }
 

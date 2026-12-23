@@ -19,10 +19,7 @@ use App\Modules\WhatsApp\Models\WhatsappMensaje;
 use App\Modules\WhatsApp\Services\WhatsAppConversationService;
 use App\Modules\WhatsApp\Services\WhatsAppHandoffService;
 use Carbon\CarbonImmutable;
-use Database\Seeders\CatalogoBaseSeeder;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\PosBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -45,10 +42,7 @@ class WhatsAppTkt040Test extends TestCase
 
         $this->travelTo(CarbonImmutable::create(2026, 5, 10, 11, 0, 0, 'America/Mexico_City'));
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(CatalogoBaseSeeder::class);
-        $this->seed(PosBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         config()->set('whatsapp.enabled', true);
         config()->set('whatsapp.phone_number_id', $this->phoneNumberId);

@@ -7,8 +7,7 @@ namespace Tests\Feature;
 use App\Modules\Configuracion\Models\ConfiguracionParametro;
 use App\Modules\Configuracion\Models\ConfiguracionSeccion;
 use App\Modules\Seguridad\Models\Usuario;
-use Database\Seeders\ConfiguracionBaseSeeder;
-use Database\Seeders\SeguridadBaseSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
@@ -22,8 +21,7 @@ class ConfiguracionApiTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(SeguridadBaseSeeder::class);
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
         Cache::flush();
     }
 
@@ -33,7 +31,7 @@ class ConfiguracionApiTest extends TestCase
         $param->update(['valor' => 'Birriería Personalizada']);
 
         // Re-ejecutar seeder como sucede en deploy.sh
-        $this->seed(ConfiguracionBaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame('Birriería Personalizada', $param->fresh()?->valor);
     }
