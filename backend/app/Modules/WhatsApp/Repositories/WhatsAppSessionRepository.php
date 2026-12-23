@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 /**
  * @phpstan-type CartComboOption array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}
- * @phpstan-type CartItem array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<CartComboOption>}
+ * @phpstan-type CartItem array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<CartComboOption>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}
  * @phpstan-type WhatsAppSession array{
  *     state: string,
  *     cart: list<CartItem>,

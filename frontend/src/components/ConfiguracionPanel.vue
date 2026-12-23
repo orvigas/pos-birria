@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from '@lucide/vue'
 import { apiFetch, ApiError } from '../services/api'
+import { probarModeloIa, type PruebaModeloIa } from '../services/botNlu'
 import { useAuthStore } from '../stores/auth'
 
 interface ConfigParametro {
@@ -54,6 +55,23 @@ const saving = ref(false)
 const error = ref<string | null>(null)
 const aviso = ref<string | null>(null)
 const showEstructura = ref(false)
+
+const prueba = ref<PruebaModeloIa | null>(null)
+const probando = ref(false)
+
+async function probarModelo(): Promise<void> {
+  if (!auth.token || probando.value) return
+  probando.value = true
+  prueba.value = null
+  error.value = null
+  try {
+    prueba.value = await probarModeloIa((valoresEdit.value['bot.nlu_ia_modelo'] ?? '').trim(), auth.token, auth.terminal?.id)
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'No se pudo probar el modelo.'
+  } finally {
+    probando.value = false
+  }
+}
 
 // Nueva sección
 const nuevaSecCodigo = ref('')
@@ -382,6 +400,26 @@ onMounted(() => {
               />
               <span v-if="param.descripcion" class="block text-[11px] text-stone-500">{{ param.descripcion }}</span>
             </label>
+
+            <div v-if="param.llave === 'bot.nlu_ia_modelo'" class="space-y-1" data-tour="probar-modelo-ia">
+              <button
+                type="button"
+                :disabled="probando"
+                class="min-h-10 rounded-xl border border-stone-700 px-3 text-xs font-bold text-stone-200 cursor-pointer disabled:opacity-50"
+                @click="probarModelo"
+              >
+                {{ probando ? 'Probando...' : 'Probar modelo' }}
+              </button>
+              <div v-if="prueba" class="rounded-xl border border-stone-800 bg-stone-950/70 px-3 py-2 text-[11px]" :class="prueba.ok ? 'text-emerald-200' : 'text-red-200'">
+                <p>Frase de ejemplo: "{{ prueba.texto }}"</p>
+                <p v-if="!prueba.ok">{{ prueba.error }}</p>
+                <template v-else>
+                  <p>Respondió en {{ (prueba.latency_ms / 1000).toFixed(1) }} s:</p>
+                  <p v-for="(item, i) in prueba.items" :key="i">{{ item.cantidad }}x {{ item.nombre }}<span v-if="item.notas"> ({{ item.notas }})</span></p>
+                  <p v-if="!prueba.items.length">No identificó productos.</p>
+                </template>
+              </div>
+            </div>
           </div>
         </div>
       </section>

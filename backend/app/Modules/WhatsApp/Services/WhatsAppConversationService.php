@@ -14,7 +14,9 @@ use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\HorarioDia;
 use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\MenuProducto;
+use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Models\ProductoSinonimo;
 use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Pos\Actions\CrearOrdenAction;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
@@ -32,6 +34,8 @@ use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Models\WhatsappConversacion;
 use App\Modules\WhatsApp\Models\WhatsappMensaje;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
+use App\Modules\WhatsApp\Services\Nlu\OpenAiCompatibleNluResolver;
+use App\Modules\WhatsApp\Services\Nlu\WhatsAppIntentClassifier;
 use App\Support\Exceptions\DomainProblemException;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CatalogoBaseSeeder;
@@ -95,6 +99,8 @@ final readonly class WhatsAppConversationService
         private WhatsAppHandoffService $handoff,
         private AuditContextResolver $contextResolver,
         private WhatsAppUpsellService $upsell,
+        private WhatsAppIntentClassifier $intents,
+        private OpenAiCompatibleNluResolver $nluIa,
     ) {}
 
     /**
@@ -329,7 +335,7 @@ final readonly class WhatsAppConversationService
         }
 
         // Si envía ubicación GPS teniendo carrito activo, cotizar envío directo (si envíos están activos)
-        if ($location !== null && $session['cart'] !== [] && in_array($session['state'], ['entrega_y_datos', 'referencias_domicilio', 'confirmacion', 'producto', 'inicio', 'upsell'], true)) {
+        if ($location !== null && $session['cart'] !== [] && in_array($session['state'], ['entrega_y_datos', 'referencias_domicilio', 'confirmacion', 'producto', 'inicio', 'upsell', 'extras'], true)) {
             if (! $this->areDeliveriesEnabled()) {
                 $this->sendDeliveriesDisabledMessage($from);
 
@@ -342,11 +348,16 @@ final readonly class WhatsAppConversationService
             return;
         }
 
+        if ($interactiveId === null && $text !== '' && $this->handleIntent($from, $session, $text)) {
+            return;
+        }
+
         match ($session['state']) {
             'categoria' => $this->handleCategoriaState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
             'producto' => $this->handleProductoState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
             'combo_opciones' => $this->handleComboOpcionesState($from, $phoneHash, $session, $interactiveId),
             'upsell' => $this->handleUpsellState($from, $session, $text, $interactiveId),
+            'extras' => $this->handleExtrasState($from, $wamid, $phoneHash, $session, $text, $interactiveId, $contactName),
             'entrega_y_datos' => $this->handleEntregaYDatosState($from, $phoneHash, $session, $text, $interactiveId, $contactName, $location),
             'referencias_domicilio' => $this->handleReferenciasDomicilioState($from, $session, $text),
             'confirmacion' => $this->handleConfirmacionState($from, $phoneHash, $session, $interactiveId, $contactName),
@@ -366,7 +377,7 @@ final readonly class WhatsAppConversationService
         string $text,
         string $contactName,
     ): void {
-        if ($text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text)) {
+        if ($text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text, $wamid, $contactName)) {
             return;
         }
 
@@ -389,7 +400,7 @@ final readonly class WhatsAppConversationService
     /**
      * @param  array<string, mixed>  $session
      */
-    private function tryParseQuickOrder(string $from, string $phoneHash, array $session, string $text): bool
+    private function tryParseQuickOrder(string $from, string $phoneHash, array $session, string $text, string $wamid, string $contactName): bool
     {
         if (! $this->isWithinOrderWindow()) {
             $this->client->sendText($from, $this->formatUnavailableForOrdersMessage());
@@ -402,7 +413,25 @@ final readonly class WhatsAppConversationService
             return false;
         }
 
-        $parsed = $this->quickOrderParser->parse($text, $numberedCatalog);
+        $parsed = $this->quickOrderParser->parse(
+            $text,
+            $numberedCatalog,
+            ProductoSinonimo::query()->pluck('producto_id', 'sinonimo')->map(static fn ($id): int => (int) $id)->all(),
+        );
+
+        if ($parsed['matched'] === [] || $parsed['unmatched'] !== []) {
+            $ia = $this->nluIa->resolver(
+                $parsed['matched'] === [] ? $text : implode(', ', $parsed['unmatched']),
+                $numberedCatalog,
+            );
+            if ($ia !== null && $ia['intent'] === 'pedido' && $ia['items'] !== []) {
+                array_push($parsed['matched'], ...$this->itemsFromIa($ia['items'], $numberedCatalog));
+                $parsed['unmatched'] = [];
+            } elseif ($ia !== null && $parsed['matched'] === []) {
+                return $this->handleIaIntent($from, $session, $ia['intent'], $text, $wamid, $contactName);
+            }
+        }
+
         if ($parsed['matched'] === []) {
             return false;
         }
@@ -447,6 +476,8 @@ final readonly class WhatsAppConversationService
                 'precio_mxn' => $item['precio_mxn'],
                 'cantidad' => $item['cantidad'],
                 'opciones_combo' => [],
+                'modificadores' => $item['modificadores'],
+                'notas' => $item['notas'],
             ]);
         }
 
@@ -471,6 +502,9 @@ final readonly class WhatsAppConversationService
         $unmatchedNote = $parsed['unmatched'] !== []
             ? "\n⚠️ No reconocí: ".implode(', ', $parsed['unmatched']).".\n"
             : '';
+        foreach ($parsed['avisos'] ?? [] as $aviso) {
+            $unmatchedNote .= "\n⚠️ {$aviso}.\n";
+        }
 
         $this->sendCartActions($from, $session['cart'], $unmatchedNote);
 
@@ -516,7 +550,7 @@ final readonly class WhatsAppConversationService
             }
         }
 
-        if ($interactiveId === null && $text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text)) {
+        if ($interactiveId === null && $text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text, $wamid, $contactName)) {
             return;
         }
 
@@ -609,6 +643,24 @@ final readonly class WhatsAppConversationService
                 'cantidad' => 1,
                 'opciones_combo' => [],
             ]);
+            $extras = $producto->modificadores()->where('activo', true)->orderBy('nombre')->limit(2)->get();
+            if ($extras->isNotEmpty()) {
+                $session['state'] = 'extras';
+                $session['extra_producto_id'] = $producto->id;
+                $this->sessions->save($from, $session);
+                $this->client->sendButtons($from, "¿Le agregamos algo a tu *{$producto->nombre}*?", [
+                    ...$extras->map(static function (Modificador $m): array {
+                        $precio = str_replace('.00', '', (string) $m->precio_extra_mxn);
+                        $titulo = str_replace(' de ', ' ', $m->nombre)." (+\${$precio})";
+
+                        return ['id' => "btn_mod_{$m->id}", 'title' => mb_substr($titulo, 0, 20)];
+                    })->values()->all(),
+                    ['id' => 'btn_sin_extras', 'title' => 'Sin extras'],
+                ]);
+
+                return;
+            }
+
             $session['state'] = 'producto';
             $this->sessions->save($from, $session);
             $this->sendCartActions($from, $session['cart']);
@@ -616,7 +668,7 @@ final readonly class WhatsAppConversationService
             return;
         }
 
-        if ($interactiveId === null && $text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text)) {
+        if ($interactiveId === null && $text !== '' && $this->tryParseQuickOrder($from, $phoneHash, $session, $text, $wamid, $contactName)) {
             return;
         }
 
@@ -940,7 +992,7 @@ final readonly class WhatsAppConversationService
             return;
         }
 
-        /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}> $cart */
+        /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}> $cart */
         $cart = $session['cart'];
         if ($cart === []) {
             $this->sessions->clear($from);
@@ -999,7 +1051,7 @@ final readonly class WhatsAppConversationService
         $botUser = $this->resolveBotUser();
         Context::add('usuario_id', $botUser->id);
 
-        /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}> $cart */
+        /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}> $cart */
         $cart = $session['cart'];
 
         $itemsPayload = [];
@@ -1008,6 +1060,8 @@ final readonly class WhatsAppConversationService
                 'producto_id' => $item['producto_id'],
                 'menu_id' => $item['menu_id'],
                 'cantidad' => $item['cantidad'],
+                'modificador_ids' => array_column($item['modificadores'] ?? [], 'id'),
+                'notas' => $item['notas'] ?? null,
             ];
             if ($item['opciones_combo'] !== []) {
                 $entry['opciones_combo'] = array_map(
@@ -1387,7 +1441,7 @@ final readonly class WhatsAppConversationService
             return;
         }
 
-        /** @var array<string, list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string}>> $byCategory */
+        /** @var array<string, list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string, modificadores: list<array{id: int, nombre: string, precio_extra_mxn: string}>}>> $byCategory */
         $byCategory = [];
         foreach ($catalog as $entry) {
             $byCategory[$entry['categoria']][] = $entry;
@@ -1689,7 +1743,7 @@ final readonly class WhatsAppConversationService
     }
 
     /**
-     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>  $cart
+     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}>  $cart
      */
     private function sendCartActions(string $from, array $cart, string $extraNotice = ''): void
     {
@@ -1706,6 +1760,201 @@ final readonly class WhatsAppConversationService
             null,
             'Pago previo por transferencia/depósito',
         );
+    }
+
+    /**
+     * Intenciones explícitas que no son un pedido (capa PHP).
+     *
+     * @param  array<string, mixed>  $session
+     */
+    private function handleIntent(string $from, array $session, string $text): bool
+    {
+        // En estos estados el texto libre es un dato (dirección, referencias) o una respuesta
+        if (in_array($session['state'], ['entrega_y_datos', 'referencias_domicilio', 'combo_opciones', 'upsell'], true)) {
+            return false;
+        }
+
+        $intent = $this->intents->classify($text);
+        if ($intent === WhatsAppIntentClassifier::ESTATUS) {
+            $this->client->sendText($from, $this->formatOrderStatusMessage($from));
+        } elseif ($intent === WhatsAppIntentClassifier::HORARIO) {
+            $this->client->sendText($from, $this->formatHorariosUbicacionMessage());
+        } elseif ($intent === WhatsAppIntentClassifier::QUITAR && $session['cart'] !== []
+            && in_array($session['state'], ['inicio', 'categoria', 'producto', 'extras'], true)) {
+            $this->removeFromCart($from, $session, $text);
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function handleIaIntent(string $from, array $session, string $intent, string $text, string $wamid, string $contactName): bool
+    {
+        if ($intent === 'estatus_pedido') {
+            $this->client->sendText($from, $this->formatOrderStatusMessage($from));
+        } elseif ($intent === 'horario_ubicacion') {
+            $this->client->sendText($from, $this->formatHorariosUbicacionMessage());
+        } elseif ($intent === 'handoff_humano') {
+            $this->triggerHandoff($from, $wamid, $text, null, $contactName, $session, WhatsappConversacion::MOTIVO_SOLICITUD_CLIENTE);
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function formatHorariosUbicacionMessage(): string
+    {
+        return $this->formatHorariosMessage()."\n\n📍 ".$this->configuracion->getString('negocio.direccion', 'Cuautla, Morelos');
+    }
+
+    private function formatOrderStatusMessage(string $from): string
+    {
+        $orden = Orden::query()
+            ->whereHas('contactoWhatsapp', fn ($q) => $q->where('wa_id', $this->client->normalizeOutboundPhone($from)))
+            ->where('creado_en', '>=', now()->subDay()->toIso8601String())
+            ->with('contactoWhatsapp')
+            ->latest('id')
+            ->first();
+
+        if ($orden === null) {
+            return 'No encuentro pedidos recientes con tu número. Escribe *menú* para hacer uno.';
+        }
+
+        $estado = match ($orden->estado_operativo) {
+            'en_cocina' => 'En preparación 👨‍🍳',
+            'lista' => 'Listo ✅',
+            'en_reparto' => 'En camino 🛵',
+            'entregada' => 'Entregado',
+            'cancelada' => 'Cancelado',
+            default => 'Esperando la validación de tu pago',
+        };
+        $eta = $orden->estado_operativo === 'en_cocina' && $orden->contactoWhatsapp?->tiempo_estimado_min !== null
+            ? "\n⏱️ Tiempo estimado: {$orden->contactoWhatsapp->tiempo_estimado_min} min"
+            : '';
+
+        return "📦 Pedido *{$orden->folio}*: {$estado}{$eta}";
+    }
+
+    /**
+     * Sin cantidad explícita se quita la línea completa ("quita el refresco").
+     *
+     * @param  array<string, mixed>  $session
+     */
+    private function removeFromCart(string $from, array $session, string $text): void
+    {
+        $pedido = (string) preg_replace('/^(quita(r|me)?|elimina(r)?|borra(r)?|ya no quiero)\s+((el|la|los|las)\s+)?/', '', Str::lower(Str::ascii(trim($text))));
+        $cart = $session['cart'];
+
+        $enCarrito = [];
+        foreach ($cart as $num => $item) {
+            $enCarrito[] = ['num' => $num + 1, 'producto_id' => $item['producto_id'], 'menu_id' => 0, 'nombre' => $item['nombre'], 'precio_mxn' => $item['precio_mxn'], 'es_combo' => false];
+        }
+        $parsed = $this->quickOrderParser->parse(
+            $pedido,
+            $enCarrito,
+            ProductoSinonimo::query()->pluck('producto_id', 'sinonimo')->map(static fn ($id): int => (int) $id)->all(),
+        );
+
+        if ($parsed['matched'] === []) {
+            $this->sendCartActions($from, $cart, "\n⚠️ No encontré eso en tu pedido. Escribe *cancelar* si quieres borrarlo todo.\n");
+
+            return;
+        }
+
+        $conCantidad = preg_match('/^(\d+|un|uno|una|dos|tres|cuatro|cinco)\b/', $pedido) === 1;
+        foreach ($parsed['matched'] as $quitar) {
+            $restan = $conCantidad ? $quitar['cantidad'] : PHP_INT_MAX;
+            foreach ($cart as $idx => $item) {
+                if ($item['producto_id'] === $quitar['producto_id'] && $restan > 0) {
+                    $menos = min($restan, $item['cantidad']);
+                    $cart[$idx]['cantidad'] -= $menos;
+                    $restan -= $menos;
+                }
+            }
+        }
+
+        $session['cart'] = array_values(array_filter($cart, static fn (array $i): bool => $i['cantidad'] > 0));
+        $session['state'] = $session['cart'] === [] ? 'inicio' : 'producto';
+        $this->sessions->save($from, $session);
+
+        if ($session['cart'] === []) {
+            $this->client->sendText($from, 'Listo, tu pedido quedó vacío. Escribe *menú* para empezar de nuevo.');
+
+            return;
+        }
+        $this->sendCartActions($from, $session['cart']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function handleExtrasState(string $from, string $wamid, string $phoneHash, array $session, string $text, ?string $interactiveId, string $contactName): void
+    {
+        $productoId = (int) ($session['extra_producto_id'] ?? 0);
+        $respuesta = $this->normalizeForKeywords($text);
+        $modificadorId = preg_match('/^btn_mod_(\d+)$/', (string) $interactiveId, $m) === 1 ? (int) $m[1] : null;
+        $afirma = $interactiveId === null && preg_match('/^(si\b|extra\b)/', $respuesta) === 1 && preg_match('/\bno\b/', $respuesta) !== 1;
+
+        $session['state'] = 'producto';
+        $session['extra_producto_id'] = null;
+
+        $producto = Producto::query()->find($productoId);
+        $modificador = $producto?->modificadores()
+            ->where('activo', true)
+            ->when($modificadorId !== null, static fn ($q) => $q->whereKey($modificadorId))
+            ->first();
+
+        if (($modificadorId !== null || $afirma) && $modificador !== null) {
+            foreach ($session['cart'] as $idx => $item) {
+                if ($item['producto_id'] === $productoId && ($item['modificadores'] ?? []) === [] && $item['opciones_combo'] === []) {
+                    $session['cart'][$idx]['cantidad']--;
+                    $session['cart'] = $this->addItemToCart(
+                        array_values(array_filter($session['cart'], static fn (array $i): bool => $i['cantidad'] > 0)),
+                        ['cantidad' => 1, 'modificadores' => [['id' => $modificador->id, 'nombre' => $modificador->nombre, 'precio_extra_mxn' => (string) $modificador->precio_extra_mxn]]] + $item,
+                    );
+                    break;
+                }
+            }
+        } elseif ($interactiveId === null && $text !== '' && preg_match('/^(no|sin extras?)\b/', $respuesta) !== 1) {
+            // Siguió pidiendo: se procesa como texto normal
+            $this->sessions->save($from, $session);
+            $this->handleProductoState($from, $wamid, $phoneHash, $session, $text, null, $contactName);
+
+            return;
+        }
+
+        $this->sessions->save($from, $session);
+        $this->sendCartActions($from, $session['cart']);
+    }
+
+    /**
+     * @param  list<array{producto_id: int, cantidad: int, modificador_ids: list<int>, notas: ?string}>  $items
+     * @param  list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string, modificadores: list<array{id: int, nombre: string, precio_extra_mxn: string}>}>  $catalog
+     * @return list<array{producto_id: int, menu_id: int, nombre: string, precio_mxn: string, cantidad: int, es_combo: bool, modificadores: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas: ?string}>
+     */
+    private function itemsFromIa(array $items, array $catalog): array
+    {
+        $porId = array_column($catalog, null, 'producto_id');
+
+        return array_map(static function (array $item) use ($porId): array {
+            $entry = $porId[$item['producto_id']];
+
+            return [
+                'producto_id' => $item['producto_id'],
+                'menu_id' => $entry['menu_id'],
+                'nombre' => $entry['nombre'],
+                'precio_mxn' => $entry['precio_mxn'],
+                'cantidad' => $item['cantidad'],
+                'es_combo' => $entry['es_combo'],
+                'modificadores' => array_values(array_filter($entry['modificadores'], static fn (array $m): bool => in_array($m['id'], $item['modificador_ids'], true))),
+                'notas' => $item['notas'],
+            ];
+        }, $items);
     }
 
     /**
@@ -1791,7 +2040,7 @@ final readonly class WhatsAppConversationService
      */
     private function sendOrderConfirmationPrompt(string $from, array $session): void
     {
-        /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}> $cart */
+        /** @var list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}> $cart */
         $cart = $session['cart'];
         /** @var ?array{distance_km: float, fee_mxn: string, address: string} $quote */
         $quote = is_array($session['delivery_quote'] ?? null) ? $session['delivery_quote'] : null;
@@ -1820,7 +2069,7 @@ final readonly class WhatsAppConversationService
     }
 
     /**
-     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>  $cart
+     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}>  $cart
      * @param  ?array{distance_km: float, fee_mxn: string, address: string}  $quote
      */
     private function calculateCartTotal(array $cart, ?array $quote): string
@@ -1831,7 +2080,7 @@ final readonly class WhatsAppConversationService
         foreach ($cart as $item) {
             /** @var numeric-string $unitPrice */
             $unitPrice = bcadd($item['precio_mxn'], '0', 2);
-            foreach ($item['opciones_combo'] as $op) {
+            foreach ([...$item['opciones_combo'], ...($item['modificadores'] ?? [])] as $op) {
                 $unitPrice = bcadd($unitPrice, bcadd($op['precio_extra_mxn'], '0', 2), 2);
             }
             $total = bcadd($total, bcmul($unitPrice, (string) $item['cantidad'], 2), 2);
@@ -1845,7 +2094,7 @@ final readonly class WhatsAppConversationService
     }
 
     /**
-     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>  $cart
+     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}>  $cart
      * @param  ?array{distance_km: float, fee_mxn: string, address: string}  $quote
      */
     private function formatCartSummary(array $cart, ?array $quote): string
@@ -1855,12 +2104,15 @@ final readonly class WhatsAppConversationService
             /** @var numeric-string $unitPrice */
             $unitPrice = bcadd($item['precio_mxn'], '0', 2);
             $opLabels = [];
-            foreach ($item['opciones_combo'] as $op) {
+            foreach ([...$item['opciones_combo'], ...($item['modificadores'] ?? [])] as $op) {
                 $opLabels[] = $op['nombre'];
                 $unitPrice = bcadd($unitPrice, bcadd($op['precio_extra_mxn'], '0', 2), 2);
             }
             $lineTotal = bcmul($unitPrice, (string) $item['cantidad'], 2);
 
+            if (($item['notas'] ?? null) !== null) {
+                $opLabels[] = $item['notas'];
+            }
             $suffix = $opLabels !== [] ? ' ('.implode(', ', $opLabels).')' : '';
             $lines[] = "• {$item['cantidad']}x {$item['nombre']}{$suffix} — \${$lineTotal}";
         }
@@ -1877,15 +2129,17 @@ final readonly class WhatsAppConversationService
     }
 
     /**
-     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>  $cart
-     * @param  array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}  $newItem
-     * @return list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>}>
+     * @param  list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}>  $cart
+     * @param  array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}  $newItem
+     * @return list<array{producto_id: int, menu_id: ?int, nombre: string, precio_mxn: string, cantidad: int, opciones_combo: list<array{grupo_id: int, producto_id: int, nombre: string, precio_extra_mxn: string}>, modificadores?: list<array{id: int, nombre: string, precio_extra_mxn: string}>, notas?: ?string}>
      */
     private function addItemToCart(array $cart, array $newItem): array
     {
         if ($newItem['opciones_combo'] === []) {
             foreach ($cart as $idx => $existing) {
-                if ($existing['producto_id'] === $newItem['producto_id'] && $existing['opciones_combo'] === []) {
+                if ($existing['producto_id'] === $newItem['producto_id'] && $existing['opciones_combo'] === []
+                    && array_column($existing['modificadores'] ?? [], 'id') === array_column($newItem['modificadores'] ?? [], 'id')
+                    && ($existing['notas'] ?? null) === ($newItem['notas'] ?? null)) {
                     $cart[$idx]['cantidad'] += $newItem['cantidad'];
 
                     return $cart;
@@ -1899,7 +2153,7 @@ final readonly class WhatsAppConversationService
     }
 
     /**
-     * @return list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string}>
+     * @return list<array{num: int, producto_id: int, menu_id: int, nombre: string, precio_mxn: string, es_combo: bool, categoria: string, modificadores: list<array{id: int, nombre: string, precio_extra_mxn: string}>}>
      */
     private function buildNumberedCatalog(): array
     {
@@ -1931,6 +2185,11 @@ final readonly class WhatsAppConversationService
                     'precio_mxn' => $precio,
                     'es_combo' => $producto->tipo === TipoProducto::Combo,
                     'categoria' => $catName,
+                    'modificadores' => $producto->modificadores->map(static fn (Modificador $m): array => [
+                        'id' => $m->id,
+                        'nombre' => $m->nombre,
+                        'precio_extra_mxn' => (string) $m->precio_extra_mxn,
+                    ])->values()->all(),
                 ];
             }
         }
@@ -1955,7 +2214,7 @@ final readonly class WhatsAppConversationService
                     ->where('catalogo.productos.tipo', '!=', TipoProducto::Especial->value)
                     ->wherePivot('activo', true)
                     ->orderBy('catalogo.menu_productos.orden_display')
-                    ->with(['categorias:id,nombre,orden_display']),
+                    ->with(['categorias:id,nombre,orden_display', 'modificadores' => static fn ($m) => $m->where('activo', true)]),
             ]);
 
         if ($openShift !== null && $openShift->horario_id > 0) {

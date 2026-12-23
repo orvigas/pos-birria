@@ -29,7 +29,7 @@ class BirriaCatalogoSeeder extends Seeder
             $this->seedCatalogo();
         });
 
-        $this->call(ReglasUpsellSeeder::class);
+        $this->call([ReglasUpsellSeeder::class, SinonimosSeeder::class]);
     }
 
     private function seedCatalogo(): void

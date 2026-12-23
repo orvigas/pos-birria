@@ -41,6 +41,10 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
   - `bot.ttl_pendiente_pago_min` (`30` min por defecto, en *Cuenta para Depósito / Transferencia*): vigencia de órdenes `PENDIENTE_PAGO` antes de cancelarse automáticamente por el cron `pos:expirar-ordenes-whatsapp`.
 
 - **Venta sugerida (`v1.11.0`):** `bot.upsell_activo` (`true`) enciende o apaga la sugerencia al finalizar el pedido; las reglas se editan en `Admin → Productos y Precios`.
+- **IA del bot (`v1.11.0`, apagada por defecto):** el bot ya entiende sin IA sinónimos (*chesco, coca, caldo, ramen, medio kilo*), errores de escritura, *extra queso*, notas como *sin cebolla*, quitar productos, estatus del pedido y horarios. La IA solo atiende lo que no entienda.
+  1. Con la llave ya instalada en el servidor (ver `.agents/docs/devops/ia-bot-openrouter.md`), escribe el modelo en **Modelo de IA** y pulsa **Probar modelo**.
+  2. Si interpreta bien la frase de ejemplo, **guarda** y enciende **Usar IA para mensajes que el bot no entienda**.
+  3. El **modelo de respaldo** es opcional. Tras 3 fallos seguidos la IA se pausa 15 minutos y el bot sigue funcionando; si la llave vence o se agota el saldo, llega un correo de alerta.
 
 ### Cuenta para Depósito / Transferencia y Comprobantes
 - **Banco**, **Titular** y **CLABE (18 dígitos) / Tarjeta:** el bot de WhatsApp lee estos valores directamente para solicitar prepago obligatorio antes de preparar el pedido.
