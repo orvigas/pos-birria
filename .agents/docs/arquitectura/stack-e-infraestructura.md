@@ -41,3 +41,6 @@ Despliegue en **VPS Hostinger (Ubuntu 24.04, 1 vCPU, 4 GB RAM, 2 GB swap)** sobr
 1. **Aislamiento de Red:** `internal: true` aísla `pos-db` y `pos-redis` de Internet; nombres completos `${COMPOSE_PROJECT_NAME:-pos-birria}-pos-db-1` previenen DNS hijacking en `traefik-public`.
 2. **Hardening de Contenedores:** `read_only: true` + `tmpfs` (`mode=1777`), `cap_drop: [ALL]`, `no-new-privileges:true`, usuario no-root (`www-data` / `nginx` / `stalwart`).
 3. **Respaldos y Certificados TLS:** `deploy.sh` crea dump previo verificado (`gzip -t` + pie `pg_dump`, retención 7); `pos-birria-backup.timer` ejecuta `deploy/backup.sh` (`pg_dump` + parada breve segura de `pos-mail` para RocksDB + `age` + Cloudflare R2); cron `15 4 * * *` ejecuta `deploy/extract-mail-cert.sh` para sincronizar el certificado Let's Encrypt de `mail.birriaelmuneco.com` desde Traefik.
+
+## IA opcional del bot (`v1.11.0`)
+`pos-worker` puede llamar a un proveedor compatible con OpenAI (`NLU_BASE_URL`, OpenRouter por defecto) solo para mensajes que la capa PHP no resuelve. Apagada por defecto, sin contenedores ni dependencias nuevas, con límite de 4 s y circuit breaker. Guía: `../devops/ia-bot-openrouter.md`.

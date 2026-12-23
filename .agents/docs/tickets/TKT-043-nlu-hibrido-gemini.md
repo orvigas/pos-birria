@@ -1,6 +1,6 @@
 # TKT-043: NLU Híbrido (`QuickOrderParser` v2 + Modificadores/Notas + Sinónimos + IA agnóstica)
 
-- **Estado:** Documentado (pendiente release `v1.11.0`)
+- **Estado:** Publicado (`v1.11.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** catalogo | pos | whatsapp | configuracion | frontend
 - **Solicitado / Validado:** 2026-12-22 (diseño agnóstico con OpenRouter aprobado el mismo día; reemplaza la integración directa con Gemini)

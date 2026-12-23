@@ -1,6 +1,6 @@
 # TKT-042: Upselling / Cross-Selling Contextual en el Bot de WhatsApp
 
-- **Estado:** Documentado (pendiente release `v1.11.0`)
+- **Estado:** Publicado (`v1.11.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** catalogo | pos | whatsapp | configuracion | auditoria | frontend
 - **Solicitado / Validado:** 2026-12-22

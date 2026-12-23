@@ -165,3 +165,8 @@
 - **`TKT-040`:** Se crearon `pos.whatsapp_conversaciones` y `pos.whatsapp_mensajes` (5FN, sin alérgenos), bandeja de handoff humano en `OrdenesView.vue` (`WhatsappHandoffDrawer.vue`) con alertas ETag/Push incluso fuera de turno, validación de ventana 24h Meta y cierre automático `pos:cerrar-handoffs-expirados`.
 - **`TKT-041`:** Se corrigió el riesgo financiero creando `PENDIENTE_PAGO` con folio y TTL (`pos:expirar-ordenes-whatsapp`) antes de entregar la CLABE sin falsas alarmas en caja; se separó `estado_operativo` (`en_cocina → lista → en_reparto → entregada`) manteniendo `COBRADA` intacta para P&L; se agregó `COMER_AQUI`, referencias obligatorias de domicilio e impresión térmica 58mm/80mm de `item.notas` y referencias.
 - Suite QA en verde: Pint (290 archivos), PHPStan nivel 6 (0 errores, 189 archivos), **144/144** PHPUnit sobre PG16 (1,208 aserciones), `vue-tsc` 0 errores, **63/63** Vitest (**96.45%** global, **100%** funciones) y `vite build` PWA OK.
+
+### 2026-12-22 — Corte 2 del bot: venta sugerida y NLU híbrido (`v1.11.0`: `TKT-042`, `TKT-043`)
+- El bot ofrece como máximo un complemento por pedido, con reglas 5FN editables en Admin y conversión a 30 días.
+- Entiende sin IA sinónimos, errores de escritura, extra de queso, notas de cocina e intenciones (estatus, horario, quitar, persona). La IA es una capa opcional, apagada por defecto y agnóstica (protocolo compatible con OpenAI, OpenRouter por defecto), que sustituye el diseño inicial con Gemini directo.
+- `Órdenes` muestra los extras de cada platillo y se corrigió el formulario de usuarios que aparecía en otras pestañas de Admin.
