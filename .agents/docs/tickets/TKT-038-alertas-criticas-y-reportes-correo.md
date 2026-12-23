@@ -1,6 +1,6 @@
 # TKT-038: Alertas de Fallos Críticos a Administradores + Envío de Reportes Financieros por Correo
 
-- **Estado:** En QA
+- **Estado:** Documentado
 - **Fase:** Fase 3 / Cross-Cutting
 - **Módulos afectados:** sistema | finanzas | configuracion | auditoria | frontend | deploy
 - **Solicitado / Validado:** 2026-12-22
