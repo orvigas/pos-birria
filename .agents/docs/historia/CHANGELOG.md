@@ -4,6 +4,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Fixed
+- El respaldo offsite incluye las fotos de productos (`pos-media`) y los comprobantes de pago (`pos-private`).
+
 ### Changed
 - Documentación, manuales (`v1.12.0`) y capturas del catálogo y la landing alineados con el estado real.
 

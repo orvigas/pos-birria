@@ -20,11 +20,10 @@
 - `deploy/backup.sh` se copia a mano.
 
 ## Pendientes
-1. **Respaldo de archivos:** `backup.sh` no incluye `pos-media` (fotos subidas en Admin) ni `pos-private` (comprobantes).
-2. **Insumos y recetas:** capturarlos en `Admin → Inventario` y `Admin → Recetas` para que reportes y costeo sean reales (revisar su estado actual).
-3. **Aviso de privacidad:** mencionar que mensajes del bot pueden procesarse con un proveedor externo de IA.
-4. **Restauración completa:** los respaldos se descargaron y descifraron, pero no se han restaurado en un servidor limpio.
-5. **IA:** vigilar en pedidos reales las frases ambiguas (p. ej. «con quesito de más»).
+1. **Insumos y recetas:** capturarlos en `Admin → Inventario` y `Admin → Recetas` para que reportes y costeo sean reales (revisar su estado actual).
+2. **Aviso de privacidad:** mencionar que mensajes del bot pueden procesarse con un proveedor externo de IA.
+3. **Restauración completa:** los respaldos se descargaron y descifraron, pero no se han restaurado en un servidor limpio.
+4. **IA:** vigilar en pedidos reales las frases ambiguas (p. ej. «con quesito de más»).
 
 ## QA local
 ```bash
