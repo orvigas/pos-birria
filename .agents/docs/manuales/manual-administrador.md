@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.10.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.11.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -40,6 +40,12 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
   - `bot.handoff_timeout_min` (`30` min por defecto) y `bot.handoff_mostrar_enlace_directo` (`true`): tiempo de cierre automático por inactividad de chats humanos y enlace opcional `wa.me` al número del negocio.
   - `bot.ttl_pendiente_pago_min` (`30` min por defecto, en *Cuenta para Depósito / Transferencia*): vigencia de órdenes `PENDIENTE_PAGO` antes de cancelarse automáticamente por el cron `pos:expirar-ordenes-whatsapp`.
 
+- **Venta sugerida (`v1.11.0`):** `bot.upsell_activo` (`true`) enciende o apaga la sugerencia al finalizar el pedido; las reglas se editan en `Admin → Productos y Precios`.
+- **IA del bot (`v1.11.0`, apagada por defecto):** el bot ya entiende sin IA sinónimos (*chesco, coca, caldo, ramen, medio kilo*), errores de escritura, *extra queso*, notas como *sin cebolla*, quitar productos, estatus del pedido y horarios. La IA solo atiende lo que no entienda.
+  1. Con la llave ya instalada en el servidor (ver `.agents/docs/devops/ia-bot-openrouter.md`), escribe el modelo en **Modelo de IA** y pulsa **Probar modelo**.
+  2. Si interpreta bien la frase de ejemplo, **guarda** y enciende **Usar IA para mensajes que el bot no entienda**.
+  3. El **modelo de respaldo** es opcional. Tras 3 fallos seguidos la IA se pausa 15 minutos y el bot sigue funcionando; si la llave vence o se agota el saldo, llega un correo de alerta.
+
 ### Cuenta para Depósito / Transferencia y Comprobantes
 - **Banco**, **Titular** y **CLABE (18 dígitos) / Tarjeta:** el bot de WhatsApp lee estos valores directamente para solicitar prepago obligatorio antes de preparar el pedido.
 - **Rotación de comprobantes (`pagos.retencion_comprobantes_dias`):** valor predeterminado **`60` días (bimestral)**, editable a **`30` días (mensual)** o lo que requiera tu contabilidad. La tarea programada `pos:purgar-comprobantes` elimina comprobantes vencidos del volumen privado `pos-private`.
@@ -53,6 +59,8 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - Por seguridad, los correos de alerta **redactan automáticamente** cualquier token, cookie, contraseña o PIN y registran el evento en `auditoria.audit_logs`.
 
 ![Panel dinámico de Configuración: negocio, bot de envíos y cuenta bancaria](./imagenes/14-admin-configuracion.png)
+
+![Controles de venta sugerida e IA del bot, con el botón Probar modelo](./imagenes/18-admin-ia-bot.png)
 
 ---
 

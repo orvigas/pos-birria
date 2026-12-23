@@ -33,3 +33,6 @@ Para el procedimiento completo de operación en VPS, consulta [despliegue-produc
 Antes de mezclar `develop → main` y etiquetar (`vX.Y.Z`), se presenta al usuario:
 - Lista de tickets incluidos y evidencia de QA aprobada.
 - Cambios en [CHANGELOG.md](../historia/CHANGELOG.md), manuales y migraciones/variables `.env` requeridas en el VPS.
+
+## Variables opcionales desde `v1.11.0`
+`NLU_BASE_URL` y `NLU_API_KEY` viven en `/opt/pos-birria/.env` (no en GitHub). Sin llave, la IA del bot permanece inactiva. Guía: `ia-bot-openrouter.md`.

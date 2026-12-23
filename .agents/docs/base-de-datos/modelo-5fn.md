@@ -366,6 +366,16 @@ CREATE TABLE pos.outbox_events (
 CREATE INDEX idx_pos_outbox_pendientes ON pos.outbox_events (creado_en) WHERE procesado_en IS NULL;
 ```
 
+#### Venta sugerida (`TKT-042`)
+
+- `catalogo.reglas_upsell`: `producto_origen_id` **o** `categoria_origen_id` (`CHECK num_nonnulls(...) = 1`), `producto_sugerido_id`, `mensaje_corto`, `prioridad`, `activo`, auditoría y soft delete.
+- `catalogo.reglas_upsell_exclusiones (regla_id, producto_id)`: relación N:M; la regla no aplica si el pedido ya contiene el producto.
+- `pos.whatsapp_upsell_eventos`: `draft_uuid` único (una oferta por pedido), `regla_id`, `producto_id`, `precio_mxn`, `respuesta` (`ofrecida|aceptada|rechazada`), `orden_id`.
+
+#### Sinónimos de producto (`TKT-043`)
+
+- `catalogo.producto_sinonimos`: `producto_id`, `sinonimo` (minúsculas sin acentos, único entre activos), auditoría y soft delete.
+
 ### 3.4 Esquema `auditoria`
 ```sql
 CREATE SCHEMA IF NOT EXISTS auditoria;

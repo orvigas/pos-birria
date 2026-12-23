@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.9.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.11.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -19,7 +19,15 @@ Tu PIN de supervisor autoriza:
 2. **Menús y horarios:** asigna un producto a uno o varios menús (ej. *Agua 1L* en menú de entre semana y fin de semana) con su `precio_menu_mxn` y orden de despliegue.
 3. **Galería de imágenes:** sube múltiples fotos por platillo y marca una como **`★ Default`**. Las fotos se reflejan automáticamente en la Landing Pública (`https://birriaelmuneco.com`).
 
+4. **Venta sugerida en WhatsApp:** en esta misma pestaña defines qué ofrece el bot cuando el cliente pulsa *Finalizar pedido* (máximo **una** sugerencia por pedido).
+   - Cada regla indica *"Si el pedido lleva…"* (categoría o producto), *qué ofrecer* (solo productos simples), el mensaje y la **prioridad** (el número menor va primero).
+   - En *"No ofrecer si el pedido ya incluye"* marca lo que ya trae ese complemento (ej. la Orden de 3 Quesabirrias ya incluye consomé). Una bebida en el pedido ya cubre la sugerencia de bebida.
+   - No se ofrecen productos agotados ni fuera del menú vigente. Puedes **Pausar**, editar o eliminar reglas.
+   - Arriba se muestra la conversión de los últimos 30 días.
+
 ![Administración de productos, precios, menús y galería multi-imagen](./imagenes/08-admin-productos-galeria.png)
+
+![Venta sugerida en WhatsApp: reglas y conversión de 30 días](./imagenes/17-admin-venta-sugerida.png)
 
 ---
 

@@ -22,12 +22,14 @@ describe('assistantGuides', () => {
 
     const gerenteIds = guidesForRole(['gerente']).map((g) => g.id)
     expect(gerenteIds).toContain('inventario-y-compras')
+    expect(gerenteIds).toContain('venta-sugerida')
     expect(gerenteIds).toContain('reportes-pl-csv')
     expect(gerenteIds).not.toContain('config-envios-banco')
 
     const adminIds = guidesForRole(['administrador']).map((g) => g.id)
     expect(adminIds).toContain('config-envios-banco')
     expect(adminIds).toContain('usuarios-roles-pin')
+    expect(adminIds).toContain('ia-bot-modelo')
   })
 
   it('devuelve sugerencias contextuales por pestaña cuando no hay consulta', () => {

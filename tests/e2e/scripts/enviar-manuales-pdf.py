@@ -29,10 +29,15 @@ def load_admin_smtp_creds() -> tuple[str, str]:
     return m.group(1).strip(), m.group(2).strip()
 
 
+def _semver_key(filepath: str) -> tuple[int, int, int]:
+    m = re.search(r'-v(\d+)\.(\d+)\.(\d+)\.pdf$', os.path.basename(filepath))
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else (0, 0, 0)
+
+
 def find_latest_pdfs() -> list[str]:
     pdfs = []
     for role in ('Cajero', 'Gerente', 'Administrador'):
-        matches = sorted(glob.glob(os.path.join(PDF_DIR, f'Manual-{role}-v*.pdf')))
+        matches = sorted(glob.glob(os.path.join(PDF_DIR, f'Manual-{role}-v*.pdf')), key=_semver_key)
         if not matches:
             raise FileNotFoundError(f'No se encontró Manual-{role}-v*.pdf en {PDF_DIR}')
         pdfs.append(matches[-1])
