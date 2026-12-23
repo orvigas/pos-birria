@@ -4,6 +4,12 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-22
+
+### Fixed
+- (`TKT-043`) La IA ya no envía `temperature`, que descartaba los endpoints sin retención de datos (404 con `gemini-3.5-flash-lite`).
+- `pos-worker` usa su propio healthcheck en producción y deja de aparecer `unhealthy`.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
