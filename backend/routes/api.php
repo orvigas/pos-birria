@@ -28,6 +28,7 @@ use App\Modules\Seguridad\Http\Controllers\AuthController;
 use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
 use App\Modules\Sistema\Http\Controllers\ClienteErrorCriticoController;
+use App\Modules\WhatsApp\Http\Controllers\WhatsAppHandoffController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -180,6 +181,14 @@ Route::prefix('v1')->group(function (): void {
                     ->middleware('throttle:reportes-email')
                     ->name('enviar-correo');
             });
+        });
+
+        Route::prefix('whatsapp/conversaciones')->name('api.v1.whatsapp.conversaciones.')->group(function (): void {
+            Route::get('/', [WhatsAppHandoffController::class, 'index'])->name('index');
+            Route::get('/{conversacion}/mensajes', [WhatsAppHandoffController::class, 'mensajes'])->name('mensajes');
+            Route::post('/{conversacion}/tomar', [WhatsAppHandoffController::class, 'tomar'])->name('tomar');
+            Route::post('/{conversacion}/mensajes', [WhatsAppHandoffController::class, 'responder'])->name('responder');
+            Route::post('/{conversacion}/resolver', [WhatsAppHandoffController::class, 'resolver'])->name('resolver');
         });
 
         Route::post('/sistema/errores-criticos', ClienteErrorCriticoController::class)

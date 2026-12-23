@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  *     delivery_quote: ?array<string, mixed>,
  *     referencia_pago: ?string,
  *     pending_orden_id: ?int,
+ *     failed_attempts: int,
  *     draft_uuid: string
  * }
  */
@@ -55,6 +56,7 @@ final readonly class WhatsAppSessionRepository
                 $decoded['delivery_quote'] = is_array($decoded['delivery_quote'] ?? null) ? $decoded['delivery_quote'] : null;
                 $decoded['referencia_pago'] = is_string($decoded['referencia_pago'] ?? null) ? $decoded['referencia_pago'] : null;
                 $decoded['pending_orden_id'] = is_int($decoded['pending_orden_id'] ?? null) ? $decoded['pending_orden_id'] : null;
+                $decoded['failed_attempts'] = is_int($decoded['failed_attempts'] ?? null) ? max(0, $decoded['failed_attempts']) : 0;
                 $decoded['draft_uuid'] = is_string($decoded['draft_uuid'] ?? null) && $decoded['draft_uuid'] !== ''
                     ? $decoded['draft_uuid']
                     : (string) Str::uuid();
@@ -75,6 +77,7 @@ final readonly class WhatsAppSessionRepository
             'delivery_quote' => null,
             'referencia_pago' => null,
             'pending_orden_id' => null,
+            'failed_attempts' => 0,
             'draft_uuid' => (string) Str::uuid(),
         ];
     }
@@ -113,6 +116,7 @@ final readonly class WhatsAppSessionRepository
             'delivery_quote' => null,
             'referencia_pago' => $referenciaPago,
             'pending_orden_id' => $ordenId,
+            'failed_attempts' => 0,
             'draft_uuid' => (string) Str::uuid(),
         ]);
     }

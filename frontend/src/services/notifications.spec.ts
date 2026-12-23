@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  evaluateOrderAlerts,
   fetchOrderAlerts,
   isWebPushSupported,
   playNewOrderChime,
@@ -55,6 +56,62 @@ describe('notifications service', () => {
     const res = await fetchOrderAlerts('tok', 1, null)
     expect(res.notModified).toBe(false)
     expect(res.data?.data.pendientes_whatsapp).toBe(2)
+  })
+
+  it('evaluateOrderAlerts dispara chime al subir handoffs_pendientes o ultimo_handoff_mensaje_id', () => {
+    const initial = {
+      lastWaOrderId: null,
+      lastComprobanteId: null,
+      lastHandoffsPendientes: null,
+      lastHandoffMensajeId: null,
+    }
+
+    const first = evaluateOrderAlerts(initial, {
+      turno_caja_id: null,
+      pendientes_whatsapp: 0,
+      handoffs_pendientes: 1,
+      handoffs_urgentes: 0,
+      ultimo_handoff_mensaje_id: 10,
+      ultimas: [],
+    })
+    expect(first.shouldChime).toBe(false)
+    expect(first.nextState.lastHandoffsPendientes).toBe(1)
+    expect(first.nextState.lastHandoffMensajeId).toBe(10)
+
+    // Sube ultimo_handoff_mensaje_id -> dispara chime
+    const second = evaluateOrderAlerts(first.nextState, {
+      turno_caja_id: null,
+      pendientes_whatsapp: 0,
+      handoffs_pendientes: 1,
+      handoffs_urgentes: 1,
+      ultimo_handoff_mensaje_id: 11,
+      ultimas: [],
+    })
+    expect(second.shouldChime).toBe(true)
+    expect(second.isNewHandoffEvent).toBe(true)
+
+    // Sube handoffs_pendientes -> dispara chime
+    const third = evaluateOrderAlerts(second.nextState, {
+      turno_caja_id: 1,
+      pendientes_whatsapp: 0,
+      handoffs_pendientes: 2,
+      handoffs_urgentes: 1,
+      ultimo_handoff_mensaje_id: 11,
+      ultimas: [],
+    })
+    expect(third.shouldChime).toBe(true)
+    expect(third.isNewHandoffEvent).toBe(true)
+
+    // Sin cambios -> no dispara chime
+    const fourth = evaluateOrderAlerts(third.nextState, {
+      turno_caja_id: 1,
+      pendientes_whatsapp: 0,
+      handoffs_pendientes: 2,
+      handoffs_urgentes: 1,
+      ultimo_handoff_mensaje_id: 11,
+      ultimas: [],
+    })
+    expect(fourth.shouldChime).toBe(false)
   })
 
   it('gestiona suscripción Web Push soportada y no soportada', async () => {

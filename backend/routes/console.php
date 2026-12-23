@@ -22,3 +22,7 @@ Schedule::command('pos:procesar-outbox-inventario --limit=100')
 Schedule::command('pos:resetear-agotados')
     ->dailyAt('05:00')
     ->timezone('America/Mexico_City');
+
+Schedule::command('pos:cerrar-handoffs-expirados')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

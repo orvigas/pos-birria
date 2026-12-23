@@ -5,11 +5,13 @@ import {
   Bluetooth,
   CheckCircle2,
   MapPin,
+  MessageSquare,
   Printer,
   Receipt,
   X,
 } from '@lucide/vue'
 import ComprobanteViewer from './ComprobanteViewer.vue'
+import WhatsappHandoffDrawer from './WhatsappHandoffDrawer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
   conectarBluetooth,
@@ -30,10 +32,13 @@ import {
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
+import { useWhatsappHandoffStore } from '../stores/whatsappHandoff'
 
 const authStore = useAuthStore()
 const ordenesStore = useOrdenesStore()
 const cajaStore = useCajaStore()
+const handoffStore = useWhatsappHandoffStore()
+const showHandoffDrawer = ref(false)
 
 const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
@@ -315,6 +320,33 @@ async function sincronizarAhora(): Promise<void> {
           @click="sincronizarAhora"
         >
           {{ ordenesStore.syncing ? 'Sincronizando...' : `Sync offline (${ordenesStore.pendientesCount})` }}
+        </button>
+        <button
+          v-if="handoffStore.puedeAtender"
+          type="button"
+          class="relative inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold cursor-pointer transition"
+          :class="
+            handoffStore.handoffsUrgentes > 0
+              ? 'border-red-500/80 bg-red-950/70 text-red-100 hover:bg-red-900/70'
+              : handoffStore.handoffsPendientes > 0
+                ? 'border-birria-dorado/70 bg-birria-guinda/80 text-amber-100 hover:bg-birria-guinda'
+                : 'border-stone-700 bg-stone-800 text-stone-200 hover:bg-stone-700'
+          "
+          @click="showHandoffDrawer = true"
+        >
+          <MessageSquare class="h-4 w-4 shrink-0" />
+          <span>Chats WA</span>
+          <span
+            v-if="handoffStore.handoffsPendientes > 0"
+            class="inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums"
+            :class="
+              handoffStore.handoffsUrgentes > 0
+                ? 'bg-red-500 text-white'
+                : 'bg-birria-dorado text-stone-950'
+            "
+          >
+            {{ handoffStore.handoffsPendientes }}
+          </span>
         </button>
         <button
           type="button"
@@ -772,5 +804,6 @@ async function sincronizarAhora(): Promise<void> {
         </div>
       </div>
     </div>
+    <WhatsappHandoffDrawer :open="showHandoffDrawer" @close="showHandoffDrawer = false" />
   </section>
 </template>

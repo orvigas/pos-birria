@@ -31,6 +31,8 @@ class SeguridadBaseSeeder extends Seeder
         'pos.ordenes.crear',
         'pos.ordenes.cobrar',
         'pos.ordenes.cancelar',
+        // WhatsApp Handoff
+        'whatsapp.handoff.atender',
         // Auditoría
         'auditoria.ver',
         // Configuración
@@ -66,6 +68,7 @@ class SeguridadBaseSeeder extends Seeder
             'pos.ordenes.crear',
             'pos.ordenes.cobrar',
             'pos.ordenes.cancelar',
+            'whatsapp.handoff.atender',
             'auditoria.ver',
             'inventario.ver',
             'inventario.gestionar',
@@ -82,6 +85,7 @@ class SeguridadBaseSeeder extends Seeder
             'pos.turno.cerrar',
             'pos.ordenes.crear',
             'pos.ordenes.cobrar',
+            'whatsapp.handoff.atender',
         ]);
 
         Usuario::withoutAuditing(static function (): void {

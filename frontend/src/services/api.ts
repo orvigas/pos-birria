@@ -19,6 +19,7 @@ export interface ProblemDetails {
   error_code?: string
   correlation_id?: string | null
   errors?: Record<string, string[]>
+  details?: Record<string, unknown>
   message?: string
 }
 
@@ -61,6 +62,7 @@ export class ApiError extends Error {
   public readonly errorCode: string | null
   public readonly correlationId: string | null
   public readonly errors: Record<string, string[]> | null
+  public readonly details: Record<string, unknown> | null
 
   constructor(
     public readonly status: number,
@@ -71,6 +73,7 @@ export class ApiError extends Error {
     this.errorCode = problem?.error_code ?? null
     this.correlationId = problem?.correlation_id ?? null
     this.errors = problem?.errors ?? null
+    this.details = problem?.details ?? null
   }
 }
 
