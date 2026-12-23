@@ -262,8 +262,6 @@ async function submitUsuario(): Promise<void> {
     <ReportesPanel v-if="subTab === 'reportes' && auth.hasPermission('finanzas.ver')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
 
-    <ReglasUpsellPanel v-if="subTab === 'productos' && auth.hasPermission('catalogo.gestionar')" />
-
     <!-- Sub-vista Productos -->
     <div v-if="subTab === 'productos'" class="grid gap-4 lg:grid-cols-3">
       <form class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3" @submit.prevent="submitProducto">
@@ -319,6 +317,8 @@ async function submitUsuario(): Promise<void> {
           </tbody>
         </table>
       </div>
+
+      <ReglasUpsellPanel v-if="auth.hasPermission('catalogo.gestionar')" class="lg:col-span-3" />
     </div>
 
     <!-- Sub-vista Usuarios y PIN -->

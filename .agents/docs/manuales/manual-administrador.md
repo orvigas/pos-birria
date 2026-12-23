@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.10.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.11.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -59,6 +59,8 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - Por seguridad, los correos de alerta **redactan automáticamente** cualquier token, cookie, contraseña o PIN y registran el evento en `auditoria.audit_logs`.
 
 ![Panel dinámico de Configuración: negocio, bot de envíos y cuenta bancaria](./imagenes/14-admin-configuracion.png)
+
+![Controles de venta sugerida e IA del bot, con el botón Probar modelo](./imagenes/18-admin-ia-bot.png)
 
 ---
 
