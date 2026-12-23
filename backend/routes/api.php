@@ -28,6 +28,7 @@ use App\Modules\Seguridad\Http\Controllers\AuthController;
 use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
 use App\Modules\Sistema\Http\Controllers\ClienteErrorCriticoController;
+use App\Modules\WhatsApp\Http\Controllers\BotNluController;
 use App\Modules\WhatsApp\Http\Controllers\ReglaUpsellController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppHandoffController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppWebhookController;
@@ -104,6 +105,7 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('configuracion')->name('api.v1.configuracion.')->group(function (): void {
             Route::get('/bloques', [ConfiguracionAdminController::class, 'bloques'])->name('bloques');
             Route::put('/parametros/lote', [ConfiguracionAdminController::class, 'actualizarLote'])->name('parametros.lote');
+            Route::post('/bot-nlu/probar', [BotNluController::class, 'probar'])->middleware('throttle:10,1')->name('bot-nlu.probar');
             Route::get('/secciones', [ConfiguracionAdminController::class, 'seccionesIndex'])->name('secciones.index');
             Route::post('/secciones', [ConfiguracionAdminController::class, 'seccionStore'])->name('secciones.store');
             Route::put('/secciones/{seccion}', [ConfiguracionAdminController::class, 'seccionUpdate'])->name('secciones.update');
