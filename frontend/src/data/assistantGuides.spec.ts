@@ -29,6 +29,7 @@ describe('assistantGuides', () => {
     const adminIds = guidesForRole(['administrador']).map((g) => g.id)
     expect(adminIds).toContain('config-envios-banco')
     expect(adminIds).toContain('usuarios-roles-pin')
+    expect(adminIds).toContain('ia-bot-modelo')
   })
 
   it('devuelve sugerencias contextuales por pestaña cuando no hay consulta', () => {

@@ -1,7 +1,6 @@
 # IA del bot de WhatsApp: llaves con límite y cambio de modelo (OpenRouter)
 
-> **Estado: PROPUESTA (2026-12-22), pendiente de aprobación.**
-> La parte de OpenRouter (secciones 1 a 6) se puede hacer hoy. La parte del POS (secciones 7 y 8) **aún no existe**; llegará con `TKT-043`.
+> **Estado: implementado en `TKT-043` (pendiente de release `v1.11.0`). La IA viene apagada.**
 > Fuente: documentación oficial de OpenRouter consultada el 2026-12-22. Ningún comando de esta guía se ha ejecutado todavía, porque no hay cuenta ni llave.
 
 ---
@@ -148,9 +147,9 @@ curl -s https://openrouter.ai/api/v1/chat/completions \
 
 Aprueba un modelo solo si: responde JSON válido con los IDs correctos, tarda menos de 4 s y acierta en un lote de unos 40 mensajes reales sin datos personales.
 
-## 7. Cambiar de modelo (propuesta para `TKT-043`)
+## 7. Cambiar de modelo desde el POS
 
-El POS guardará **un texto** como modelo y lo enviará tal cual. Por eso el mismo campo admite:
+El POS guarda **un texto** como modelo y lo envía tal cual. Por eso el mismo campo admite:
 
 | Valor en el campo | Qué hace |
 |---|---|
@@ -163,7 +162,9 @@ El POS guardará **un texto** como modelo y lo enviará tal cual. Por eso el mis
 
 **Preset (opcional):** créalo en <https://openrouter.ai/settings/presets/new> con el slug `birria-nlu`. Cada edición crea una versión nueva que queda activa de inmediato, **sin la prueba del POS**. Los parámetros de la petición tienen prioridad sobre los del preset.
 
-## 8. Instalación en el POS (propuesta)
+## 8. Instalación en el POS
+
+Añade al `.env` del VPS y recrea `pos-api` y `pos-worker`; luego prueba el modelo en Admin y enciende el interruptor.
 
 ```dotenv
 NLU_BASE_URL=https://openrouter.ai/api/v1

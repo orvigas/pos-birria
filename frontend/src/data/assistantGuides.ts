@@ -355,6 +355,20 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     ],
   },
   {
+    id: 'ia-bot-modelo',
+    title: 'Probar y cambiar el modelo de IA del bot',
+    summary: 'Cambia el modelo sin desplegar, pruébalo antes de guardarlo y enciende o apaga la IA.',
+    tab: 'admin',
+    minRole: 'administrador',
+    keywords: ['ia', 'inteligencia artificial', 'modelo', 'openrouter', 'llave', 'token', 'probar', 'nlu', 'gemini', 'bot'],
+    steps: [
+      'En Admin → Configuración, busca el bloque del Bot de WhatsApp.',
+      'Escribe el modelo y pulsa "Probar modelo" para ver cómo interpreta una frase de ejemplo.',
+      'Si el resultado es correcto, pulsa "Guardar cambios" y enciende "Usar IA para mensajes que el bot no entienda".',
+      'La llave se instala en el servidor, nunca en esta pantalla. Si vence o se agota, llega un correo de alerta.',
+    ],
+  },
+  {
     id: 'handoff-whatsapp',
     title: 'Atender chats de WhatsApp derivados a humano y avanzar estados',
     summary: 'Responde directamente desde el POS cuando un cliente pide hablar con una persona y actualiza el avance de cocina.',

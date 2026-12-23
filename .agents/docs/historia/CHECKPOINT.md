@@ -8,6 +8,13 @@
 
 ---
 
+## 0. Avance del Corte 2 (2026-12-22)
+- `TKT-042`: integrado en `develop` local (sin push).
+- `TKT-043`: en `feat/TKT-043-nlu-hibrido`, QA aprobado y documentado; pendiente integrar. IA agnóstica vía OpenRouter (guía `devops/ia-bot-openrouter.md`); reemplaza a Gemini directo de la sección 3.
+- **Falta para `v1.11.0`:** capturas, 3 PDF, autorización de release, envío por correo y probar un modelo real con llave limitada.
+
+---
+
 ## 1. Estado Actual en Producción (VPS Hostinger `179.236.68.95`)
 
 - **Dominios HTTPS (Traefik + Let's Encrypt):**
