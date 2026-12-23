@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.10.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.11.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -59,6 +59,8 @@
    - Si no coincide o es falso: rechaza el pedido indicando el motivo (renueva el tiempo límite si pides reenvío, o cancela la orden definitivamente).
 3. **Avance operativo en 1 clic:** sobre cada orden cobrada usa los botones **`Lista` → `En reparto` (solo domicilio) → `Entregada`** para avisar automáticamente al cliente por WhatsApp.
 4. **Domicilio y referencias:** en pedidos a domicilio verás el bloque con la **dirección, referencias de fachada/entre calles** y el botón **Abrir en Maps**; tanto las referencias como las notas de cada platillo se imprimen automáticamente en el ticket térmico 58mm/80mm.
+   - **Extras y notas del bot (`v1.11.0`):** el cliente puede pedir *extra queso* o notas como *sin cebolla*. Las **notas** se ven en la orden; los **extras** se suman al total y salen en el **ticket impreso**, pero no en la lista de la pestaña `Órdenes`. Imprime el ticket antes de preparar.
+   - **Venta sugerida (`v1.11.0`):** al finalizar, el bot puede ofrecer una bebida o un consomé; si el cliente acepta, ya viene incluido en la orden.
 5. **Chats derivados a humano (Handoff):** cuando un cliente solicita hablar con una persona o reporta una queja, aparece una insignia en la bandeja de **Chats WhatsApp** (incluso fuera de turno). Abre el chat, pulsa **Tomar chat**, responde desde el POS (el bot queda silenciado mientras atiendes) y al finalizar pulsa **Devolver al bot**. Si pasaron más de 24 horas del último mensaje del cliente, el POS te muestra el enlace directo `wa.me` para continuar por WhatsApp.
 
 ![Pestaña Órdenes y panel desplegable de impresora térmica 58mm/80mm](./imagenes/04-pos-ordenes-impresora.png)

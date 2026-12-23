@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.9.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.11.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -26,6 +26,8 @@ Tu PIN de supervisor autoriza:
    - Arriba se muestra la conversión de los últimos 30 días.
 
 ![Administración de productos, precios, menús y galería multi-imagen](./imagenes/08-admin-productos-galeria.png)
+
+![Venta sugerida en WhatsApp: reglas y conversión de 30 días](./imagenes/17-admin-venta-sugerida.png)
 
 ---
 
