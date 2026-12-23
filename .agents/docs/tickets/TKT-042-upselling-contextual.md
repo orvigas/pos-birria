@@ -20,3 +20,13 @@ Subir el ticket promedio con una sola sugerencia contextual, a un toque y sin fr
 
 ## Impacto en Base de Datos (5FN) y POS
 Nuevas tablas `catalogo.reglas_upsell` (CHECK: exactamente uno de `producto_origen_id` / `categoria_origen_id`) y `pos.whatsapp_upsell_eventos`. Sin cambios en P&L ni en el flujo de caja.
+
+## Diseño Técnico (`solution-architect`)
+
+- `catalogo.reglas_upsell`: origen (producto **o** categoría), `producto_sugerido_id` (nunca combo ni especial), `mensaje_corto`, `prioridad` (menor = primero), `activo`, auditoría y soft delete.
+- `catalogo.reglas_upsell_exclusiones (regla_id, producto_id)`: si el carrito contiene ese producto, la regla no aplica (p. ej. la Orden de 3 Quesabirrias ya trae consomé).
+- `pos.whatsapp_upsell_eventos`: `draft_uuid` único (una sugerencia por pedido), `regla_id`, `producto_id` y `precio_mxn` ofrecidos, `respuesta` (`ofrecida|aceptada|rechazada`), `orden_id` al confirmar.
+- **Cobertura:** el carrito se expande (componentes fijos y opciones de combo). La regla se omite si ya contiene el sugerido, un excluido, o un producto de una categoría del sugerido que no sea categoría del origen (cualquier bebida cubre la bebida).
+- **Conversión 30 días:** sugerencias aceptadas / ofrecidas; aparte, las que terminaron en orden.
+- **Producción:** `ReglasUpsellSeeder` idempotente (no revive reglas borradas), invocado por una migración de datos y por `BirriaCatalogoSeeder`.
+- **Tareas:** (1) migraciones, modelos y seeder; (2) `WhatsAppUpsellService` + estado `upsell` del bot; (3) API CRUD; (4) panel en Admin.

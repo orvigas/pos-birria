@@ -28,6 +28,8 @@ class BirriaCatalogoSeeder extends Seeder
         Producto::withoutAuditing(function (): void {
             $this->seedCatalogo();
         });
+
+        $this->call(ReglasUpsellSeeder::class);
     }
 
     private function seedCatalogo(): void

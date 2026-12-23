@@ -28,6 +28,7 @@ use App\Modules\Seguridad\Http\Controllers\AuthController;
 use App\Modules\Seguridad\Http\Controllers\PushSubscriptionController;
 use App\Modules\Seguridad\Http\Controllers\UsuarioController;
 use App\Modules\Sistema\Http\Controllers\ClienteErrorCriticoController;
+use App\Modules\WhatsApp\Http\Controllers\ReglaUpsellController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppHandoffController;
 use App\Modules\WhatsApp\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -81,6 +82,10 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/modificadores', [ModificadorController::class, 'store'])->name('modificadores.store');
             Route::put('/modificadores/{modificador}', [ModificadorController::class, 'update'])->name('modificadores.update');
             Route::delete('/modificadores/{modificador}', [ModificadorController::class, 'destroy'])->name('modificadores.destroy');
+            Route::get('/reglas-upsell', [ReglaUpsellController::class, 'index'])->name('reglas-upsell.index');
+            Route::post('/reglas-upsell', [ReglaUpsellController::class, 'store'])->name('reglas-upsell.store');
+            Route::put('/reglas-upsell/{regla}', [ReglaUpsellController::class, 'update'])->name('reglas-upsell.update');
+            Route::delete('/reglas-upsell/{regla}', [ReglaUpsellController::class, 'destroy'])->name('reglas-upsell.destroy');
         });
 
         Route::prefix('seguridad/usuarios')->name('api.v1.seguridad.usuarios.')->group(function (): void {
