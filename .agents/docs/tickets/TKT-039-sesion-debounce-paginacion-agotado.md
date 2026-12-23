@@ -1,6 +1,6 @@
 # TKT-039: Sesión Unificada, Debounce Portable, Fin del Truncamiento y "86 Agotado" + Corte Pre-Cierre
 
-- **Estado:** En QA
+- **Estado:** Publicado (`v1.10.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** whatsapp | catalogo | pos | configuracion | seguridad | auditoria
 - **Solicitado / Validado:** 2026-12-23

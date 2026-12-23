@@ -1,6 +1,6 @@
 # TKT-040: Derivación a Humano (Handoff Operativo en POS)
 
-- **Estado:** En Desarrollo
+- **Estado:** Publicado (`v1.10.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** whatsapp | pos | configuracion | seguridad | auditoria
 - **Solicitado / Validado:** 2026-12-23

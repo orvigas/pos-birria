@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-23
+
 ### Added
 - (`TKT-039`) Sesión unificada `WhatsAppSessionRepository`, debounce portable (`Cache::lock`, `bot.debounce_segundos`), menú WhatsApp sin truncamiento con paginación `9+1` en listas y combos, botón **"86 Agotado"** en 1 clic (`PATCH /api/v1/catalogo/productos/{producto}/agotado`, sync offline Dexie, protección `409 PRODUCTO_SISTEMA_PROTEGIDO` en `SYS-*`, bloqueo en bot/landing/combos y cron `pos:resetear-agotados` a las `05:00`) y corte pre-cierre (`bot.minutos_corte_antes_cierre`).
 - (`TKT-040`) Derivación fluida a humano (**Handoff operativo en POS**): tablas 5FN `pos.whatsapp_conversaciones` y `pos.whatsapp_mensajes`, disparadores por botón/keywords/quejas (`prioridad = 2` urgente)/3 fallos, silencio del bot y reactivación con `volver al bot`, alertas ETag (`PosAlertVersion::bumpHandoff()`) + Web Push incluso con turno cerrado, validación de ventana 24h de Meta (`409 VENTANA_24H_EXPIRADA` con fallback `wa.me`), API REST `/api/v1/whatsapp/conversaciones/*`, cron `pos:cerrar-handoffs-expirados` y bandeja `WhatsappHandoffDrawer.vue` en `OrdenesView.vue`.

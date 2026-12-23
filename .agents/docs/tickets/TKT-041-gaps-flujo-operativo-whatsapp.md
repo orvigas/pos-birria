@@ -1,6 +1,6 @@
 # TKT-041: Cierre de Gaps Críticos del Flujo Operativo WhatsApp y POS
 
-- **Estado:** En Desarrollo
+- **Estado:** Publicado (`v1.10.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** pos | whatsapp | configuracion | auditoria | frontend
 - **Solicitado / Validado:** 2026-12-23
