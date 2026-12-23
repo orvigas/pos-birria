@@ -4,6 +4,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-042`) Venta sugerida en WhatsApp: máximo una oferta por pedido al finalizar (`bot.upsell_activo`), reglas 5FN `catalogo.reglas_upsell` y exclusiones, atribución a la orden en `pos.whatsapp_upsell_eventos`, CRUD `/api/v1/catalogo/reglas-upsell`, panel en `Admin → Productos y Precios` con conversión a 30 días y migración de datos con las reglas iniciales.
+
 ## [1.10.0] - 2026-12-23
 
 ### Added

@@ -1740,8 +1740,9 @@ final readonly class WhatsAppConversationService
      */
     private function handleUpsellState(string $from, array $session, string $text, ?string $interactiveId): void
     {
+        $respuesta = $this->normalizeForKeywords($text);
         $acepta = $interactiveId === 'btn_upsell_si'
-            || ($interactiveId === null && $this->normalizeForKeywords($text) === 'si');
+            || ($interactiveId === null && preg_match('/^si\b/', $respuesta) === 1 && preg_match('/\bno\b/', $respuesta) !== 1);
         $productoId = $this->upsell->responder($session['draft_uuid'], $acepta);
 
         if ($acepta && $productoId !== null) {

@@ -341,6 +341,20 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     ],
   },
   {
+    id: 'venta-sugerida',
+    title: 'Configurar la venta sugerida del bot de WhatsApp',
+    summary: 'Define qué complemento ofrece el bot al finalizar el pedido y revisa cuántos clientes lo aceptan.',
+    tab: 'admin',
+    minRole: 'gerente',
+    keywords: ['upsell', 'venta sugerida', 'sugerencia', 'complemento', 'bebida', 'consome', 'consomé', 'conversion', 'whatsapp', 'bot', 'ofrecer'],
+    steps: [
+      'En Admin → Productos y Precios, baja al panel "Venta sugerida en WhatsApp".',
+      'Elige con qué pedido aplica, qué producto ofrecer, el mensaje y la prioridad (el número menor va primero).',
+      'Marca en "No ofrecer si el pedido ya incluye" lo que ya trae ese complemento.',
+      'El bot ofrece como máximo una sugerencia por pedido; puedes pausar cualquier regla y ver la conversión de 30 días.',
+    ],
+  },
+  {
     id: 'handoff-whatsapp',
     title: 'Atender chats de WhatsApp derivados a humano y avanzar estados',
     summary: 'Responde directamente desde el POS cuando un cliente pide hablar con una persona y actualiza el avance de cocina.',

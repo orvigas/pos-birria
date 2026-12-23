@@ -126,6 +126,16 @@ class WhatsAppTkt042Test extends TestCase
         $this->assertDatabaseHas('pos.whatsapp_upsell_eventos', ['respuesta' => 'rechazada']);
     }
 
+    public function test_un_si_escrito_agrega_el_producto(): void
+    {
+        $this->text('1 taco de birria');
+        $this->button('btn_finalizar');
+        $this->text('Sí, por favor');
+
+        $this->assertContains($this->productoId('Agua Fresca 1/2 Litro'), array_column($this->cart(), 'producto_id'));
+        $this->assertDatabaseHas('pos.whatsapp_upsell_eventos', ['respuesta' => 'aceptada']);
+    }
+
     public function test_con_bebida_sugiere_consome_salvo_que_ya_vaya_incluido(): void
     {
         $this->text('1 taco de birria, 1 refresco');
@@ -206,6 +216,11 @@ class WhatsAppTkt042Test extends TestCase
             ->assertOk()
             ->assertJsonPath('data.activo', false)
             ->assertJsonPath('data.exclusion_ids', []);
+
+        $categoria = Producto::query()->findOrFail($taco)->categorias()->firstOrFail()->id;
+        $this->postJson('/api/v1/catalogo/reglas-upsell', $base + ['categoria_origen_id' => $categoria])
+            ->assertCreated()
+            ->assertJsonPath('data.categoria_origen.id', $categoria);
 
         $this->deleteJson("/api/v1/catalogo/reglas-upsell/{$id}")->assertNoContent();
         $this->assertSoftDeleted('catalogo.reglas_upsell', ['id' => $id], null, 'eliminado_en');

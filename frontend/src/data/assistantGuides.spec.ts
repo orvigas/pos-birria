@@ -22,6 +22,7 @@ describe('assistantGuides', () => {
 
     const gerenteIds = guidesForRole(['gerente']).map((g) => g.id)
     expect(gerenteIds).toContain('inventario-y-compras')
+    expect(gerenteIds).toContain('venta-sugerida')
     expect(gerenteIds).toContain('reportes-pl-csv')
     expect(gerenteIds).not.toContain('config-envios-banco')
 
