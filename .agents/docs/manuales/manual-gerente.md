@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.11.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.12.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -18,6 +18,8 @@ Tu PIN de supervisor autoriza:
 1. **Crear / editar productos:** asigna nombre, descripción, SKU, tipo (`simple` o `combo`), precio base y tasa de IVA.
 2. **Menús y horarios:** asigna un producto a uno o varios menús (ej. *Agua 1L* en menú de entre semana y fin de semana) con su `precio_menu_mxn` y orden de despliegue.
 3. **Galería de imágenes:** sube múltiples fotos por platillo y marca una como **`★ Default`**. Las fotos se reflejan automáticamente en la Landing Pública (`https://birriaelmuneco.com`).
+
+> **Venta por kilo:** `Birria 1 Kilo` y `1/2 Kilo` están desactivados; no aparecen en el POS, la landing ni el bot.
 
 4. **Venta sugerida en WhatsApp:** en esta misma pestaña defines qué ofrece el bot cuando el cliente pulsa *Finalizar pedido* (máximo **una** sugerencia por pedido).
    - Cada regla indica *"Si el pedido lleva…"* (categoría o producto), *qué ofrecer* (solo productos simples), el mensaje y la **prioridad** (el número menor va primero).

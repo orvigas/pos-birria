@@ -6,13 +6,43 @@ Toda la documentación maestra vive en [.agents/docs/README.md](./.agents/docs/R
 
 ---
 
-## URLs de Producción (`v1.7.0`)
+## Estado actual (`v1.12.0`, 2026-12-23)
+
+En producción y listo para operar.
+
+| Área | Qué hace |
+|---|---|
+| **POS PWA** | Turnos de caja, catálogo por menú y horario, combos y extras, pagos mixtos, operación sin internet, cancelaciones con PIN, botón "86 Agotado" e impresión térmica 58/80 mm (Bluetooth, USB o navegador) |
+| **Bot de WhatsApp** | Pedidos con sinónimos, extras y notas, venta sugerida, envío a domicilio por distancia, prepago con comprobante, estatus del pedido y paso a una persona |
+| **IA del bot** (opcional) | Solo atiende lo que el bot no entiende por sí mismo. Activa con `google/gemini-3.5-flash-lite` vía OpenRouter; se cambia o apaga en `Admin → Configuración` |
+| **Landing** | Menús, precios, fotos y promociones en tiempo real, con mini-carrito hacia WhatsApp |
+| **Administración** | Productos, inventario, recetas y costeo, mermas y gastos, reportes P&L con CSV y correo, usuarios y configuración |
+| **Operación** | Alertas de fallos por correo, correo propio y respaldos cifrados en R2 con aviso por Healthchecks |
+
+Se venden birria (tacos, quesabirrias, órdenes, birriamen y consomé), molotes, bebidas y paquetes. **La venta por kilo está desactivada.**
+
+Pendientes conocidos: [CHECKPOINT.md](./.agents/docs/historia/CHECKPOINT.md).
+
+## URLs de Producción
 
 - **Landing Pública (clientes):** `https://birriaelmuneco.com` (`www` redirige 308 → apex)
 - **Terminal POS PWA (personal, `noindex`):** `https://pos.birriaelmuneco.com`
 - **Webmail (SnappyMail):** `https://webmail.birriaelmuneco.com`
 - **Admin Correo (Stalwart v1):** `https://mail.birriaelmuneco.com/admin`
 - **API Health:** `https://pos.birriaelmuneco.com/api/v1/health`
+
+---
+
+## Estructura del repositorio
+
+| Carpeta | Contenido |
+|---|---|
+| `backend/` | API Laravel en módulos (`app/Modules`), [guía propia](./backend/README.md) |
+| `frontend/` | PWA del POS |
+| `landing/` | Sitio público |
+| `deploy/` | Compose de producción, despliegue, respaldos y certificado de correo |
+| `tests/` | E2E Playwright, carga k6, prueba del script de respaldo y scripts de manuales |
+| `.agents/docs/` | Documentación, tickets y manuales por rol |
 
 ---
 
@@ -28,7 +58,12 @@ Toda la documentación maestra vive en [.agents/docs/README.md](./.agents/docs/R
    ```bash
    docker compose up -d --build --wait
    ```
-3. Accede localmente (los dominios `*.localhost` resuelven automáticamente a `127.0.0.1`):
+3. La primera vez, crea la base y carga el catálogo real (con fotos):
+   ```bash
+   docker compose exec pos-api php artisan migrate --seed
+   docker compose exec pos-api php artisan pos:bootstrap-admin   # requiere POS_BOOTSTRAP_ADMIN_* en .env
+   ```
+4. Accede localmente (los dominios `*.localhost` resuelven automáticamente a `127.0.0.1`):
    - **Frontend PWA:** `http://app.pos-birria.localhost`
    - **API Health:** `http://api.pos-birria.localhost/api/v1/health`
    - **Traefik Dashboard:** `http://127.0.0.1:8080`
@@ -37,6 +72,7 @@ Toda la documentación maestra vive en [.agents/docs/README.md](./.agents/docs/R
 
 ## Pruebas y Calidad
 
+- **Script de respaldo:** `tests/deploy/backup-copias.sh`
 - **Backend (Laravel + PostgreSQL 16 `pos_birria_test`, `pcov` en `Dockerfile.test`):**
   ```bash
   docker build -t pos-birria-pos-api-test -f backend/Dockerfile.test backend

@@ -4,6 +4,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Changed
+- Documentación, manuales (`v1.12.0`) y capturas del catálogo y la landing alineados con el estado real.
+
 ## [1.12.0] - 2026-12-23
 
 ### Changed

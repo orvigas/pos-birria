@@ -1,6 +1,8 @@
 # Guía Oficial de Despliegue a Producción en VPS — `pos-birria`
 
-Esta es la guía definitiva de operación y despliegue de **Birriería El Muñeco POS PWA (`pos-birria`)** en el VPS Hostinger (Ubuntu 24.04, 1 vCPU, 4 GB RAM), **reemplazando por completo** la aplicación anterior (`/opt/restaurante`).
+Esta es la guía definitiva de operación y despliegue de **Birriería El Muñeco POS PWA (`pos-birria`)** en el VPS Hostinger (Ubuntu 24.04, 1 vCPU, 4 GB RAM).
+
+> La instalación ya está hecha. Las secciones 2 a 5 sirven para reconstruir el servidor desde cero (la 2, retirar la aplicación anterior, ya se ejecutó). Para la operación diaria ve a las secciones 6 y 7.
 
 ---
 
@@ -9,11 +11,11 @@ Esta es la guía definitiva de operación y despliegue de **Birriería El Muñec
 - **Reverse Proxy (se conserva intacto):** Traefik en modo host escuchando en `:80` y `:443`, red externa Docker `traefik-public`, emisión automática TLS vía Let's Encrypt (`letsencrypt`).
 - **Única aplicación en el VPS:** `/opt/pos-birria` (`name: pos-birria`, sin puertos publicados en el host).
 - **Enrutamiento Dual Frontend (`LANDING_DOMAIN` + `POS_APP_DOMAIN`):**
-  - `https://birriaelmuneco.com` (+ `www` 301 → apex): `pos-landing:8080` (Nginx unprivileged, Landing Dinámica + `/media/*` + `sw.js` kill-switch, `mem_limit: 64m`).
+  - `https://birriaelmuneco.com` (+ `www` 308 → apex): `pos-landing:8080` (Nginx unprivileged, Landing Dinámica + `/media/*` + `sw.js` kill-switch, `mem_limit: 64m`).
   - `https://pos.birriaelmuneco.com` (`noindex, nofollow`): `pos-frontend:8080` (Nginx unprivileged, POS PWA Workbox + `/media/*`, `mem_limit: 64m`).
   - `PathPrefix(/api)` y `Path(/up)` (`priority=200`) en **ambos dominios** → `pos-api:8000` (FrankenPHP/Octane, 2 workers, `read_only: true`, `mem_limit: 768m`, volumen `pos-media` `rw`).
-  - Red interna aislada (`internal: true`): `pos-db` (PostgreSQL `16.8-alpine`, `mem_limit: 1024m`) y `pos-redis` (Redis `7.4-alpine`, `maxmemory 96mb`, `mem_limit: 128m`).
-  - `pos-worker` permanece en perfil `worker` (`POS_ENABLE_WORKER=false` en Fase 1; activar al habilitar colas/WhatsApp/Outbox).
+  - Red interna aislada (`internal: true`): `pos-db` (PostgreSQL `16.8-alpine`, `mem_limit: 1024m`) y `pos-redis` (Redis `7.4-alpine`, `mem_limit: 160m`).
+  - `pos-worker` (perfil `worker`, activo con `POS_ENABLE_WORKER=true`) y correo `pos-mail` + `pos-webmail` (perfil `mail`).
 
 ---
 
@@ -84,6 +86,7 @@ scp -P <VPS_SSH_PORT> \
   deploy/compose.prod.yaml \
   deploy/deploy.sh \
   deploy/backup.sh \
+  deploy/extract-mail-cert.sh \
   deploy/env.production.example \
   <USUARIO_ADMIN>@<VPS_HOST>:/tmp/
 ```
@@ -93,6 +96,7 @@ Luego, **en el VPS**:
 sudo install -o deploy -g deploy -m 644 /tmp/compose.prod.yaml /opt/pos-birria/deploy/compose.prod.yaml
 sudo install -o deploy -g deploy -m 750 /tmp/deploy.sh /opt/pos-birria/deploy/deploy.sh
 sudo install -o deploy -g deploy -m 750 /tmp/backup.sh /opt/pos-birria/deploy/backup.sh
+sudo install -o deploy -g deploy -m 750 /tmp/extract-mail-cert.sh /opt/pos-birria/deploy/extract-mail-cert.sh
 sudo install -o deploy -g deploy -m 600 /tmp/env.production.example /opt/pos-birria/.env
 rm -f /tmp/compose.prod.yaml /tmp/deploy.sh /tmp/backup.sh /tmp/env.production.example
 ```
@@ -235,6 +239,10 @@ sudo journalctl -u pos-birria-backup.service -n 20 --no-pager
 systemctl list-timers pos-birria-backup.timer
 ```
 
+**Qué no se respalda offsite:** los volúmenes `pos-media` (fotos subidas desde Admin) y `pos-private` (comprobantes de pago).
+
+**Aviso de fallos:** `BACKUP_HEALTHCHECK_URL` en `.env` recibe un ping al terminar bien; si un día no llega, Healthchecks avisa.
+
 ### Cómo restaurar un respaldo cifrado (`.sql.gz.age`)
 ```bash
 age -d -i <LLAVE_PRIVADA_AGE> pos-birria-YYYYMMDDTHHMMSSZ.sql.gz.age | gunzip | \
@@ -272,8 +280,8 @@ age -d -i <LLAVE_PRIVADA_AGE> pos-birria-YYYYMMDDTHHMMSSZ.sql.gz.age | gunzip | 
 ### Cuando cambias `deploy/compose.prod.yaml` o `deploy/deploy.sh`
 Por seguridad, `deploy.sh` rechaza el despliegue con **código `4`** si los archivos instalados en `/opt/pos-birria/deploy/` no coinciden exactamente (SHA-256) con los del commit en GitHub. Cuando modifiques cualquiera de esos dos archivos en el repo, actualiza primero `/opt/pos-birria/deploy/` en el VPS y vuelve a correr el workflow de CD.
 
-### Activar `pos-worker` en Fase 2 (cuando existan Jobs/listeners Outbox)
-Cambia `POS_ENABLE_WORKER=true` en `/opt/pos-birria/.env`; a partir del siguiente despliegue `deploy.sh` levantará automáticamente el perfil `worker`.
+### `pos-worker`
+Con `POS_ENABLE_WORKER=true` en `/opt/pos-birria/.env` (valor actual), `deploy.sh` levanta el perfil `worker`.
 
 ### Rollback manual a la versión anterior
 ```bash

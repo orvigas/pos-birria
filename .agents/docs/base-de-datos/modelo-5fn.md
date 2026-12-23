@@ -589,6 +589,20 @@ CREATE TABLE finanzas.gasto_caja_movimientos (
 );
 ```
 
+## Tablas añadidas después del diseño inicial
+
+El DDL de las secciones 3 a 5 es el diseño original. **La definición vigente es `0001_01_01_000000_esquema_inicial.php`.** Tablas que no aparecen arriba:
+
+| Tabla | Para qué sirve |
+|---|---|
+| `catalogo.imagenes`, `catalogo.producto_imagenes` | Galería de fotos por producto |
+| `configuracion.secciones`, `configuracion.parametros` | Configuración editable en Admin |
+| `pos.orden_contacto_whatsapp` | Datos de entrega y contacto del pedido de WhatsApp |
+| `pos.orden_comprobantes_pago` | Comprobantes de pago |
+| `pos.whatsapp_conversaciones`, `pos.whatsapp_mensajes` | Chats atendidos por una persona |
+| `seguridad.personal_access_tokens`, `seguridad.push_subscriptions` | Sesiones y notificaciones Push |
+| `public.cache`, `public.cache_locks`, `public.jobs`, `public.job_batches`, `public.failed_jobs` | Infraestructura de Laravel |
+
 ## Migraciones y datos iniciales (desde `v1.12.0`)
 
 - El esquema completo vive en `backend/database/migrations/0001_01_01_000000_esquema_inicial.php`. Todo cambio posterior va en una migración nueva.

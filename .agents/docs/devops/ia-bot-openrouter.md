@@ -1,7 +1,7 @@
 # IA del bot de WhatsApp: llaves con límite y cambio de modelo (OpenRouter)
 
-> **Estado: implementado en `TKT-043` (pendiente de release `v1.11.0`). La IA viene apagada.**
-> Fuente: documentación oficial de OpenRouter consultada el 2026-12-22. Ningún comando de esta guía se ha ejecutado todavía, porque no hay cuenta ni llave.
+> **Estado: en producción desde `v1.11.0` y activa desde el 2026-12-22 con `google/gemini-3.5-flash-lite`** (llave con límite de $3 al mes, vence el 2027-12-23).
+> Fuente de los pasos en OpenRouter: su documentación oficial consultada el 2026-12-22. Los comandos de creación de llaves por API no se han ejecutado desde este proyecto.
 
 ---
 
