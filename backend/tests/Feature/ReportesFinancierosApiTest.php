@@ -33,6 +33,7 @@ use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -69,7 +70,9 @@ class ReportesFinancierosApiTest extends TestCase
 
     public function test_resumen_pnl_exacto_bcmath_y_exportacion_csv_utf8(): void
     {
-        $hoy = now()->toDateString();
+        /** @var object{hoy: string} $fechaDb */
+        $fechaDb = DB::selectOne('SELECT CURRENT_DATE::text AS hoy');
+        $hoy = $fechaDb->hoy;
         $horario = Horario::query()->create([
             'nombre' => 'Turno Reportes',
             'hora_inicio' => '08:00:00',
@@ -212,7 +215,9 @@ class ReportesFinancierosApiTest extends TestCase
     {
         Queue::fake();
 
-        $hoy = now()->toDateString();
+        /** @var object{hoy: string} $fechaDb */
+        $fechaDb = DB::selectOne('SELECT CURRENT_DATE::text AS hoy');
+        $hoy = $fechaDb->hoy;
 
         // Gerente intenta inyectar otro correo en el body -> debe enviarse exclusivamente al suyo
         $this->actingAs($this->gerente, 'sanctum')
@@ -260,7 +265,9 @@ class ReportesFinancierosApiTest extends TestCase
     public function test_enviar_reporte_por_correo_rechaza_cajero_rango_excedido_y_tipos_invalidos(): void
     {
         Queue::fake();
-        $hoy = now()->toDateString();
+        /** @var object{hoy: string} $fechaDb */
+        $fechaDb = DB::selectOne('SELECT CURRENT_DATE::text AS hoy');
+        $hoy = $fechaDb->hoy;
 
         // Cajero -> 403
         $this->actingAs($this->cajero, 'sanctum')
@@ -297,7 +304,9 @@ class ReportesFinancierosApiTest extends TestCase
     public function test_job_enviar_reporte_financiero_adjunta_csvs_y_renderiza_pnl(): void
     {
         Mail::fake();
-        $hoy = now()->toDateString();
+        /** @var object{hoy: string} $fechaDb */
+        $fechaDb = DB::selectOne('SELECT CURRENT_DATE::text AS hoy');
+        $hoy = $fechaDb->hoy;
 
         $job = new EnviarReporteFinancieroCorreoJob(
             destinatarioEmail: (string) $this->gerente->email,
@@ -323,7 +332,9 @@ class ReportesFinancierosApiTest extends TestCase
     public function test_enviar_reporte_rechaza_usuario_sin_correo_valido_y_aplica_rate_limit_429(): void
     {
         Queue::fake();
-        $hoy = now()->toDateString();
+        /** @var object{hoy: string} $fechaDb */
+        $fechaDb = DB::selectOne('SELECT CURRENT_DATE::text AS hoy');
+        $hoy = $fechaDb->hoy;
 
         $sinCorreo = Usuario::factory()->create(['email' => 'correo-invalido']);
         $sinCorreo->assignRole('gerente');

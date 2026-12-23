@@ -106,12 +106,14 @@ describe('notifications service', () => {
     const fourth = evaluateOrderAlerts(third.nextState, {
       turno_caja_id: 1,
       pendientes_whatsapp: 0,
+      esperando_comprobante_whatsapp: 3,
       handoffs_pendientes: 2,
       handoffs_urgentes: 1,
       ultimo_handoff_mensaje_id: 11,
       ultimas: [],
     })
     expect(fourth.shouldChime).toBe(false)
+    expect(fourth.isNewOrderOrReceipt).toBe(false)
   })
 
   it('gestiona suscripción Web Push soportada y no soportada', async () => {

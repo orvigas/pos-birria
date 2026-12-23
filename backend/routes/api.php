@@ -128,6 +128,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('/{orden}/comprobante', [OrdenComprobanteController::class, 'show'])->name('comprobante.show');
                 Route::post('/{orden}/validar-pago', [OrdenComprobanteController::class, 'validar'])->name('validar-pago');
                 Route::post('/{orden}/rechazar-pago', [OrdenComprobanteController::class, 'rechazar'])->name('rechazar-pago');
+                Route::patch('/{orden}/estado-operativo', [OrdenController::class, 'actualizarEstadoOperativo'])->name('estado-operativo');
                 Route::post('/{orden}/pagos', [OrdenController::class, 'registrarPagos'])->name('pagos.store');
                 Route::post('/{orden}/cancelacion', [OrdenController::class, 'cancelarOrden'])->name('cancelacion');
                 Route::post('/{orden}/items/{item}/cancelacion', [OrdenController::class, 'cancelarItem'])->name('items.cancelacion');

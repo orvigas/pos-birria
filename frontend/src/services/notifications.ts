@@ -14,6 +14,7 @@ export interface AlertasOrdenesPayload {
     turno_caja_id: number | null
     pendientes_whatsapp: number
     pendientes_pago_whatsapp?: number
+    esperando_comprobante_whatsapp?: number
     ultimo_comprobante_id?: number
     handoffs_pendientes?: number
     handoffs_urgentes?: number

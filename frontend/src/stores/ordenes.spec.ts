@@ -128,6 +128,8 @@ describe('useOrdenesStore actions', () => {
     await store.cancelarOrden(99, 1, '1234', true, 'Error')
     await store.validarPagoWhatsapp(99, 'SPEI-1', 15)
     await store.rechazarPagoWhatsapp(99, 'No aparece', false)
+    const opRes = await store.actualizarEstadoOperativo(99, 'lista')
+    expect(opRes.id).toBe(99)
     await store.cargarOrdenes(1)
     store.agregarAlCarrito({
       producto_id: 2,
@@ -154,6 +156,17 @@ describe('useOrdenesStore actions', () => {
     store.limpiarCarrito()
     expect(store.carrito).toHaveLength(0)
     expect(store.error).toBeNull()
+
+    // Error y falta de token en actualizarEstadoOperativo
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'Transición inválida' }), { status: 409 }),
+    )
+    await expect(store.actualizarEstadoOperativo(99, 'en_reparto')).rejects.toThrow()
+    expect(store.error).toBeTruthy()
+
+    const auth = useAuthStore()
+    auth.token = null
+    await expect(store.actualizarEstadoOperativo(99, 'lista')).rejects.toThrow('Sesión no iniciada.')
   })
 })
 

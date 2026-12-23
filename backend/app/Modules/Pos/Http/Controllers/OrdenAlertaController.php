@@ -53,6 +53,7 @@ final readonly class OrdenAlertaController
                     'turno_caja_id' => null,
                     'pendientes_whatsapp' => 0,
                     'pendientes_pago_whatsapp' => 0,
+                    'esperando_comprobante_whatsapp' => 0,
                     'ultimo_comprobante_id' => 0,
                     'handoffs_pendientes' => $handoffStats['handoffs_pendientes'],
                     'handoffs_urgentes' => $handoffStats['handoffs_urgentes'],
@@ -70,25 +71,37 @@ final readonly class OrdenAlertaController
             return response('', 304)->withHeaders($headers);
         }
 
-        $ordenes = Orden::query()
+        $accionablesQuery = Orden::query()
             ->where('turno_caja_id', $turno->id)
             ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
-            ->whereHas('estado', static fn ($q) => $q->whereIn('codigo', ['ABIERTA', 'PENDIENTE_PAGO']))
+            ->where(static function ($q): void {
+                $q->whereHas('estado', static fn ($eq) => $eq->where('codigo', 'ABIERTA'))
+                    ->orWhere(static function ($pq): void {
+                        $pq->whereHas('estado', static fn ($eq) => $eq->where('codigo', 'PENDIENTE_PAGO'))
+                            ->whereHas('comprobantesPago', static fn ($cq) => $cq->where('estado', 'pendiente'));
+                    });
+            });
+
+        $ordenes = (clone $accionablesQuery)
             ->with(['estado:id,codigo,nombre'])
             ->orderByDesc('id')
             ->limit(10)
             ->get(['id', 'folio', 'estado_id', 'referencia_cliente', 'total_mxn', 'notas', 'creado_en']);
 
-        $totalPendientes = Orden::query()
-            ->where('turno_caja_id', $turno->id)
-            ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
-            ->whereHas('estado', static fn ($q) => $q->whereIn('codigo', ['ABIERTA', 'PENDIENTE_PAGO']))
-            ->count();
+        $totalPendientes = (clone $accionablesQuery)->count();
 
         $pendientesPago = Orden::query()
             ->where('turno_caja_id', $turno->id)
             ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
             ->whereHas('estado', static fn ($q) => $q->where('codigo', 'PENDIENTE_PAGO'))
+            ->whereHas('comprobantesPago', static fn ($q) => $q->where('estado', 'pendiente'))
+            ->count();
+
+        $esperandoComprobante = Orden::query()
+            ->where('turno_caja_id', $turno->id)
+            ->whereHas('canalVenta', static fn ($q) => $q->where('codigo', 'WHATSAPP'))
+            ->whereHas('estado', static fn ($q) => $q->where('codigo', 'PENDIENTE_PAGO'))
+            ->whereDoesntHave('comprobantesPago', static fn ($q) => $q->where('estado', 'pendiente'))
             ->count();
 
         $ultimoComprobanteId = (int) (OrdenComprobantePago::query()
@@ -103,6 +116,7 @@ final readonly class OrdenAlertaController
                 'turno_caja_id' => $turno->id,
                 'pendientes_whatsapp' => $totalPendientes,
                 'pendientes_pago_whatsapp' => $pendientesPago,
+                'esperando_comprobante_whatsapp' => $esperandoComprobante,
                 'ultimo_comprobante_id' => $ultimoComprobanteId,
                 'handoffs_pendientes' => $handoffStats['handoffs_pendientes'],
                 'handoffs_urgentes' => $handoffStats['handoffs_urgentes'],

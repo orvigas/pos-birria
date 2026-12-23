@@ -98,6 +98,11 @@ final readonly class ValidarPagoOrdenAction
                 'referencia' => $refFinal,
             ]]);
 
+            $cobrada->update([
+                'estado_operativo' => Orden::OPERATIVO_EN_COCINA,
+                'expira_en' => null,
+            ]);
+
             $rango = $tiempoEstimadoMin !== null
                 ? $this->tiempoEspera->rangoDesdeMinutos($tiempoEstimadoMin)
                 : $this->tiempoEspera->calcularParaOrden($locked);
@@ -133,13 +138,14 @@ final readonly class ValidarPagoOrdenAction
 
             $waId = $contacto?->wa_id;
             $mensaje = null;
-            if ($waId !== null && $waId !== '') {
+            if ($contacto !== null && $waId !== '') {
                 $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
                 $direccion = $this->configuracion->getString('negocio.direccion', 'Cuautla, Morelos');
-                $esDomicilio = $contacto->tipo_entrega === 'DOMICILIO';
-                $entregaTexto = $esDomicilio
-                    ? '🛵 Entrega: *Envío a domicilio*'
-                    : "📍 Recoger en: *{$direccion}*";
+                $entregaTexto = match ($contacto->tipo_entrega) {
+                    'DOMICILIO' => '🛵 Entrega: *Envío a domicilio*',
+                    'COMER_AQUI' => "🍽️ Modalidad: *Comer aquí en sucursal* ({$direccion})",
+                    default => "📍 Recoger en: *{$direccion}*",
+                };
 
                 $mensaje = "✅ *¡Pago confirmado!*\n\n"
                     ."Folio: *{$cobrada->folio}*\n"

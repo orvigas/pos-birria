@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
  *     entrega: ?string,
  *     nombre_cliente: ?string,
  *     direccion: ?string,
+ *     referencias_domicilio: ?string,
  *     delivery_quote: ?array<string, mixed>,
  *     referencia_pago: ?string,
  *     pending_orden_id: ?int,
@@ -53,6 +54,7 @@ final readonly class WhatsAppSessionRepository
                 $decoded['entrega'] = is_string($decoded['entrega'] ?? null) ? $decoded['entrega'] : null;
                 $decoded['nombre_cliente'] = is_string($decoded['nombre_cliente'] ?? null) ? $decoded['nombre_cliente'] : null;
                 $decoded['direccion'] = is_string($decoded['direccion'] ?? null) ? $decoded['direccion'] : null;
+                $decoded['referencias_domicilio'] = is_string($decoded['referencias_domicilio'] ?? null) ? $decoded['referencias_domicilio'] : null;
                 $decoded['delivery_quote'] = is_array($decoded['delivery_quote'] ?? null) ? $decoded['delivery_quote'] : null;
                 $decoded['referencia_pago'] = is_string($decoded['referencia_pago'] ?? null) ? $decoded['referencia_pago'] : null;
                 $decoded['pending_orden_id'] = is_int($decoded['pending_orden_id'] ?? null) ? $decoded['pending_orden_id'] : null;
@@ -74,6 +76,7 @@ final readonly class WhatsAppSessionRepository
             'entrega' => null,
             'nombre_cliente' => null,
             'direccion' => null,
+            'referencias_domicilio' => null,
             'delivery_quote' => null,
             'referencia_pago' => null,
             'pending_orden_id' => null,
@@ -113,6 +116,7 @@ final readonly class WhatsAppSessionRepository
             'entrega' => $tipoEntrega,
             'nombre_cliente' => $nombreCliente,
             'direccion' => null,
+            'referencias_domicilio' => null,
             'delivery_quote' => null,
             'referencia_pago' => $referenciaPago,
             'pending_orden_id' => $ordenId,

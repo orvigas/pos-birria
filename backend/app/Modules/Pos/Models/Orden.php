@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $estado_operativo
+ * @property ?Carbon $expira_en
  * @property ?Carbon $cobrado_en
  */
 #[UseFactory(OrdenFactory::class)]
@@ -24,7 +26,21 @@ class Orden extends Model
     /** @use HasFactory<OrdenFactory> */
     use HasFactory;
 
+    public const OPERATIVO_PENDIENTE_VALIDACION = 'pendiente_validacion';
+
+    public const OPERATIVO_EN_COCINA = 'en_cocina';
+
+    public const OPERATIVO_LISTA = 'lista';
+
+    public const OPERATIVO_EN_REPARTO = 'en_reparto';
+
+    public const OPERATIVO_ENTREGADA = 'entregada';
+
+    public const OPERATIVO_CANCELADA = 'cancelada';
+
     protected $table = 'pos.ordenes';
+
+    protected $dateFormat = 'Y-m-d H:i:sP';
 
     public const CREATED_AT = 'creado_en';
 
@@ -40,6 +56,8 @@ class Orden extends Model
         'mesa_id',
         'referencia_cliente',
         'estado_id',
+        'estado_operativo',
+        'expira_en',
         'subtotal_mxn',
         'impuestos_mxn',
         'descuento_mxn',
@@ -59,6 +77,7 @@ class Orden extends Model
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',
             'cobrado_en' => 'datetime',
+            'expira_en' => 'datetime',
         ];
     }
 
