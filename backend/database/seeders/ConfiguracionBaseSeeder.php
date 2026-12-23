@@ -46,6 +46,12 @@ class ConfiguracionBaseSeeder extends Seeder
                         'descripcion' => 'Parámetros para calcular dinámicamente el tiempo de espera aproximado.',
                         'orden_display' => 5,
                     ],
+                    [
+                        'codigo' => 'notificaciones',
+                        'nombre' => 'Notificaciones y Alertas',
+                        'descripcion' => 'Alertas automáticas por correo a administradores ante fallos críticos del sistema.',
+                        'orden_display' => 6,
+                    ],
                 ];
 
                 /** @var array<string, ConfiguracionSeccion> $secciones */
@@ -106,6 +112,11 @@ class ConfiguracionBaseSeeder extends Seeder
                     ['seccion' => 'preparacion', 'llave' => 'preparacion.rango_holgura_min', 'etiqueta' => 'Holgura de rango mostrado (ej. +5 -> 15 a 20 min)', 'tipo' => TipoParametro::Integer, 'default' => '5', 'publico' => false, 'requerido' => true, 'orden' => 4],
                     ['seccion' => 'preparacion', 'llave' => 'preparacion.tiempo_max_min', 'etiqueta' => 'Tope máximo de espera sugerido (minutos)', 'tipo' => TipoParametro::Integer, 'default' => '45', 'publico' => false, 'requerido' => true, 'orden' => 5],
                     ['seccion' => 'preparacion', 'llave' => 'preparacion.minutos_extra_envio', 'etiqueta' => 'Minutos adicionales cuando es envío a domicilio', 'tipo' => TipoParametro::Integer, 'default' => '10', 'publico' => false, 'requerido' => true, 'orden' => 6],
+
+                    // Notificaciones y Alertas
+                    ['seccion' => 'notificaciones', 'llave' => 'notificaciones.alertas_criticas_activas', 'etiqueta' => 'Enviar alertas por correo ante fallos críticos', 'descripcion' => 'Notifica automáticamente a los administradores activos ante errores 500+, fallos de BD/Redis, jobs o errores fatales del POS.', 'tipo' => TipoParametro::Boolean, 'default' => 'true', 'publico' => false, 'requerido' => true, 'orden' => 1],
+                    ['seccion' => 'notificaciones', 'llave' => 'notificaciones.alertas_cooldown_min', 'etiqueta' => 'Cooldown entre alertas repetidas (minutos)', 'descripcion' => 'Evita correos duplicados para el mismo error durante este periodo (mínimo 1 minuto).', 'tipo' => TipoParametro::Integer, 'default' => '15', 'publico' => false, 'requerido' => true, 'orden' => 2],
+                    ['seccion' => 'notificaciones', 'llave' => 'notificaciones.alertas_correos_extra', 'etiqueta' => 'Correos adicionales para alertas críticas', 'descripcion' => 'Lista opcional separada por comas (ej. soporte@dominio.com, admin@gmail.com) además de los administradores activos.', 'tipo' => TipoParametro::String, 'default' => '', 'publico' => false, 'requerido' => false, 'orden' => 3],
                 ];
 
                 foreach ($parametrosDef as $p) {

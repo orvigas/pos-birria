@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Catalogo\Enums\TipoProducto;
 use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Finanzas\Actions\RegistrarGastoAction;
 use App\Modules\Finanzas\Actions\RegistrarMermaAction;
+use App\Modules\Finanzas\Jobs\EnviarReporteFinancieroCorreoJob;
+use App\Modules\Finanzas\Mail\ReporteFinancieroMailable;
 use App\Modules\Finanzas\Models\GastoCategoria;
 use App\Modules\Finanzas\Models\GastoTipo;
 use App\Modules\Finanzas\Models\MermaMotivo;
@@ -30,6 +33,8 @@ use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -201,5 +206,117 @@ class ReportesFinancierosApiTest extends TestCase
         $contenido = $csvRes->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $contenido);
         $this->assertStringContainsString('180.00', $contenido);
+    }
+
+    public function test_enviar_reporte_por_correo_encola_para_gerente_y_admin_ignora_email_inyectado_y_audita(): void
+    {
+        Queue::fake();
+
+        $hoy = now()->toDateString();
+
+        // Gerente intenta inyectar otro correo en el body -> debe enviarse exclusivamente al suyo
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => $hoy,
+                'hasta' => $hoy,
+                'tipos' => ['resumen', 'ventas'],
+                'email' => 'atacante@evil.com',
+                'destinatario' => 'atacante@evil.com',
+            ])
+            ->assertStatus(202)
+            ->assertJsonPath('data.encolado', true)
+            ->assertJsonPath('data.destinatario', mb_strtolower((string) $this->gerente->email))
+            ->assertJsonPath('data.tipos', ['resumen', 'ventas']);
+
+        Queue::assertPushed(EnviarReporteFinancieroCorreoJob::class, function (EnviarReporteFinancieroCorreoJob $job) use ($hoy): bool {
+            return $job->destinatarioEmail === mb_strtolower((string) $this->gerente->email)
+                && $job->desde === $hoy
+                && $job->hasta === $hoy
+                && $job->tipos === ['resumen', 'ventas'];
+        });
+
+        $this->assertDatabaseHas('auditoria.audit_logs', [
+            'usuario_id' => $this->gerente->id,
+            'modulo' => 'finanzas',
+            'accion' => 'reporte_enviado_correo',
+            'paso' => 'encolado',
+            'estado' => EstadoAuditLog::Ok->value,
+        ]);
+
+        // Administrador también puede enviarse reportes
+        $admin = Usuario::factory()->create(['email' => 'orlando@birriaelmuneco.com']);
+        $admin->assignRole('administrador');
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => $hoy,
+                'hasta' => $hoy,
+                'tipos' => ['resumen', 'ventas', 'gastos', 'mermas'],
+            ])
+            ->assertStatus(202)
+            ->assertJsonPath('data.destinatario', 'orlando@birriaelmuneco.com');
+    }
+
+    public function test_enviar_reporte_por_correo_rechaza_cajero_rango_excedido_y_tipos_invalidos(): void
+    {
+        Queue::fake();
+        $hoy = now()->toDateString();
+
+        // Cajero -> 403
+        $this->actingAs($this->cajero, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => $hoy,
+                'hasta' => $hoy,
+                'tipos' => ['resumen'],
+            ])
+            ->assertStatus(403)
+            ->assertHeader('Content-Type', 'application/problem+json');
+
+        // Rango > 366 días -> 422
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => '2024-01-01',
+                'hasta' => '2026-01-01',
+                'tipos' => ['resumen'],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'RANGO_MAXIMO_EXCEDIDO');
+
+        // Tipos inválidos -> 422
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => $hoy,
+                'hasta' => $hoy,
+                'tipos' => ['inventario_secreto'],
+            ])
+            ->assertStatus(422);
+
+        Queue::assertNotPushed(EnviarReporteFinancieroCorreoJob::class);
+    }
+
+    public function test_job_enviar_reporte_financiero_adjunta_csvs_y_renderiza_pnl(): void
+    {
+        Mail::fake();
+        $hoy = now()->toDateString();
+
+        $job = new EnviarReporteFinancieroCorreoJob(
+            destinatarioEmail: (string) $this->gerente->email,
+            destinatarioNombre: (string) $this->gerente->nombre,
+            desde: $hoy,
+            hasta: $hoy,
+            tipos: ['resumen', 'ventas', 'gastos', 'mermas'],
+        );
+
+        app()->call([$job, 'handle']);
+
+        Mail::assertSent(ReporteFinancieroMailable::class, function (ReporteFinancieroMailable $mail) use ($hoy): bool {
+            $html = $mail->render();
+            $attachments = $mail->attachments();
+
+            return $mail->hasTo((string) $this->gerente->email)
+                && str_contains($html, "Reporte Financiero ({$hoy} a {$hoy})")
+                && str_contains($html, 'Ventas totales')
+                && count($attachments) === 4;
+        });
     }
 }

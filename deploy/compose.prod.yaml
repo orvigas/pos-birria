@@ -67,12 +67,14 @@ x-api-env: &api-env
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   MAIL_MAILER: ${MAIL_MAILER:-log}
   MAIL_SCHEME: ${MAIL_SCHEME:-}
-  MAIL_HOST: ${MAIL_HOST:-pos-mail}
+  MAIL_HOST: ${MAIL_HOST:-mail.birriaelmuneco.com}
   MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_TIMEOUT: ${MAIL_TIMEOUT:-10}
   MAIL_USERNAME: ${MAIL_USERNAME:-}
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-ordenes@birriaelmuneco.com}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-admin@birriaelmuneco.com}
   MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Birriería El Muñeco}
+  MAIL_ALERTS_FALLBACK_TO: ${MAIL_ALERTS_FALLBACK_TO:-}
   DELIVERY_ORIGIN_LAT: ${DELIVERY_ORIGIN_LAT:-18.81823603166285}
   DELIVERY_ORIGIN_LNG: ${DELIVERY_ORIGIN_LNG:--98.96914471124853}
   DELIVERY_ORIGIN_ADDRESS: ${DELIVERY_ORIGIN_ADDRESS:-Birriería El Muñeco, Cuautla, Morelos}
@@ -387,9 +389,11 @@ services:
       - pos-mail-data:/var/lib/stalwart
       - pos-mail-certs:/etc/stalwart/certs:ro
     networks:
-      - internal
-      - egress
-      - traefik
+      internal:
+        aliases:
+          - mail.birriaelmuneco.com
+      egress: {}
+      traefik: {}
     mem_limit: 512m
     stop_grace_period: 30s
     restart: unless-stopped
