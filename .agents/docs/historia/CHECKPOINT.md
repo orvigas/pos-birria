@@ -22,6 +22,7 @@
 - Healthchecks configurado (`BACKUP_HEALTHCHECK_URL`, el chequeo diario que usaba `restaurante`).
 - Productos por kilo desactivados en producción.
 - `TKT-044` publicado en `v1.12.0` (una migración y un seeder).
+- Se borraron las 2 órdenes y el turno de prueba de producción y la numeración empieza en 1; hay copia en `/opt/pos-birria/backups/` (`20261223T061116Z-839f7e4b7301.sql.gz` y `comprobante-prueba-20261223.jpg`).
 
 ---
 
