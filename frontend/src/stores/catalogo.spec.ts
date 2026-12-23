@@ -243,17 +243,60 @@ describe('catalogo offline helpers', () => {
 
     auth.token = 'tok-86'
     auth.terminal = { id: 1, codigo: 'CAJA-01', nombre: 'Caja', activa: true }
-    store.snapshot = structuredClone(snapshotFixture)
+    const snapConCombo = structuredClone(snapshotFixture)
+    snapConCombo.productos.push({
+      id: 600,
+      sku: 'CMB-01',
+      nombre: 'Combo Birria',
+      descripcion: null,
+      tipo: 'combo',
+      precio_base_mxn: '120.00',
+      tasa_iva: '0.0000',
+      agotado_hoy: false,
+      categoria_ids: [1],
+      modificador_ids: [],
+      combo_items: [],
+      combo_grupos: [
+        {
+          id: 1,
+          nombre: 'Elige bebida',
+          cantidad_requerida: 1,
+          orden_display: 1,
+          opciones: [
+            {
+              producto_id: 200,
+              nombre: 'Agua 1L',
+              precio_extra_mxn: '0.00',
+              activo: true,
+              agotado_hoy: false,
+            },
+            {
+              producto_id: 300,
+              nombre: 'Molote de Papa',
+              precio_extra_mxn: '0.00',
+              activo: true,
+              agotado_hoy: false,
+            },
+          ],
+        },
+      ],
+    })
+    store.snapshot = snapConCombo
     store.etag = 'W/"cat-old"'
 
     const putSpy = vi.spyOn(posDb.catalog, 'put').mockResolvedValue('catalogo_snapshot_v1')
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: { id: 100, agotado_hoy: true } }), { status: 200 }),
+      new Response(JSON.stringify({ data: { id: 200, agotado_hoy: true } }), { status: 200 }),
     )
 
-    expect(await store.toggleAgotadoHoy(100, true)).toBe(true)
-    expect(store.snapshot?.productos.find((p) => p.id === 100)?.agotado_hoy).toBe(true)
+    expect(await store.toggleAgotadoHoy(200, true)).toBe(true)
+    expect(store.snapshot?.productos.find((p) => p.id === 200)?.agotado_hoy).toBe(true)
+    // También propaga agotado_hoy a opciones de combo en memoria
+    const comboOpt = store.snapshot?.productos
+      .find((p) => p.id === 600)
+      ?.combo_grupos[0].opciones.find((o) => o.producto_id === 200)
+    expect(comboOpt?.agotado_hoy).toBe(true)
     expect(store.etag).toBeNull()
 
     // Verificar persistencia en Dexie
@@ -262,7 +305,7 @@ describe('catalogo offline helpers', () => {
         key: 'catalogo_snapshot_v1',
         payload: expect.objectContaining({
           productos: expect.arrayContaining([
-            expect.objectContaining({ id: 100, agotado_hoy: true }),
+            expect.objectContaining({ id: 200, agotado_hoy: true }),
           ]),
         }),
       }),
@@ -271,10 +314,15 @@ describe('catalogo offline helpers', () => {
     // Volver a marcar disponible (incluso si Dexie falla no rompe)
     putSpy.mockRejectedValueOnce(new Error('idb error'))
     fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: { id: 100, agotado_hoy: false } }), { status: 200 }),
+      new Response(JSON.stringify({ data: { id: 200, agotado_hoy: false } }), { status: 200 }),
     )
-    expect(await store.toggleAgotadoHoy(100, false)).toBe(true)
-    expect(store.snapshot?.productos.find((p) => p.id === 100)?.agotado_hoy).toBe(false)
+    expect(await store.toggleAgotadoHoy(200, false)).toBe(true)
+    expect(store.snapshot?.productos.find((p) => p.id === 200)?.agotado_hoy).toBe(false)
+    expect(
+      store.snapshot?.productos
+        .find((p) => p.id === 600)
+        ?.combo_grupos[0].opciones.find((o) => o.producto_id === 200)?.agotado_hoy,
+    ).toBe(false)
     putSpy.mockRestore()
 
     // Error HTTP API (403)

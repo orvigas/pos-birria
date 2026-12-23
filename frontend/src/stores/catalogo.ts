@@ -539,9 +539,28 @@ export const useCatalogoStore = defineStore('catalogo', () => {
       if (snapshot.value) {
         const updatedSnapshot: CatalogoSnapshot = {
           ...snapshot.value,
-          productos: snapshot.value.productos.map((p) =>
-            p.id === productoId ? { ...p, agotado_hoy: agotadoHoy } : p,
-          ),
+          productos: snapshot.value.productos.map((p) => {
+            const comboGruposActualizados = p.combo_grupos.some((g) =>
+              g.opciones.some((op) => op.producto_id === productoId),
+            )
+              ? p.combo_grupos.map((g) => ({
+                  ...g,
+                  opciones: g.opciones.map((op) =>
+                    op.producto_id === productoId ? { ...op, agotado_hoy: agotadoHoy } : op,
+                  ),
+                }))
+              : p.combo_grupos
+
+            if (p.id !== productoId && comboGruposActualizados === p.combo_grupos) {
+              return p
+            }
+
+            return {
+              ...p,
+              agotado_hoy: p.id === productoId ? agotadoHoy : p.agotado_hoy,
+              combo_grupos: comboGruposActualizados,
+            }
+          }),
         }
         snapshot.value = updatedSnapshot
         etag.value = null

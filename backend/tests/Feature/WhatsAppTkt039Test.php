@@ -387,6 +387,13 @@ class WhatsAppTkt039Test extends TestCase
             ->assertForbidden()
             ->assertJsonPath('error_code', 'PERMISO_DENEGADO');
 
+        // 1b. Producto especial de sistema no puede marcarse como agotado -> 409
+        $sysCustom = Producto::query()->where('sku', 'SYS-CUSTOM')->firstOrFail();
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/v1/catalogo/productos/{$sysCustom->id}/agotado", ['agotado_hoy' => true])
+            ->assertConflict()
+            ->assertJsonPath('error_code', 'PRODUCTO_SISTEMA_PROTEGIDO');
+
         // 2. Cajero marca agotado_hoy = true -> 200, AuditLog y bump de versión
         $versionAntes = CatalogoCacheVersion::current();
         Sanctum::actingAs($cajero);
@@ -553,6 +560,80 @@ class WhatsAppTkt039Test extends TestCase
         Http::assertSent(static fn (ClientRequest $req): bool => ($req->data()['to'] ?? '') === '527356667700'
             && ($req->data()['type'] ?? '') === 'text'
             && str_contains((string) ($req->data()['text']['body'] ?? ''), 'próximos al cierre'));
+    }
+
+    public function test_combo_con_todas_las_opciones_agotadas_no_envia_lista_vacia_y_resetea_sesion(): void
+    {
+        Http::fake(['https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200)]);
+
+        [$horario] = $this->openShift('08:00:00', '16:00:00');
+        $cat = Categoria::query()->where('nombre', 'Alimentos')->firstOrFail();
+        $menu = Menu::query()->create(['nombre' => 'Menú Combo Agotado', 'orden_display' => 1, 'activo' => true]);
+        $menu->horarios()->attach($horario->id);
+
+        $taco = Producto::query()->create([
+            'sku' => 'TAC-OK',
+            'nombre' => 'Taco Disponible',
+            'tipo' => TipoProducto::Simple,
+            'precio_base_mxn' => '35.00',
+            'tasa_iva' => '0.0000',
+            'activo' => true,
+        ]);
+        $taco->categorias()->attach($cat->id);
+        $menu->productos()->attach($taco->id, ['orden_display' => 1, 'activo' => true]);
+
+        $combo = Producto::query()->create([
+            'sku' => 'CMB-EMPTY',
+            'nombre' => 'Combo Sin Opciones',
+            'tipo' => TipoProducto::Combo,
+            'precio_base_mxn' => '150.00',
+            'tasa_iva' => '0.0000',
+            'activo' => true,
+        ]);
+        $combo->categorias()->attach($cat->id);
+        $menu->productos()->attach($combo->id, ['orden_display' => 2, 'activo' => true]);
+
+        $grupo = ComboGrupo::query()->create([
+            'combo_producto_id' => $combo->id,
+            'nombre' => 'Bebida Agotada',
+            'cantidad_requerida' => 1,
+            'orden_display' => 1,
+        ]);
+        $bebidaAgotada = Producto::query()->create([
+            'sku' => 'BEB-86-ALL',
+            'nombre' => 'Refresco Agotado',
+            'tipo' => TipoProducto::Simple,
+            'precio_base_mxn' => '30.00',
+            'tasa_iva' => '0.0000',
+            'activo' => true,
+            'agotado_hoy' => true,
+        ]);
+        $grupo->opciones()->attach($bebidaAgotada->id, ['precio_extra_mxn' => '0.00', 'activo' => true]);
+
+        $waId = '5217358889900';
+        $this->sendWebhookInteractive($waId, 'wamid.empty.1', 'button_reply', 'btn_ver_menu', 'Elegir por lista', 'Laura');
+        $this->sendWebhookInteractive($waId, 'wamid.empty.2', 'list_reply', "cat_{$cat->id}", 'Alimentos', 'Laura');
+        $this->sendWebhookInteractive($waId, 'wamid.empty.3', 'list_reply', "prod_{$menu->id}_{$combo->id}", 'Combo Sin Opciones', 'Laura');
+
+        // Nunca debe enviar una lista interactiva con 0 filas
+        Http::assertNotSent(static function (ClientRequest $req): bool {
+            $data = $req->data();
+            if (($data['interactive']['type'] ?? '') !== 'list') {
+                return false;
+            }
+            $rows = $data['interactive']['action']['sections'][0]['rows'] ?? [];
+
+            return $rows === [];
+        });
+
+        Http::assertSent(static fn (ClientRequest $req): bool => ($req->data()['type'] ?? '') === 'text'
+            && str_contains((string) ($req->data()['text']['body'] ?? ''), 'agotadas por hoy'));
+
+        /** @var WhatsAppSessionRepository $sessions */
+        $sessions = app(WhatsAppSessionRepository::class);
+        $session = $sessions->load($waId);
+        $this->assertSame('categoria', $session['state']);
+        $this->assertNull($session['pending_combo']);
     }
 
     /**

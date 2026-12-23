@@ -593,11 +593,16 @@ async function reimprimirUltimoTicket(): Promise<void> {
                 v-for="op in grupo.opciones"
                 :key="op.producto_id"
                 type="button"
-                class="min-h-10 rounded-xl border px-3 text-xs cursor-pointer"
-                :class="(opcionesComboSel[grupo.id] ?? []).includes(op.producto_id) ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
-                @click="toggleOpcionGrupo(grupo.id, op.producto_id, grupo.cantidad_requerida)"
+                :disabled="op.agotado_hoy"
+                class="min-h-10 rounded-xl border px-3 text-xs transition"
+                :class="op.agotado_hoy
+                  ? 'border-red-900/60 bg-stone-950/70 text-stone-500 line-through cursor-not-allowed opacity-60'
+                  : (opcionesComboSel[grupo.id] ?? []).includes(op.producto_id)
+                    ? 'border-birria-ambar bg-birria-guinda text-amber-100 cursor-pointer'
+                    : 'border-stone-700 bg-stone-950 text-stone-300 cursor-pointer'"
+                @click="!op.agotado_hoy && toggleOpcionGrupo(grupo.id, op.producto_id, grupo.cantidad_requerida)"
               >
-                {{ op.nombre }}
+                {{ op.nombre }}{{ op.agotado_hoy ? ' (86)' : '' }}
               </button>
             </div>
           </div>

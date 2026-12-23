@@ -339,8 +339,9 @@ final readonly class WhatsAppConversationService
             $session['pending_combo'] = $pendingComboToConfigure;
             $session['state'] = 'combo_opciones';
             $this->sessions->save($from, $session);
-            $this->sendComboGroupOptions(
+            $this->sendComboGroupOptionsOrAbort(
                 $from,
+                $session,
                 $pendingComboToConfigure['nombre'],
                 $pendingComboToConfigure['grupos'][0]['grupo_id'],
             );
@@ -450,7 +451,7 @@ final readonly class WhatsAppConversationService
                 ];
                 $session['state'] = 'combo_opciones';
                 $this->sessions->save($from, $session);
-                $this->sendComboGroupOptions($from, $producto->nombre, $grupos[0]['grupo_id']);
+                $this->sendComboGroupOptionsOrAbort($from, $session, $producto->nombre, $grupos[0]['grupo_id']);
 
                 return;
             }
@@ -520,7 +521,7 @@ final readonly class WhatsAppConversationService
             $grupoId = (int) $m[1];
             $page = max(1, (int) $m[2]);
             if ($grupoId === $grupoActual['grupo_id']) {
-                $this->sendComboGroupOptions($from, $pending['nombre'], $grupoActual['grupo_id'], $page);
+                $this->sendComboGroupOptionsOrAbort($from, $session, $pending['nombre'], $grupoActual['grupo_id'], $page);
 
                 return;
             }
@@ -574,7 +575,7 @@ final readonly class WhatsAppConversationService
                         $session['pending_combo'] = $pending;
                         $this->sessions->save($from, $session);
                         $nextGroup = $pending['grupos'][$pending['grupo_index']];
-                        $this->sendComboGroupOptions($from, $pending['nombre'], $nextGroup['grupo_id']);
+                        $this->sendComboGroupOptionsOrAbort($from, $session, $pending['nombre'], $nextGroup['grupo_id']);
 
                         return;
                     }
@@ -582,7 +583,7 @@ final readonly class WhatsAppConversationService
             }
         }
 
-        $this->sendComboGroupOptions($from, $pending['nombre'], $grupoActual['grupo_id']);
+        $this->sendComboGroupOptionsOrAbort($from, $session, $pending['nombre'], $grupoActual['grupo_id']);
     }
 
     /**
@@ -1250,7 +1251,31 @@ final readonly class WhatsAppConversationService
         );
     }
 
-    private function sendComboGroupOptions(string $from, string $comboNombre, int $grupoId, int $page = 1): void
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function sendComboGroupOptionsOrAbort(
+        string $from,
+        array &$session,
+        string $comboNombre,
+        int $grupoId,
+        int $page = 1,
+    ): void {
+        if ($this->sendComboGroupOptions($from, $comboNombre, $grupoId, $page)) {
+            return;
+        }
+
+        $session['pending_combo'] = null;
+        $session['state'] = 'categoria';
+        $this->sessions->save($from, $session);
+        $this->client->sendText(
+            $from,
+            "⚠️ Las opciones de *{$comboNombre}* se encuentran agotadas por hoy. Elige otro producto del menú.",
+        );
+        $this->sendCategoriesList($from);
+    }
+
+    private function sendComboGroupOptions(string $from, string $comboNombre, int $grupoId, int $page = 1): bool
     {
         $grupo = ComboGrupo::query()
             ->with([
@@ -1260,7 +1285,7 @@ final readonly class WhatsAppConversationService
             ])
             ->find($grupoId);
         if ($grupo === null) {
-            return;
+            return false;
         }
 
         $rows = [];
@@ -1281,6 +1306,10 @@ final readonly class WhatsAppConversationService
             ];
         }
 
+        if ($rows === []) {
+            return false;
+        }
+
         $pageRows = $this->paginateListRows($rows, $page, "optpage_{$grupo->id}_");
 
         $this->client->sendList(
@@ -1289,6 +1318,8 @@ final readonly class WhatsAppConversationService
             'Elegir opción',
             [['title' => $grupo->nombre, 'rows' => $pageRows]],
         );
+
+        return true;
     }
 
     /**

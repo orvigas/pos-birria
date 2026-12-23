@@ -273,6 +273,14 @@ final readonly class ProductoController
 
         $agotadoHoy = $validated['agotado_hoy'];
 
+        if ($producto->tipo === TipoProducto::Especial && $agotadoHoy) {
+            throw new DomainProblemException(
+                409,
+                'PRODUCTO_SISTEMA_PROTEGIDO',
+                'Los productos especiales de sistema no pueden marcarse como agotados.',
+            );
+        }
+
         DB::transaction(static function () use ($producto, $agotadoHoy, $usuario, $contextResolver): void {
             $producto->update([
                 'agotado_hoy' => $agotadoHoy,
