@@ -322,7 +322,7 @@ async function submitUsuario(): Promise<void> {
     </div>
 
     <!-- Sub-vista Usuarios y PIN -->
-    <div v-else class="grid gap-4 lg:grid-cols-3">
+    <div v-else-if="subTab === 'usuarios'" class="grid gap-4 lg:grid-cols-3">
       <form class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3" @submit.prevent="submitUsuario">
         <h3 class="text-sm font-bold text-birria-dorado">{{ usrId ? 'Editar Usuario' : 'Nuevo Usuario' }}</h3>
         <input v-model="usrNombre" name="usr_nombre" required placeholder="Nombre completo" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
