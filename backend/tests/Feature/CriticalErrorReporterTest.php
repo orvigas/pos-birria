@@ -114,6 +114,7 @@ class CriticalErrorReporterTest extends TestCase
             new DomainProblemException(422, 'REGLA_NEGOCIO', 'Error de negocio 422'),
             new NotFoundHttpException('Ruta no encontrada'),
             new TransportException('SMTP caído'),
+            new RuntimeException('Envuelto desde mailer', 0, new TransportException('SMTP timeout')),
         ];
 
         foreach ($ignored as $ex) {
@@ -152,7 +153,12 @@ class CriticalErrorReporterTest extends TestCase
         Mail::fake();
         $reporter = app(CriticalErrorReporter::class);
 
-        $ex = new RuntimeException('Fallo con Authorization: Bearer secret-jwt-12345 password=MiPasswordSuperSecreta pin=9876');
+        $ex = new RuntimeException(
+            'Fallo con Authorization: Bearer 42|SuperSecretSanctumToken987654 '
+            .'password=MiPasswordSuperSecreta pin=9876 '
+            .'json={"password": "JsonPassword123", "pin": "4321", "token": "99|JsonSanctumTok"} '
+            .'quoted=ok password="QuotedSecret" pin=\'7788\''
+        );
         $dispatched = $reporter->report($ex, [
             'password' => 'no-debe-salir',
             'pin_hash' => 'hash-secreto',
@@ -165,9 +171,14 @@ class CriticalErrorReporterTest extends TestCase
         Mail::assertSent(AlertaFalloCriticoMailable::class, function (AlertaFalloCriticoMailable $mail): bool {
             $html = $mail->render();
 
-            return ! str_contains($html, 'secret-jwt-12345')
+            return ! str_contains($html, 'SuperSecretSanctumToken987654')
                 && ! str_contains($html, 'MiPasswordSuperSecreta')
                 && ! str_contains($html, '9876')
+                && ! str_contains($html, 'JsonPassword123')
+                && ! str_contains($html, '4321')
+                && ! str_contains($html, 'JsonSanctumTok')
+                && ! str_contains($html, 'QuotedSecret')
+                && ! str_contains($html, '7788')
                 && ! str_contains($html, 'no-debe-salir')
                 && ! str_contains($html, 'hash-secreto')
                 && str_contains($html, '[REDACTED]')
@@ -270,5 +281,48 @@ class CriticalErrorReporterTest extends TestCase
             ->first();
         $this->assertNotNull($log);
         $this->assertSame('frontend_pwa', $log->payload['origen'] ?? null);
+    }
+
+    public function test_usa_fallback_cuando_no_hay_admins_activos_y_no_quema_slots_sin_destinatarios(): void
+    {
+        Queue::fake();
+
+        // Desactivar admin único para dejar 0 destinatarios en BD
+        $this->adminActivo->update(['activo' => false]);
+        config(['mail.alerts_fallback_to' => null, 'mail.bootstrap_admin_email' => null]);
+
+        $reporter = app(CriticalErrorReporter::class);
+        $makeError = static fn (): RuntimeException => new RuntimeException('Error sin destinatarios');
+
+        // Sin destinatarios -> false y NO debe quemar dedup/ráfaga
+        $this->assertFalse($reporter->report($makeError()));
+        Queue::assertNotPushed(EnviarAlertaFalloCriticoJob::class);
+
+        // Ahora configuramos fallback env -> el MISMO error sí debe poder enviarse inmediatamente
+        config(['mail.alerts_fallback_to' => 'respaldo@birriaelmuneco.com, invalido']);
+        $this->assertTrue($reporter->report($makeError()));
+
+        Queue::assertPushed(EnviarAlertaFalloCriticoJob::class, function (EnviarAlertaFalloCriticoJob $job): bool {
+            return $job->destinatarios === ['respaldo@birriaelmuneco.com'];
+        });
+    }
+
+    public function test_endpoint_errores_criticos_aplica_rate_limit_429(): void
+    {
+        Queue::fake();
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->actingAs($this->gerente, 'sanctum')
+                ->postJson('/api/v1/sistema/errores-criticos', [
+                    'mensaje' => "Error cliente {$i}",
+                ])
+                ->assertStatus(202);
+        }
+
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/sistema/errores-criticos', [
+                'mensaje' => 'Error cliente 6 bloqueado por throttle',
+            ])
+            ->assertStatus(429);
     }
 }

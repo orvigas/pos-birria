@@ -29,8 +29,12 @@ final readonly class CriticalErrorPayload
     public static function sanitizeText(string $text, int $maxLength = 1000): string
     {
         $patterns = [
-            '/Bearer\s+[A-Za-z0-9\-\._~\+\/]+=*/i' => 'Bearer [REDACTED]',
-            '/((?:password|password_hash|pin|pin_hash|token|secret|authorization|cookie|set-cookie|api_key)\s*[=:]\s*)([^\s,&;\'"]+)/i' => '$1[REDACTED]',
+            // Bearer tokens (JWT, OAuth y Laravel Sanctum "{id}|{token}")
+            '/Bearer\s+[A-Za-z0-9\|\-\._~\+\/]+=*/i' => 'Bearer [REDACTED]',
+            // Secretos entre comillas en JSON o key="value" / key='value'
+            '/((?:["\'])?(?:password|password_hash|pin|pin_hash|token|access_token|secret|authorization|cookie|set-cookie|api_key)(?:["\'])?\s*[=:]\s*)(["\'])([^"\']+)\2/i' => '$1$2[REDACTED]$2',
+            // Secretos sin comillas key=value / key: value
+            '/((?:password|password_hash|pin|pin_hash|token|access_token|secret|authorization|cookie|set-cookie|api_key)\s*[=:]\s*)([^\s,&;\'"{}\[\]]+)/i' => '$1[REDACTED]',
         ];
 
         $sanitized = preg_replace(array_keys($patterns), array_values($patterns), $text);

@@ -60,12 +60,16 @@ final readonly class CriticalErrorReporter
             $linea = $e->getLine();
             $huella = hash('sha256', "{$clase}|{$archivo}|{$linea}");
 
-            if (! $this->acquireRateSlot($huella)) {
+            if (! $this->hasRateCapacity($huella)) {
                 return false;
             }
 
             $destinatarios = $this->resolveRecipients();
             if ($destinatarios === []) {
+                return false;
+            }
+
+            if (! $this->claimRateSlot($huella)) {
                 return false;
             }
 
@@ -144,12 +148,16 @@ final readonly class CriticalErrorReporter
                 $rutaSegura ?? '',
             ));
 
-            if (! $this->acquireRateSlot($huella)) {
+            if (! $this->hasRateCapacity($huella)) {
                 return false;
             }
 
             $destinatarios = $this->resolveRecipients();
             if ($destinatarios === []) {
+                return false;
+            }
+
+            if (! $this->claimRateSlot($huella)) {
                 return false;
             }
 
@@ -210,6 +218,15 @@ final readonly class CriticalErrorReporter
 
         if ($e instanceof HttpExceptionInterface && $e->getStatusCode() < 500) {
             return true;
+        }
+
+        // Evita loops si una excepción de Mailer viene envuelta en otra excepción
+        $prev = $e->getPrevious();
+        for ($depth = 0; $prev !== null && $depth < 5; $depth++) {
+            if ($prev instanceof MailerExceptionInterface) {
+                return true;
+            }
+            $prev = $prev->getPrevious();
         }
 
         return false;
@@ -293,7 +310,7 @@ final readonly class CriticalErrorReporter
         }
     }
 
-    private function acquireRateSlot(string $huella): bool
+    private function hasRateCapacity(string $huella): bool
     {
         try {
             $burstKey = self::CACHE_PREFIX.'rafaga';
@@ -303,7 +320,23 @@ final readonly class CriticalErrorReporter
             }
 
             $dedupKey = self::CACHE_PREFIX.'dedup:'.$huella;
+            if (Cache::has($dedupKey)) {
+                return false;
+            }
+
+            return true;
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
+    private function claimRateSlot(string $huella): bool
+    {
+        try {
+            $burstKey = self::CACHE_PREFIX.'rafaga';
+            $dedupKey = self::CACHE_PREFIX.'dedup:'.$huella;
             $cooldown = $this->cooldownMinutes();
+
             if (! Cache::add($dedupKey, 1, now()->addMinutes($cooldown))) {
                 return false;
             }
@@ -311,6 +344,8 @@ final readonly class CriticalErrorReporter
             if (! Cache::add($burstKey, 1, now()->addMinutes(self::BURST_WINDOW_MINUTES))) {
                 $count = (int) Cache::increment($burstKey);
                 if ($count > self::MAX_BURST_PER_WINDOW) {
+                    Cache::forget($dedupKey);
+
                     return false;
                 }
             }

@@ -63,6 +63,14 @@ export async function reportCriticalFrontendError(
     const stack = input.stack ? input.stack.trim().slice(0, 4000) : null
 
     const fingerprint = `${mensaje}|${componente ?? ''}|${ruta ?? ''}`
+    if (recentFingerprints.size > 100) {
+      for (const [key, ts] of recentFingerprints.entries()) {
+        if (nowMs - ts >= CLIENT_ERROR_DEDUP_TTL_MS) {
+          recentFingerprints.delete(key)
+        }
+      }
+    }
+
     const lastSentAt = recentFingerprints.get(fingerprint)
     if (lastSentAt !== undefined && nowMs - lastSentAt < CLIENT_ERROR_DEDUP_TTL_MS) {
       return false

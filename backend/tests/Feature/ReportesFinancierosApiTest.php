@@ -319,4 +319,41 @@ class ReportesFinancierosApiTest extends TestCase
                 && count($attachments) === 4;
         });
     }
+
+    public function test_enviar_reporte_rechaza_usuario_sin_correo_valido_y_aplica_rate_limit_429(): void
+    {
+        Queue::fake();
+        $hoy = now()->toDateString();
+
+        $sinCorreo = Usuario::factory()->create(['email' => 'correo-invalido']);
+        $sinCorreo->assignRole('gerente');
+
+        $this->actingAs($sinCorreo, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => $hoy,
+                'hasta' => $hoy,
+                'tipos' => ['resumen'],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'USUARIO_SIN_CORREO');
+
+        // Rate limit: 5 solicitudes por minuto permitidas, 6ta devuelve 429
+        for ($i = 1; $i <= 5; $i++) {
+            $this->actingAs($this->gerente, 'sanctum')
+                ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                    'desde' => $hoy,
+                    'hasta' => $hoy,
+                    'tipos' => ['resumen'],
+                ])
+                ->assertStatus(202);
+        }
+
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/finanzas/reportes/enviar-correo', [
+                'desde' => $hoy,
+                'hasta' => $hoy,
+                'tipos' => ['resumen'],
+            ])
+            ->assertStatus(429);
+    }
 }

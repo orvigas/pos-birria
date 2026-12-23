@@ -114,6 +114,27 @@ describe('errorReporter service', () => {
     )
     expect(afterTtl).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    // Purga entradas expiradas cuando el mapa supera 100 huellas
+    for (let i = 0; i < 102; i++) {
+      await reportCriticalFrontendError(
+        {
+          mensaje: `Error unico ${i}`,
+          token: 'tok-123',
+          isOnline: true,
+        },
+        t0 + CLIENT_ERROR_DEDUP_TTL_MS + 10,
+      )
+    }
+    const afterPrune = await reportCriticalFrontendError(
+      {
+        mensaje: 'Error post-purga',
+        token: 'tok-123',
+        isOnline: true,
+      },
+      t0 + CLIENT_ERROR_DEDUP_TTL_MS * 3,
+    )
+    expect(afterPrune).toBe(true)
   })
 
   it('absorbe fallos de red silenciosamente sin lanzar excepciones', async () => {

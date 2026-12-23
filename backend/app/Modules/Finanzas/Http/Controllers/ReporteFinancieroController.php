@@ -80,8 +80,8 @@ final readonly class ReporteFinancieroController
         $desde = $validated['desde'];
         $hasta = $validated['hasta'];
 
-        $dias = Carbon::createFromFormat('Y-m-d', $desde)->diffInDays(
-            Carbon::createFromFormat('Y-m-d', $hasta),
+        $dias = (int) Carbon::createFromFormat('!Y-m-d', $desde)->diffInDays(
+            Carbon::createFromFormat('!Y-m-d', $hasta),
         );
         if ($dias > self::MAX_DIAS_REPORTE_CORREO) {
             throw new DomainProblemException(
