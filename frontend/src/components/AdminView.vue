@@ -18,6 +18,7 @@ import FinanzasPanel from './FinanzasPanel.vue'
 import InventarioPanel from './InventarioPanel.vue'
 import RecetasPanel from './RecetasPanel.vue'
 import ReportesPanel from './ReportesPanel.vue'
+import ReglasUpsellPanel from './ReglasUpsellPanel.vue'
 
 const auth = useAuthStore()
 const admin = useAdminStore()
@@ -260,6 +261,8 @@ async function submitUsuario(): Promise<void> {
     <FinanzasPanel v-if="subTab === 'finanzas' && auth.hasPermission('finanzas.ver')" />
     <ReportesPanel v-if="subTab === 'reportes' && auth.hasPermission('finanzas.ver')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
+
+    <ReglasUpsellPanel v-if="subTab === 'productos' && auth.hasPermission('catalogo.gestionar')" />
 
     <!-- Sub-vista Productos -->
     <div v-if="subTab === 'productos'" class="grid gap-4 lg:grid-cols-3">

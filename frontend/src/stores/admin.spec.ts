@@ -74,3 +74,51 @@ describe('useAdminStore', () => {
     await expect(store.eliminarImagenProducto(1, 2)).rejects.toThrow()
   })
 })
+
+describe('useAdminStore — venta sugerida', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+    setupAuth()
+  })
+
+  it('carga, crea, edita y elimina reglas con su conversión', async () => {
+    const conversion = { ofrecidas: 4, aceptadas: 1, en_orden: 1, tasa_pct: 25 }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify({ data: [], meta: { conversion_30d: conversion } }), { status: 200 }),
+    )
+    const store = useAdminStore()
+    const regla = { producto_origen_id: 1, categoria_origen_id: null, producto_sugerido_id: 2, mensaje_corto: 'x', prioridad: 1, activo: true, exclusion_ids: [] }
+
+    await store.cargarReglasUpsell()
+    expect(store.conversionUpsell).toEqual(conversion)
+    await store.guardarReglaUpsell(regla)
+    await store.guardarReglaUpsell({ id: 7, activo: false })
+    await store.eliminarReglaUpsell(7)
+
+    const llamadas = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`)
+    expect(llamadas.some((l) => l.startsWith('POST') && l.endsWith('/catalogo/reglas-upsell'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('PUT') && l.endsWith('/catalogo/reglas-upsell/7'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('DELETE') && l.endsWith('/catalogo/reglas-upsell/7'))).toBe(true)
+    expect(store.error).toBeNull()
+  })
+
+  it('reporta errores de carga, guardado y borrado, y no llama sin sesión', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('sin red'))
+    const store = useAdminStore()
+
+    await store.cargarReglasUpsell()
+    expect(store.error).toBeTruthy()
+    await expect(store.guardarReglaUpsell({ id: 1, activo: true })).rejects.toThrow()
+    await expect(store.eliminarReglaUpsell(1)).rejects.toThrow()
+
+    fetchMock.mockClear()
+    useAuthStore().token = null
+    await store.cargarReglasUpsell()
+    await store.guardarReglaUpsell({ id: 1 })
+    await store.eliminarReglaUpsell(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
