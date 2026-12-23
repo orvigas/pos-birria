@@ -1,17 +1,18 @@
 # CHECKPOINT DE SESIÓN — `pos-birria`
 
-- **Fecha:** 2026-12-23
-- **Versión en producción (`main`):** `v1.10.0` (`96c8791`) — **CI y CD Deploy VPS en verde**
-- **Rama de desarrollo (`develop`):** sincronizada con `v1.10.0` (+ este checkpoint)
+- **Fecha:** 2026-12-22
+- **Versión en producción (`main`):** `v1.11.0` (`d877994`) — **CI y CD Deploy VPS en verde**
+- **Rama de desarrollo (`develop`):** sincronizada con `v1.11.0` (+ este checkpoint)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
-- **Plan activo (Corte 2 pendiente):** `/Users/orvigas/.gemini/antigravity/brain/cb47c0c4-0b38-4ce4-8133-a21183a435c4/bot_opensource_handoff_upsell_gaps_plan.md`
+- **Plan del Corte 2 (publicado):** `/Users/orvigas/.gemini/antigravity/brain/cb47c0c4-0b38-4ce4-8133-a21183a435c4/bot_opensource_handoff_upsell_gaps_plan.md`
 
 ---
 
-## 0. Avance del Corte 2 (2026-12-22)
-- `TKT-042`: integrado en `develop` local (sin push).
-- `TKT-043`: en `feat/TKT-043-nlu-hibrido`, QA aprobado y documentado; pendiente integrar. IA agnóstica vía OpenRouter (guía `devops/ia-bot-openrouter.md`); reemplaza a Gemini directo de la sección 3.
-- **Falta para `v1.11.0`:** capturas, 3 PDF, autorización de release, envío por correo y probar un modelo real con llave limitada.
+## 0. Release `v1.11.0` (2026-12-22)
+- Publicados `TKT-042` (venta sugerida) y `TKT-043` (NLU híbrido; IA **apagada**). Verificado en producción: migraciones ejecutadas, 3 reglas y 8 sinónimos sembrados, `/health` 200.
+- El primer CD falló (código 4) porque cambió `deploy/compose.prod.yaml`; se copió al VPS (respaldo `compose.prod.yaml.v1.10.0.bak`) y se relanzó. **Antes de publicar un cambio en `compose.prod.yaml` o `deploy.sh`, actualizar `/opt/pos-birria/deploy/`.**
+- Manuales PDF `v1.11.0` enviados a `orlando@birriaelmuneco.com` y `orvigas@gmail.com`.
+- **Pendiente:** crear la llave limitada y probar un modelo real antes de encender la IA (`devops/ia-bot-openrouter.md`); corregir el healthcheck heredado de `pos-worker` (marca `unhealthy` sin fallo real).
 
 ---
 
