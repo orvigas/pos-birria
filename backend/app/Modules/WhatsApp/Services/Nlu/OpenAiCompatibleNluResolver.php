@@ -92,7 +92,6 @@ final readonly class OpenAiCompatibleNluResolver
         $baseUrl = rtrim((string) config('whatsapp.nlu_base_url'), '/');
         $body = [
             'model' => $modelo !== '' ? $modelo : self::MODELO_DEFAULT,
-            'temperature' => 0,
             'max_tokens' => 600,
             'messages' => [
                 ['role' => 'system', 'content' => $this->instrucciones($catalog)],

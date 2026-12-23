@@ -187,6 +187,14 @@ class WhatsAppTkt043Test extends TestCase
         Http::assertSent(static fn (ClientRequest $r): bool => str_contains($r->url(), 'eu.openrouter.ai') && $r['provider']['data_collection'] === 'deny');
     }
 
+    public function test_no_envia_temperature_porque_descarta_los_endpoints_sin_retencion(): void
+    {
+        $this->config('bot.nlu_ia_activo', 'true');
+        $this->text('zzz incomprensible');
+
+        Http::assertSent(static fn (ClientRequest $r): bool => str_contains($r->url(), 'chat/completions') && ! array_key_exists('temperature', $r->data()));
+    }
+
     public function test_tres_fallos_abren_el_circuit_breaker(): void
     {
         $this->config('bot.nlu_ia_activo', 'true');
