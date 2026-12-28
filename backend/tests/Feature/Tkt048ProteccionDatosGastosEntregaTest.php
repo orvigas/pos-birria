@@ -258,7 +258,7 @@ final class Tkt048ProteccionDatosGastosEntregaTest extends TestCase
         OrdenContactoWhatsapp::query()->create([
             'orden_id' => $ordenDomicilio->id,
             'wa_id' => '5217351234567',
-            'nombre_cliente' => 'Juan Domicilio',
+            'nombre_perfil' => 'Juan Domicilio',
             'tipo_entrega' => 'DOMICILIO',
         ]);
 
@@ -280,7 +280,7 @@ final class Tkt048ProteccionDatosGastosEntregaTest extends TestCase
         OrdenContactoWhatsapp::query()->create([
             'orden_id' => $ordenRecoger->id,
             'wa_id' => '5217357654321',
-            'nombre_cliente' => 'Ana Recoger',
+            'nombre_perfil' => 'Ana Recoger',
             'tipo_entrega' => 'RECOGER',
         ]);
 
