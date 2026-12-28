@@ -977,7 +977,8 @@ async function sincronizarAhora(): Promise<void> {
     </div>
 
     <!-- Modal Cancelación con PIN -->
-    <div v-if="ordenCancelando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <Teleport to="body">
+      <div v-if="ordenCancelando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div class="w-full max-w-md rounded-2xl border border-red-800/60 bg-stone-900 p-5 space-y-4">
         <h3 class="text-base font-bold text-red-200">Cancelar {{ ordenCancelando.folio }}</h3>
         <div class="space-y-3">
@@ -1011,7 +1012,8 @@ async function sincronizarAhora(): Promise<void> {
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </Teleport>
     <WhatsappHandoffDrawer :open="showHandoffDrawer" @close="showHandoffDrawer = false" />
   </section>
 </template>
