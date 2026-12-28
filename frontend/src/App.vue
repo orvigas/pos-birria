@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Bell,
   BellRing,
+  Bike,
   BookOpen,
   CircleHelp,
   ClipboardList,
@@ -18,6 +19,7 @@ import CajaView from './components/CajaView.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
 import OrdenesView from './components/OrdenesView.vue'
+import RepartoView from './components/RepartoView.vue'
 import {
   evaluateOrderAlerts,
   fetchOrderAlerts,
@@ -37,9 +39,48 @@ const system = useSystemStore()
 const auth = useAuthStore()
 const ordenes = useOrdenesStore()
 const whatsappHandoff = useWhatsappHandoffStore()
-const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'admin'>('caja')
+const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'reparto' | 'admin'>('caja')
 const assistantOpen = ref(false)
 const negocioNombre = ref(loadBusinessConfig().nombre)
+
+const canSeeCaja = computed(
+  () => auth.hasPermission('pos.turno.abrir') || auth.hasPermission('pos.ordenes.crear'),
+)
+const canSeeCatalogo = computed(
+  () => auth.hasPermission('catalogo.ver') || auth.hasPermission('pos.ordenes.crear'),
+)
+const canSeeOrdenes = computed(
+  () => auth.hasPermission('pos.ordenes.crear') || auth.hasPermission('whatsapp.handoff.atender'),
+)
+const canSeeReparto = computed(() => auth.hasPermission('pos.reparto.ver'))
+const canSeeAdmin = computed(
+  () =>
+    auth.hasPermission('catalogo.gestionar') ||
+    auth.hasPermission('seguridad.usuarios.gestionar') ||
+    auth.hasPermission('configuracion.gestionar') ||
+    auth.hasPermission('inventario.ver') ||
+    auth.hasPermission('recetas.gestionar') ||
+    auth.hasPermission('finanzas.ver'),
+)
+
+function resolveDefaultTab(): void {
+  const urlTab =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null
+  if (urlTab === 'reparto' && canSeeReparto.value) {
+    activeTab.value = 'reparto'
+    return
+  }
+  if (canSeeReparto.value && !canSeeCaja.value && !canSeeCatalogo.value && !canSeeOrdenes.value && !canSeeAdmin.value) {
+    activeTab.value = 'reparto'
+    return
+  }
+  if (activeTab.value === 'caja' && !canSeeCaja.value) {
+    if (canSeeCatalogo.value) activeTab.value = 'catalogo'
+    else if (canSeeOrdenes.value) activeTab.value = 'ordenes'
+    else if (canSeeReparto.value) activeTab.value = 'reparto'
+    else if (canSeeAdmin.value) activeTab.value = 'admin'
+  }
+}
 
 const waPendientesCount = ref(0)
 const waBannerOrden = ref<AlertaOrdenResumen | null>(null)
@@ -60,7 +101,12 @@ let alertTracking: AlertTrackingState = {
 let alertsInterval: ReturnType<typeof setInterval> | null = null
 
 async function pollWhatsappAlerts(): Promise<void> {
-  if (!auth.isAuthenticated || !auth.token || !system.isOnline) {
+  if (
+    !auth.isAuthenticated ||
+    !auth.token ||
+    !system.isOnline ||
+    (!auth.hasPermission('pos.ordenes.crear') && !auth.hasPermission('whatsapp.handoff.atender'))
+  ) {
     return
   }
 
@@ -152,6 +198,7 @@ watch(
   () => auth.isAuthenticated,
   (authenticated) => {
     if (authenticated) {
+      resolveDefaultTab()
       alertsEtag = null
       alertTracking = {
         lastWaOrderId: null,
@@ -171,6 +218,9 @@ watch(
 
 onMounted(() => {
   auth.hydrateFromStorage()
+  if (auth.isAuthenticated) {
+    resolveDefaultTab()
+  }
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', system.syncOnlineState)
   void system.checkHealth()
@@ -220,6 +270,7 @@ onUnmounted(() => {
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
           <nav v-if="auth.isAuthenticated" class="flex flex-wrap items-center gap-1.5">
             <button
+              v-if="canSeeCaja"
               type="button"
               data-tour="nav-caja"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
@@ -230,6 +281,7 @@ onUnmounted(() => {
               <span>Caja</span>
             </button>
             <button
+              v-if="canSeeCatalogo"
               type="button"
               data-tour="nav-catalogo"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
@@ -240,6 +292,7 @@ onUnmounted(() => {
               <span>Catálogo</span>
             </button>
             <button
+              v-if="canSeeOrdenes"
               type="button"
               data-tour="nav-ordenes"
               class="relative inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
@@ -257,14 +310,18 @@ onUnmounted(() => {
               </span>
             </button>
             <button
-              v-if="
-                auth.hasPermission('catalogo.gestionar') ||
-                auth.hasPermission('seguridad.usuarios.gestionar') ||
-                auth.hasPermission('configuracion.gestionar') ||
-                auth.hasPermission('inventario.ver') ||
-                auth.hasPermission('recetas.gestionar') ||
-                auth.hasPermission('finanzas.ver')
-              "
+              v-if="canSeeReparto"
+              type="button"
+              data-tour="nav-reparto"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
+              :class="activeTab === 'reparto' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-900 text-stone-300'"
+              @click="activeTab = 'reparto'"
+            >
+              <Bike class="h-4 w-4 shrink-0" />
+              <span>Reparto</span>
+            </button>
+            <button
+              v-if="canSeeAdmin"
               type="button"
               data-tour="nav-admin"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold cursor-pointer sm:px-3.5"
@@ -365,6 +422,7 @@ onUnmounted(() => {
       <CajaView v-else-if="activeTab === 'caja'" />
       <CatalogoView v-else-if="activeTab === 'catalogo'" />
       <OrdenesView v-else-if="activeTab === 'ordenes'" />
+      <RepartoView v-else-if="activeTab === 'reparto'" />
       <AdminView v-else />
     </main>
 

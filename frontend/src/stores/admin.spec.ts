@@ -53,8 +53,9 @@ describe('useAdminStore', () => {
     })
 
     await store.cargarUsuarios()
-    await store.guardarUsuario({ nombre: 'U1', email: 'u1@test.com', rol: 'cajero' })
+    await store.guardarUsuario({ nombre: 'U1', email: 'u1@test.com', roles: ['cajero', 'repartidor'] })
     await store.guardarUsuario({ id: 2, nombre: 'U2', email: 'u2@test.com', rol: 'gerente' })
+    await store.guardarUsuario({ id: 3, nombre: 'U3', email: 'u3@test.com' })
     await store.eliminarUsuario(2)
     expect(store.error).toBeNull()
 

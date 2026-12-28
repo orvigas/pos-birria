@@ -140,4 +140,10 @@ class Orden extends Model
     {
         return $this->hasMany(OrdenComprobantePago::class, 'orden_id');
     }
+
+    /** @return HasOne<OrdenReparto, $this> */
+    public function reparto(): HasOne
+    {
+        return $this->hasOne(OrdenReparto::class, 'orden_id');
+    }
 }

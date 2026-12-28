@@ -43,13 +43,15 @@ final readonly class UsuarioController
     {
         $this->ensureCanManage($request);
 
-        /** @var array{nombre: string, email: string, password: string, pin?: ?string, rol: string, activo?: bool} $validated */
+        /** @var array{nombre: string, email: string, password: string, pin?: ?string, roles?: list<string>, rol?: string, activo?: bool} $validated */
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150', Rule::unique(Usuario::class, 'email')->whereNull('eliminado_en')],
             'password' => ['required', 'string', 'min:8', 'max:100'],
             'pin' => ['nullable', 'string', 'min:4', 'max:16'],
-            'rol' => ['required', Rule::in(['administrador', 'gerente', 'cajero'])],
+            'roles' => ['required_without:rol', 'array', 'min:1'],
+            'roles.*' => ['required', 'string', Rule::in(['administrador', 'gerente', 'cajero', 'repartidor'])],
+            'rol' => ['required_without:roles', 'string', Rule::in(['administrador', 'gerente', 'cajero', 'repartidor'])],
             'activo' => ['nullable', 'boolean'],
         ]);
 
@@ -61,7 +63,11 @@ final readonly class UsuarioController
             'activo' => $validated['activo'] ?? true,
         ]);
 
-        $usuario->syncRoles([$validated['rol']]);
+        $roles = isset($validated['roles'])
+            ? array_values(array_unique($validated['roles']))
+            : [(string) $validated['rol']];
+
+        $usuario->syncRoles($roles);
         $usuario->load('roles');
 
         return (new UsuarioResource($usuario))
@@ -73,13 +79,15 @@ final readonly class UsuarioController
     {
         $this->ensureCanManage($request);
 
-        /** @var array{nombre?: string, email?: string, password?: ?string, pin?: ?string, rol?: string, activo?: bool} $validated */
+        /** @var array{nombre?: string, email?: string, password?: ?string, pin?: ?string, roles?: list<string>, rol?: string, activo?: bool} $validated */
         $validated = $request->validate([
             'nombre' => ['sometimes', 'required', 'string', 'max:150'],
             'email' => ['sometimes', 'required', 'email', 'max:150', Rule::unique(Usuario::class, 'email')->ignore($usuario->id)->whereNull('eliminado_en')],
             'password' => ['nullable', 'string', 'min:8', 'max:100'],
             'pin' => ['nullable', 'string', 'min:4', 'max:16'],
-            'rol' => ['sometimes', 'required', Rule::in(['administrador', 'gerente', 'cajero'])],
+            'roles' => ['sometimes', 'array', 'min:1'],
+            'roles.*' => ['required', 'string', Rule::in(['administrador', 'gerente', 'cajero', 'repartidor'])],
+            'rol' => ['sometimes', 'required', 'string', Rule::in(['administrador', 'gerente', 'cajero', 'repartidor'])],
             'activo' => ['nullable', 'boolean'],
         ]);
 
@@ -102,7 +110,9 @@ final readonly class UsuarioController
         if ($updates !== []) {
             $usuario->update($updates);
         }
-        if (isset($validated['rol'])) {
+        if (isset($validated['roles'])) {
+            $usuario->syncRoles(array_values(array_unique($validated['roles'])));
+        } elseif (isset($validated['rol'])) {
             $usuario->syncRoles([$validated['rol']]);
         }
 
