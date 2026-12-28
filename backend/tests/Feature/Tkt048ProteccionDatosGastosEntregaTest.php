@@ -260,6 +260,7 @@ final class Tkt048ProteccionDatosGastosEntregaTest extends TestCase
             'wa_id' => '5217351234567',
             'nombre_perfil' => 'Juan Domicilio',
             'tipo_entrega' => 'DOMICILIO',
+            'referencia_pago_esperada' => 'EFECTIVO',
         ]);
 
         $ordenRecoger = Orden::query()->create([
@@ -282,6 +283,7 @@ final class Tkt048ProteccionDatosGastosEntregaTest extends TestCase
             'wa_id' => '5217357654321',
             'nombre_perfil' => 'Ana Recoger',
             'tipo_entrega' => 'RECOGER',
+            'referencia_pago_esperada' => 'EFECTIVO',
         ]);
 
         /** @var ActualizarEstadoOperativoOrdenAction $action */
