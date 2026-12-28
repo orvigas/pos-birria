@@ -2862,10 +2862,10 @@
     },
     {
       "activo": true,
-      "actualizado_en": "2026-12-17T02:55:05-06:00",
+      "actualizado_en": "2026-12-28T13:00:00-06:00",
       "combo_grupo_id": 2,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
+      "precio_extra_mxn": 8,
       "producto_id": 21
     },
     {
@@ -3727,6 +3727,30 @@
       "prioridad": 20,
       "producto_origen_id": 3,
       "producto_sugerido_id": 31
+    },
+    {
+      "activo": true,
+      "actualizado_en": "2026-12-28T13:00:00-06:00",
+      "categoria_origen_id": null,
+      "creado_en": "2026-12-28T13:00:00-06:00",
+      "eliminado_en": null,
+      "id": 4,
+      "mensaje_corto": "¿Acompañas tu Dúo Birriero con 1 litro de agua fresca bien fría por $45?",
+      "prioridad": 5,
+      "producto_origen_id": 24,
+      "producto_sugerido_id": 20
+    },
+    {
+      "activo": true,
+      "actualizado_en": "2026-12-28T13:00:00-06:00",
+      "categoria_origen_id": null,
+      "creado_en": "2026-12-28T13:00:00-06:00",
+      "eliminado_en": null,
+      "id": 5,
+      "mensaje_corto": "¿Le sumamos 1 litro de agua fresca recién hecha a tu Tripleta por $45?",
+      "prioridad": 5,
+      "producto_origen_id": 26,
+      "producto_sugerido_id": 20
     }
   ],
   "catalogo.reglas_upsell_exclusiones": [

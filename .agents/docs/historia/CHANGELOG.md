@@ -4,6 +4,13 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-28
+
+### Changed
+- (`TKT-051`) **Rentabilidad de combos y upselling estratégico (Menu Engineering):** migración idempotente `2026_12_28_000004_sync_upsell_y_combo25_rentabilidad.php` + `datos.json`:
+  - `Antojo Entre Semana (#25)` ahora aplica cargo extra de **`+$8.00`** al elegir **Refresco (`#21`)** (manteniendo `Agua Fresca 1/2 Litro` y `Café de Olla` en `+$0.00`), propagando `actualizado_en` para delta sync PWA e invalidando caché con `CatalogoCacheVersion::bump()`.
+  - Nuevas reglas de venta sugerida en `catalogo.reglas_upsell` con **`prioridad = 5`**: `Dúo Birriero (#24)` y `Tripleta Molotera (#26)` sugieren automáticamente **`Agua Fresca 1 Litro (#20, $45)`** cuando el carrito no incluye bebidas.
+
 ## [1.16.1] - 2026-12-28
 
 ### Changed
