@@ -260,15 +260,15 @@ onMounted(async () => {
           </div>
 
           <div class="flex justify-center lg:justify-end">
-            <div class="relative rounded-3xl border border-amber-500/25 bg-gradient-to-b from-amber-500/10 via-stone-950/45 to-stone-950/75 p-6 sm:p-8 shadow-2xl shadow-black/50 backdrop-blur-sm">
+            <div class="relative flex items-center justify-center">
               <div
                 aria-hidden="true"
-                class="pointer-events-none absolute -inset-4 -z-10 rounded-full bg-amber-500/15 blur-3xl"
+                class="pointer-events-none absolute inset-6 -z-10 rounded-full bg-amber-500/20 blur-3xl"
               />
               <img
-                src="/img/logo-birria.webp"
+                src="/img/logo-birria-flotante.webp"
                 alt="Birriería El Muñeco"
-                class="w-64 sm:w-80 lg:w-[24rem] mx-auto h-auto object-contain drop-shadow-[0_18px_35px_rgba(0,0,0,0.65)]"
+                class="w-64 sm:w-80 lg:w-[24rem] mx-auto h-auto object-contain transition-transform duration-500 hover:scale-[1.02] drop-shadow-[0_22px_28px_rgba(0,0,0,0.75)] drop-shadow-[0_0_24px_rgba(245,158,11,0.22)]"
               />
             </div>
           </div>

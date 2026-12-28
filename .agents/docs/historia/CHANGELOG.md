@@ -4,6 +4,11 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-28
+
+### Changed
+- **Landing Pública (`landing/src/App.vue`):** reemplazado el logo con recuadro por `logo-birria-flotante.webp` sin fondo (extraído en alta resolución con canal alfa desde el emblema original) y sombra paralela doble (`drop-shadow`) + resplandor cálido en el Hero `#inicio`.
+
 ## [1.16.0] - 2026-12-28
 
 ### Changed
