@@ -168,7 +168,7 @@ class RepartoYMultiRolApiTest extends TestCase
     public function test_reparto_ordenes_filtra_domicilio_cobradas_y_oculta_montos_a_repartidor_puro(): void
     {
         $domicilioLista = $this->crearOrdenWhatsapp('ORD-DOM-01', 'DOMICILIO', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
-        $this->crearOrdenWhatsapp('ORD-REC-01', 'RECOGER_EN_TIENDA', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
+        $this->crearOrdenWhatsapp('ORD-REC-01', 'RECOGER', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
         $this->crearOrdenWhatsapp('ORD-PEN-01', 'DOMICILIO', $this->estadoPendientePago, Orden::OPERATIVO_PENDIENTE_VALIDACION);
 
         $respRep = $this->actingAs($this->repartidorA, 'sanctum')
@@ -207,7 +207,7 @@ class RepartoYMultiRolApiTest extends TestCase
         Queue::fake();
 
         $orden = $this->crearOrdenWhatsapp('ORD-DOM-02', 'DOMICILIO', $this->estadoCobrada, Orden::OPERATIVO_EN_COCINA);
-        $ordenRecoger = $this->crearOrdenWhatsapp('ORD-REC-02', 'RECOGER_EN_TIENDA', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
+        $ordenRecoger = $this->crearOrdenWhatsapp('ORD-REC-02', 'RECOGER', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
 
         // Repartidor NO puede pasar en_cocina -> lista
         $this->actingAs($this->repartidorA, 'sanctum')
@@ -226,7 +226,7 @@ class RepartoYMultiRolApiTest extends TestCase
 
         Queue::assertPushed(EnviarPushRepartoListoJob::class, fn (EnviarPushRepartoListoJob $job): bool => $job->ordenId === $orden->id);
 
-        // Repartidor NO puede tomar pedido RECOGER_EN_TIENDA ni saltar directo a entregada
+        // Repartidor NO puede tomar pedido RECOGER ni saltar directo a entregada
         $this->actingAs($this->repartidorA, 'sanctum')
             ->patchJson("/api/v1/pos/ordenes/{$ordenRecoger->id}/estado-operativo", [
                 'estado_operativo' => 'en_reparto',
