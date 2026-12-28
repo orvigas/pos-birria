@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-27
+
 ### Added
 - Aviso de Privacidad en el pie de página de la Landing (`landing/src/App.vue`), informando explícitamente que los mensajes del bot de WhatsApp pueden procesarse de forma automatizada mediante un proveedor externo de IA sin retención ni entrenamiento.
 - Plantilla operativa [plantilla-insumos-y-recetas.md](../manuales/plantilla-insumos-y-recetas.md) alineada con los 30 productos activos en producción para acelerar la captura inicial en `Admin → Inventario` y `Admin → Recetas`.
