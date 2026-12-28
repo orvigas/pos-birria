@@ -26,6 +26,10 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 | Teléfono WhatsApp del negocio | `negocio.telefono_whatsapp` | Enlace «WhatsApp del negocio» de la landing. Solo dígitos con lada. |
 | Teléfono visible en landing y tickets | `negocio.telefono_display` | Llamada desde la landing y tickets impresos. |
 | Correo de contacto | `negocio.correo` | Landing. |
+| Página de Facebook | `negocio.facebook_url` | Enlace `https://` en Landing (sección En Facebook, Ubicación, pie de página y botón de reseñas `{url}/reviews`). |
+| Perfil de Instagram | `negocio.instagram_url` | Enlace `https://` en Landing (Ubicación y pie de página). |
+
+- Por seguridad, las URLs de redes sociales exigen estrictamente protocolo **`https://`** (rechaza `http://` o esquemas no seguros).
 
 - Cambiar el teléfono del bot solo cambia a dónde apuntan los enlaces; **no** cambia el número registrado en Meta.
 - La landing tarda hasta un minuto en mostrar un cambio; la PWA lo toma al volver a abrirse con conexión.
@@ -83,7 +87,8 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 ---
 
 ## 4. Operación y Mantenimiento de Producción
-- **Landing Pública:** `https://birriaelmuneco.com` (refleja menús, precios, fotos default y datos del negocio en tiempo real).
+- **Landing Pública:** `https://birriaelmuneco.com` (refleja menús, precios, fotos default, datos del negocio y feed nativo de **Facebook** vía Meta Graph API v26.0 cacheado en Redis).
+- **Integración Meta / Facebook (`v1.18.0`):** configura `META_GRAPH_VERSION=v26.0`, `META_FACEBOOK_PAGE_ID` y `META_FACEBOOK_PAGE_TOKEN` (Page Access Token permanente derivado de System User) en `/opt/pos-birria/.env` para activar el feed automático en la Landing y la publicación directa desde `Admin → Productos y Precios`.
 - **Terminal POS:** `https://pos.birriaelmuneco.com` (`noindex, nofollow`).
 - **Bot WhatsApp:** `+52 1 735 278 2306` (webhook Meta Cloud API).
 - **Despliegue, Respaldos y Rollback:** consulta el procedimiento completo en [despliegue-produccion.md](../devops/despliegue-produccion.md).

@@ -66,6 +66,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-049](./TKT-049-reparto-equitativo-eta-tracking.md) | Reparto Equitativo, ETA Dinámico y Seguimiento de Ruta | Fase 1.5 | En QA |
 | [TKT-050](./TKT-050-consolidacion-molotes-promos-landing.md) | Consolidación de Migraciones, Catálogo de Molotes, Promociones y Logo en Landing | Fase 1.5 | En QA |
 | [TKT-051](./TKT-051-upsell-combos-rentabilidad.md) | Rentabilidad en Combo #25 y Reglas de Upselling para Combos sin Bebida | Fase 1.5 | En QA |
+| [TKT-052](./TKT-052-facebook-feed-meta-publicacion.md) | Integración con Facebook / Meta Graph API v26.0, Publicación desde POS y Redes Sociales en Landing | Fase 1.5 | En QA |
 
 ---
 

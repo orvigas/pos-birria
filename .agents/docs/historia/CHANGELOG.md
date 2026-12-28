@@ -4,6 +4,13 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+### Added
+- (`TKT-052`) **Integración con Facebook / Meta Graph API v26.0 + Redes Sociales en Landing y POS:**
+  - **Backend (`App\Modules\Meta`):** nueva configuración `backend/config/facebook.php` (`META_GRAPH_VERSION=v26.0`, `META_FACEBOOK_PAGE_ID`, `META_FACEBOOK_PAGE_TOKEN`), `FacebookFeedService` con caché fresca en Redis (20 min) y respaldo *stale* (24 h), `PublicarFacebookAction` (`POST /{page-id}/feed` y `/{page-id}/photos` con auditoría e invalidación de caché) y endpoints `GET /api/v1/publico/facebook-feed` (`ETag` / `304`, `Cache-Control: public, max-age=120`), `GET /api/v1/admin/facebook/estado` y `POST /api/v1/admin/facebook/publicar` (`can:catalogo.gestionar`).
+  - **Configuración pública segura (`configuracion.parametros`):** migración aditiva idempotente `2026_12_28_000005_agregar_redes_sociales_configuracion.php` + `DatabaseSeeder` agregando `negocio.facebook_url` y `negocio.instagram_url` (`TipoParametro::Url`, `es_publico = true`) y validación estricta de esquema `https://` en `ConfiguracionAdminController`.
+  - **POS PWA (`frontend/`):** servicio `facebook.ts` y modal `PublicarFacebookModal.vue` accesibles desde `Admin → Productos y Precios` (botón principal y precarga rápida por producto/promoción con vista previa).
+  - **Landing Pública (`landing/`):** sección nativa **"En Facebook"** (`#facebook`) con tarjetas del feed, acciones sociales (**Seguir en Facebook**, **Déjanos una reseña** y **Compartir** vía Web Share API / `sharer.php`) y enlaces a **Facebook** e **Instagram** en `#ubicacion` y pie de página.
+
 ## [1.17.0] - 2026-12-28
 
 ### Changed

@@ -27,6 +27,11 @@ Tu PIN de supervisor autoriza:
    - No se ofrecen productos agotados ni fuera del menú vigente. Puedes **Pausar**, editar o eliminar reglas.
    - Arriba se muestra la conversión de los últimos 30 días.
 
+5. **Publicar en Facebook (`v1.18.0`):** desde **Admin → Productos y Precios** puedes publicar avisos o promociones directamente en la Página oficial de Facebook:
+   - Pulsa **Publicar en Facebook** en la cabecera del catálogo para redactar un aviso libre, o pulsa **Facebook** en la fila de cualquier producto/promoción para precargar su nombre, precio, descripción y fotografía pública (`https://`).
+   - Verifica la vista previa antes de enviar. Al publicarse con éxito, el sistema limpia automáticamente la caché del feed de la Landing Pública y muestra el enlace directo al post.
+   - Si el servidor aún no tiene configuradas las credenciales de Meta (`META_FACEBOOK_PAGE_ID` y `META_FACEBOOK_PAGE_TOKEN`), el modal mostrará un aviso informativo y mantendrá deshabilitado el envío.
+
 ![Administración de productos, precios, menús y galería multi-imagen](./imagenes/08-admin-productos-galeria.png)
 
 ![Venta sugerida en WhatsApp: reglas y conversión de 30 días](./imagenes/17-admin-venta-sugerida.png)

@@ -304,7 +304,8 @@ final readonly class ConfiguracionAdminController
             TipoParametro::Decimal => is_numeric($valor),
             TipoParametro::Boolean => in_array(mb_strtolower($valor), ['1', '0', 'true', 'false'], true),
             TipoParametro::Email => filter_var($valor, FILTER_VALIDATE_EMAIL) !== false,
-            TipoParametro::Url => filter_var($valor, FILTER_VALIDATE_URL) !== false,
+            TipoParametro::Url => filter_var($valor, FILTER_VALIDATE_URL) !== false
+                && parse_url($valor, PHP_URL_SCHEME) === 'https',
             TipoParametro::Json => json_validate($valor),
             default => true,
         };
