@@ -22,7 +22,8 @@ Llena primero tus costos reales de compra en esta tabla y regístralos en el POS
 | **Cárnicos** | Chicharrón prensado | `g` | `1 kg` (`1000 g`) | `2000 g` | `$ ________` |
 | **Cárnicos** | Picadillo preparado | `g` | `1 kg` (`1000 g`) | `2000 g` | `$ ________` |
 | **Cárnicos** | Chorizo con papa (guiso) | `g` | `1 kg` (`1000 g`) | `2000 g` | `$ ________` |
-| **Lácteos** | Queso Oaxaca / quesillo | `g` | `1 kg` (`1000 g`) | `3000 g` | `$ ________` |
+| **Lácteos** | Queso asadero (para quesabirrias) | `g` | `1 kg` (`1000 g`) | `2000 g` | `$ ________` |
+| **Lácteos** | Queso Oaxaca / quesillo (para molotes) | `g` | `1 kg` (`1000 g`) | `3000 g` | `$ ________` |
 | **Verduras / Guisos** | Champiñones guisados | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
 | **Verduras / Guisos** | Setas guisadas | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
 | **Verduras / Guisos** | Huitlacoche guisado | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
@@ -52,8 +53,8 @@ Llena primero tus costos reales de compra en esta tabla y regístralos en el POS
 | ID BD | Platillo | Precio venta | Ingredientes y porciones base a capturar | Empaque `PARA_LLEVAR` / `WHATSAPP` |
 | :---: | :--- | :---: | :--- | :--- |
 | `2` | **Taco de Birria** | `$30.00` | `___ g` carne birria · `2 pza` tortilla · `___ g` cebolla/cilantro · `___ ml` salsa | Contenedor / papel + bolsa |
-| `3` | **Quesabirria** | `$45.00` | `___ g` carne birria · `___ g` queso · `2 pza` tortilla · `___ ml` salsa | Contenedor térmico + bolsa |
-| `4` | **Orden de 3 Quesabirrias** | `$135.00` | `___ g` carne birria (×3) · `___ g` queso (×3) · `6 pza` tortilla · **`240 ml` consomé cortesía** | Contenedor + vaso 8 oz + tapa + bolsa |
+| `3` | **Quesabirria** | `$45.00` | `___ g` carne birria · `___ g` queso asadero · `2 pza` tortilla · `___ ml` salsa | Contenedor térmico + bolsa |
+| `4` | **Orden de 3 Quesabirrias** | `$135.00` | `___ g` carne birria (×3) · `___ g` queso asadero (×3) · `6 pza` tortilla · **`240 ml` consomé cortesía** | Contenedor + vaso 8 oz + tapa + bolsa |
 | `28` | **Birria Grande** | `$115.00` | `___ g` carne birria · `___ ml` consomé · `___ pza` tortillas · `___ g` cebolla/cilantro | Envase 1 L + bolsa |
 | `29` | **Birria Chica** | `$75.00` | `___ g` carne birria · `___ ml` consomé · `___ pza` tortillas · `___ g` cebolla/cilantro | Envase 1/2 L + bolsa |
 | `30` | **Birriamen** | `$120.00` | `1 pza` ramen · `___ g` carne birria · `___ ml` consomé · `___ g` cebolla/cilantro | Contenedor sopero + tapa + bolsa |

@@ -1845,7 +1845,7 @@
       "agotado_hoy": false,
       "codigo_barras": null,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "descripcion": "Tortilla bañada en adobo de la casa, dorada al comal con queso Oaxaca fundido y abundante birria de res.",
+      "descripcion": "Tortilla bañada en adobo de la casa, dorada al comal con queso asadero fundido y abundante birria de res.",
       "eliminado_en": null,
       "id": 3,
       "nombre": "Quesabirria",
@@ -3100,7 +3100,7 @@
       "nombre_original": "quesabirria.jpg",
       "ruta": "productos/seed/quesabirria.jpg",
       "tamano_bytes": 64800,
-      "texto_alternativo": "Quesabirria crujiente con queso Oaxaca derretido"
+      "texto_alternativo": "Quesabirria crujiente con queso asadero derretido"
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
