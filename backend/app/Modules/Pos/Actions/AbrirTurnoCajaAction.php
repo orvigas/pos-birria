@@ -46,7 +46,7 @@ final readonly class AbrirTurnoCajaAction
                 409,
                 'DIA_MARCADO_CERRADO',
                 'Hoy está marcado como día sin servicio en el calendario de excepciones. Confirma si deseas abrir turno de todas formas.',
-                [
+                details: [
                     'fecha' => $hoy,
                     'motivo_interno' => $excepcionCerrado->motivo_interno,
                 ],

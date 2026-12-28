@@ -52,8 +52,11 @@ class EnviarPushRepartoListoJob implements ShouldQueue
             return;
         }
 
-        $cliente = $orden->referencia_cliente ?? $orden->contactoWhatsapp?->nombre_perfil ?? 'Cliente';
-        $direccion = $orden->contactoWhatsapp?->direccion_entrega;
+        $contacto = $orden->contactoWhatsapp;
+        $cliente = ($orden->referencia_cliente !== null && $orden->referencia_cliente !== '')
+            ? $orden->referencia_cliente
+            : ($contacto !== null ? ($contacto->nombre_perfil ?? 'Cliente') : 'Cliente');
+        $direccion = $contacto?->direccion_entrega;
         $body = $direccion !== null && $direccion !== ''
             ? "{$orden->folio} · {$cliente} · {$direccion}"
             : "{$orden->folio} · {$cliente}";
