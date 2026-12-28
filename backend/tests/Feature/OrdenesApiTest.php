@@ -107,9 +107,12 @@ class OrdenesApiTest extends TestCase
         $grupoBebida = $combo->gruposCombo->firstWhere('nombre', 'Elige 1 Bebida (Agua fresca 1/2 litro)');
         $this->assertNotNull($grupoMolotes);
         $this->assertNotNull($grupoBebida);
-        $moloteA = $grupoMolotes->opciones[0];
-        $moloteB = $grupoMolotes->opciones[1];
-        $opcionBebida = $grupoBebida->opciones[0];
+        $moloteA = $grupoMolotes->opciones->firstWhere('id', 10);
+        $moloteB = $grupoMolotes->opciones->firstWhere('id', 11);
+        $opcionBebida = $grupoBebida->opciones->firstWhere('id', 19);
+        $this->assertNotNull($moloteA);
+        $this->assertNotNull($moloteB);
+        $this->assertNotNull($opcionBebida);
 
         $molote = Producto::query()->where('nombre', 'Molote de Picadillo')->firstOrFail();
         $modQueso = Modificador::query()->where('nombre', 'Extra de queso')->firstOrFail();

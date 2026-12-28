@@ -65,6 +65,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-048](./TKT-048-proteccion-datos-gastos-caja-entrega.md) | Protección de Datos, Zona Horaria, Gastos desde Caja y Entrega WhatsApp | Fase 1.5 / Fase 3 | En QA |
 | [TKT-049](./TKT-049-reparto-equitativo-eta-tracking.md) | Reparto Equitativo, ETA Dinámico y Seguimiento de Ruta | Fase 1.5 | En QA |
 | [TKT-050](./TKT-050-consolidacion-molotes-promos-landing.md) | Consolidación de Migraciones, Catálogo de Molotes, Promociones y Logo en Landing | Fase 1.5 | En QA |
+| [TKT-051](./TKT-051-upsell-combos-rentabilidad.md) | Rentabilidad en Combo #25 y Reglas de Upselling para Combos sin Bebida | Fase 1.5 | En QA |
 
 ---
 
