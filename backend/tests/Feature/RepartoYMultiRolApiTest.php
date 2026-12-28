@@ -376,7 +376,6 @@ class RepartoYMultiRolApiTest extends TestCase
             'nombre_snapshot' => 'Orden de 3 Quesabirrias',
             'cantidad' => 1,
             'precio_unitario_mxn' => '180.00',
-            'subtotal_mxn' => '180.00',
             'tasa_iva_snapshot' => '0.00',
             'notas' => 'Con todo',
         ]);

@@ -99,8 +99,8 @@ final class SeguridadDataLayerTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(3, Role::query()->count());
-        $this->assertSame(19, Permission::query()->count());
+        $this->assertSame(4, Role::query()->count());
+        $this->assertSame(21, Permission::query()->count());
         $this->assertSame(1, Terminal::query()->where('codigo', 'CAJA-01')->count());
     }
 }
