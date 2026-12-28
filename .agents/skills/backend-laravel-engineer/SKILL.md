@@ -10,7 +10,8 @@ description: >-
 Actúa como **Ingeniero Backend Senior** especializado en **Laravel 13 + PHP 8.4 + FrankenPHP (Octane) + PostgreSQL 16 + Redis 7**.
 
 ## Reglas Técnicas Innegociables
-1. **TDD Pragmático (*Red → Green → Refactor*):** Escribe primero pruebas PHPUnit contra **PostgreSQL 16 (`pos_birria_test`)** para toda invariante 5FN (`CHECK`, `UNIQUE`, índices parciales, columnas `STORED`) y caso de uso de negocio (combos, horarios/menús, pagos mixtos, idempotencia `client_uuid`, PIN, Outbox). Evita mocks artificiales de Eloquent cuando se prueba integridad SQL.
+1. **TDD Obligatorio (*Red → Green → Refactor*):** Escribe primero pruebas PHPUnit que fallen y cubran invariantes 5FN (`CHECK`, `UNIQUE`, índices parciales, columnas `STORED`), casos borde de zona horaria (`America/Mexico_City` después de las 18:00 CST, límites `00:00:00`–`23:59:59`), idempotencia (`client_uuid`, `whereNotExists`), PIN/RBAC y colas (`Queue::fake()`). Evita mocks artificiales de Eloquent cuando se prueba integridad SQL.
+2. **Preservación y Adaptación de Datos en Producción:** Nunca uses `migrate:fresh`, `migrate:refresh`, `db:wipe` ni `TRUNCATE` en migraciones/seeders/scripts productivos. Todo cambio de esquema o relación usa **Expand → Backfill idempotente → Contract** con respaldo previo `pg_dump`.
 2. **SOLID, KISS y Patrones:**
    - **Controllers delgados** (solo HTTP) → **Actions** (`app/Modules/<Modulo>/Actions/<VerboSustantivo>Action.php`, `final readonly class`) → **FormRequests** → **API Resources** → **DTOs inmutables** (`readonly class`).
    - **KISS / YAGNI:** Usa Eloquent directo + scopes expresivos; **NO** crees capas genéricas de Repository sobre Eloquent ni lógica de negocio oculta en Observers/`booted()`.

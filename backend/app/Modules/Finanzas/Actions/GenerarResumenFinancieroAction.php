@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Finanzas\Actions;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final readonly class GenerarResumenFinancieroAction
@@ -13,8 +14,12 @@ final readonly class GenerarResumenFinancieroAction
      */
     public function execute(string $desde, string $hasta): array
     {
-        $inicio = "{$desde} 00:00:00";
-        $fin = "{$hasta} 23:59:59.999999";
+        $inicio = CarbonImmutable::createFromFormat('!Y-m-d', $desde, 'America/Mexico_City')
+            ->startOfDay()
+            ->format('Y-m-d H:i:sP');
+        $fin = CarbonImmutable::createFromFormat('!Y-m-d', $hasta, 'America/Mexico_City')
+            ->endOfDay()
+            ->format('Y-m-d H:i:sP');
 
         // 1. Ventas cobradas
         $ventasRow = DB::table('pos.ordenes as o')

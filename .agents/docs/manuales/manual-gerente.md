@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.13.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.14.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -64,7 +64,9 @@ Tu PIN de supervisor autoriza:
    - Selecciona el motivo correspondiente para análisis de pérdidas.
 2. **Registrar gasto (fijo o variable):**
    - Clasifica por categoría, tipo (`fijo` / `variable`), periodicidad y monto.
-   - Si se pagó con efectivo de la caja abierta, activa la opción de **retiro de caja** para crear el movimiento atómico en `pos.caja_movimientos` y cuadrar el arqueo automáticamente.
+   - Si se pagó con efectivo de la caja abierta, activa la opción de **retiro de caja** para crear el movimiento atómico en `pos.caja_movimientos` y cuadrar el arqueo automáticamente (también puede registrarse directo desde **Caja → Retiro** marcando **"Registrar también como gasto en Finanzas"** con tu PIN de supervisor).
+   - Los gastos vinculados a un retiro de caja conservan método de pago `EFECTIVO` para mantener la integridad con el arqueo.
+   - Todas las fechas y cortes operan en hora local de México (`America/Mexico_City`), incluso después de las `18:00` hrs.
 
 ![Panel de Finanzas: registro de mermas y gastos fijos/variables](./imagenes/11-admin-finanzas.png)
 

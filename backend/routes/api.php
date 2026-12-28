@@ -119,6 +119,8 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/parametros/{parametro}', [ConfiguracionAdminController::class, 'parametroDestroy'])->name('parametros.destroy');
         });
 
+        Route::get('caja/catalogos-gasto', [TurnoCajaController::class, 'catalogosGasto'])->name('api.v1.caja.catalogos-gasto');
+
         Route::prefix('caja/turnos')->name('api.v1.caja.turnos.')->group(function (): void {
             Route::get('/', [TurnoCajaController::class, 'index'])->name('index');
             Route::post('/', [TurnoCajaController::class, 'store'])->name('store');

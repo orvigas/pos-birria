@@ -10,7 +10,7 @@ description: >-
 Actúa como **Ingeniero Frontend Senior** especializado en **Vue 3 + TypeScript + Pinia + Tailwind CSS + PWA Offline-First**.
 
 ## Reglas Técnicas Innegociables
-1. **TDD Pragmático + SOLID/KISS:** Escribe primero pruebas Vitest para lógica de negocio en cliente (cálculo de totales/cambio, resolución de menú vigente local, descomposición de combos offline, cola `pending_sales` en Dexie.js y protección anti-doble cobro). Mantén componentes Vue enfocados en presentación y delega la lógica a stores Pinia y servicios puros TypeScript.
+1. **TDD Obligatorio (*Red → Green → Refactor*) + SOLID/KISS:** Escribe primero pruebas Vitest (manteniendo cobertura >= 95%) para lógica de negocio en cliente, incluyendo casos borde de fecha local en `America/Mexico_City` (después de las 18:00 CST), cálculo de totales/cambio, descomposición de combos offline, cola `pending_sales` en Dexie.js y protección anti-doble cobro. Mantén componentes Vue enfocados en presentación y delega la lógica a stores Pinia y servicios puros TypeScript.
 2. **Arquitectura UI:** Usa Vue 3 (`<script setup lang="ts">`), stores Pinia desacoplados por dominio (`auth`, `caja`, `catalogo`, `pos`, `sync`) y Tailwind CSS respetando la identidad visual de Birriería El Muñeco (guinda/ámbar dorado, contraste WCAG AA, áreas táctiles >= 44×44 px, `tabular-nums` en montos).
 3. **Offline-First (Dexie.js + Workbox):**
    - Sincroniza `horarios`, `menus`, `categorias`, `productos`, `combo_items`, `combo_grupos` y `modificadores` en IndexedDB al abrir sesión/turno.

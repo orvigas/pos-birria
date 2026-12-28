@@ -42,6 +42,19 @@ export interface CierreAnticipadoInfo {
   creado_en: string
 }
 
+export interface CatalogosGastoCaja {
+  gasto_categorias: Array<{ id: number; nombre: string }>
+  gasto_tipos: Array<{ id: number; nombre: string }>
+  periodicidades: Array<{ id: number; nombre: string; dias_equivalentes: number | null }>
+}
+
+export interface RegistrarMovimientoGastoPayload {
+  registrar_como_gasto: boolean
+  gasto_categoria_id: number
+  gasto_tipo_id: number
+  periodicidad_id: number
+}
+
 export interface TurnoCajaItem {
   id: number
   terminal_id: number
@@ -67,6 +80,7 @@ export const useCajaStore = defineStore('caja', () => {
   const turnoActivo = ref<TurnoCajaItem | null>(null)
   const ultimoCierre = ref<TurnoCajaItem | null>(null)
   const horarios = ref<HorarioItem[]>([])
+  const catalogosGasto = ref<CatalogosGastoCaja | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
   const requiereForzarDiaCerrado = ref(false)
@@ -160,11 +174,26 @@ export const useCajaStore = defineStore('caja', () => {
     }
   }
 
+  async function cargarCatalogosGasto(): Promise<void> {
+    const auth = useAuthStore()
+    if (!auth.token) return
+    try {
+      const response = await apiFetch<{ data: CatalogosGastoCaja }>('/caja/catalogos-gasto', {
+        token: auth.token,
+        terminalId: auth.terminal?.id,
+      })
+      catalogosGasto.value = response.data
+    } catch {
+      // Mantiene catálogos previos si está offline
+    }
+  }
+
   async function registrarMovimiento(
     tipo: 'entrada' | 'retiro',
     concepto: string,
     montoMxn: string,
     pinAutorizacion?: string,
+    gasto?: RegistrarMovimientoGastoPayload,
   ): Promise<boolean> {
     const auth = useAuthStore()
     if (!auth.token || !auth.terminal || !turnoActivo.value || loading.value) return false
@@ -180,6 +209,14 @@ export const useCajaStore = defineStore('caja', () => {
           concepto,
           monto_mxn: montoMxn,
           pin_autorizacion: pinAutorizacion || undefined,
+          ...(tipo === 'retiro' && gasto?.registrar_como_gasto
+            ? {
+                registrar_como_gasto: true,
+                gasto_categoria_id: gasto.gasto_categoria_id,
+                gasto_tipo_id: gasto.gasto_tipo_id,
+                periodicidad_id: gasto.periodicidad_id,
+              }
+            : {}),
         },
       })
       loading.value = false
@@ -250,10 +287,12 @@ export const useCajaStore = defineStore('caja', () => {
     turnoActivo,
     ultimoCierre,
     horarios,
+    catalogosGasto,
     loading,
     error,
     requiereForzarDiaCerrado,
     cargarHorarios,
+    cargarCatalogosGasto,
     cargarTurnoActivo,
     obtenerHorarioIdOffline,
     abrirTurno,

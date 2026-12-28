@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.13.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.14.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -97,9 +97,13 @@
 4. Agrega notas si existe algún faltante o sobrante y presiona **Cerrar Turno**.
 5. Conserva el ticket de cierre para entrega de turno.
 
+### Movimientos de Efectivo y Retiros como Gasto (`Caja`)
+- Si necesitas retirar efectivo de la caja (por ejemplo para comprar insumos del día como hielo, masa o refrescos), registra un **Retiro** con el PIN de supervisor.
+- Activa el switch **"Registrar también como gasto en Finanzas"** y elige categoría, tipo y periodicidad para que el egreso quede reflejado automáticamente en **Admin → Finanzas** y en el **Estado de Resultados (P&L)** sin duplicar el movimiento de caja.
+
 ### Pestaña `Reparto` (Cajero / Repartidor)
 - En la pestaña **Reparto** ves todos los pedidos `DOMICILIO` listos o en camino con el nombre del cliente, teléfono (`tel:` / `wa.me`), dirección, referencias, botón **Abrir en Maps** y lista de productos.
-- Pulsa **Tomar y salir a entregar** (asigna el pedido a tu usuario y notifica al cliente por WhatsApp) y, al entregar, pulsa **Marcar Entregada**.
+- Pulsa **Tomar y salir a entregar** (asigna el pedido a tu usuario y notifica al cliente por WhatsApp) y, al entregar, pulsa **Marcar Entregada** (el bot enviará automáticamente un mensaje de entrega exitosa al cliente).
 
 ![Turno abierto en Caja: movimientos de efectivo, aviso de pagos pendientes y arqueo de cierre](./imagenes/02b-pos-caja-cierre.png)
 

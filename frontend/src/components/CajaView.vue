@@ -26,6 +26,10 @@ const movTipo = ref<'entrada' | 'retiro'>('retiro')
 const movConcepto = ref('')
 const movMonto = ref('')
 const movPin = ref('')
+const registrarComoGasto = ref(false)
+const gastoCategoriaId = ref<number | null>(null)
+const gastoTipoId = ref<number | null>(null)
+const gastoPeriodicidadId = ref<number | null>(null)
 
 // Form Cierre
 const efectivoContado = ref('')
@@ -41,8 +45,34 @@ const diferenciaEstimada = computed(() => {
   return calcularDiferenciaMxn(caja.turnoActivo.resumen.efectivo_esperado_mxn, efectivoContado.value)
 })
 
+function inicializarDefaultsGasto() {
+  const cat = caja.catalogosGasto
+  if (!cat) return
+  if (gastoCategoriaId.value === null && cat.gasto_categorias.length > 0) {
+    gastoCategoriaId.value = cat.gasto_categorias[0].id
+  }
+  if (gastoTipoId.value === null && cat.gasto_tipos.length > 0) {
+    const variable = cat.gasto_tipos.find((t) => t.nombre.toLowerCase() === 'variable')
+    gastoTipoId.value = (variable ?? cat.gasto_tipos[0]).id
+  }
+  if (gastoPeriodicidadId.value === null && cat.periodicidades.length > 0) {
+    const unico = cat.periodicidades.find((p) => p.nombre.toLowerCase() === 'único')
+    gastoPeriodicidadId.value = (unico ?? cat.periodicidades[0]).id
+  }
+}
+
+async function handleToggleRegistrarComoGasto() {
+  if (registrarComoGasto.value && !caja.catalogosGasto) {
+    await caja.cargarCatalogosGasto()
+  }
+  if (registrarComoGasto.value) {
+    inicializarDefaultsGasto()
+  }
+}
+
 onMounted(async () => {
-  await Promise.all([caja.cargarHorarios(), caja.cargarTurnoActivo()])
+  await Promise.all([caja.cargarHorarios(), caja.cargarTurnoActivo(), caja.cargarCatalogosGasto()])
+  inicializarDefaultsGasto()
   if (caja.horarios.length > 0 && horarioId.value === 0) {
     horarioId.value = caja.horarios[0].id
   }
@@ -62,16 +92,32 @@ async function handleAbrirTurno() {
 }
 
 async function handleMovimiento() {
+  const gastoPayload =
+    movTipo.value === 'retiro' &&
+    registrarComoGasto.value &&
+    gastoCategoriaId.value !== null &&
+    gastoTipoId.value !== null &&
+    gastoPeriodicidadId.value !== null
+      ? {
+          registrar_como_gasto: true,
+          gasto_categoria_id: gastoCategoriaId.value,
+          gasto_tipo_id: gastoTipoId.value,
+          periodicidad_id: gastoPeriodicidadId.value,
+        }
+      : undefined
+
   const ok = await caja.registrarMovimiento(
     movTipo.value,
     movConcepto.value,
     movMonto.value,
     requierePinMovimiento.value ? movPin.value : undefined,
+    gastoPayload,
   )
   if (ok) {
     movConcepto.value = ''
     movMonto.value = ''
     movPin.value = ''
+    registrarComoGasto.value = false
   }
 }
 
@@ -273,6 +319,54 @@ async function handleCerrarTurno() {
               placeholder="PIN de supervisor (requerido para cajero)"
               class="min-h-11 w-full rounded-xl border border-amber-700/70 bg-stone-950 px-3 text-sm text-amber-100"
             />
+
+            <div v-if="movTipo === 'retiro'" class="space-y-2 rounded-xl border border-stone-800 bg-stone-950/70 p-3">
+              <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-200">
+                <input
+                  v-model="registrarComoGasto"
+                  type="checkbox"
+                  class="h-4 w-4 rounded border-stone-600 bg-stone-900 text-amber-500"
+                  @change="handleToggleRegistrarComoGasto"
+                />
+                <span>Registrar también como gasto en Finanzas</span>
+              </label>
+
+              <div v-if="registrarComoGasto" class="grid gap-2 pt-1 sm:grid-cols-3">
+                <select
+                  v-model="gastoCategoriaId"
+                  required
+                  aria-label="Categoría de gasto"
+                  class="min-h-10 rounded-xl border border-stone-700 bg-stone-900 px-2.5 text-xs text-stone-100"
+                >
+                  <option :value="null" disabled>Categoría</option>
+                  <option v-for="c in caja.catalogosGasto?.gasto_categorias ?? []" :key="c.id" :value="c.id">
+                    {{ c.nombre }}
+                  </option>
+                </select>
+                <select
+                  v-model="gastoTipoId"
+                  required
+                  aria-label="Tipo de gasto"
+                  class="min-h-10 rounded-xl border border-stone-700 bg-stone-900 px-2.5 text-xs text-stone-100"
+                >
+                  <option :value="null" disabled>Tipo</option>
+                  <option v-for="t in caja.catalogosGasto?.gasto_tipos ?? []" :key="t.id" :value="t.id">
+                    {{ t.nombre }}
+                  </option>
+                </select>
+                <select
+                  v-model="gastoPeriodicidadId"
+                  required
+                  aria-label="Periodicidad de gasto"
+                  class="min-h-10 rounded-xl border border-stone-700 bg-stone-900 px-2.5 text-xs text-stone-100"
+                >
+                  <option :value="null" disabled>Periodicidad</option>
+                  <option v-for="p in caja.catalogosGasto?.periodicidades ?? []" :key="p.id" :value="p.id">
+                    {{ p.nombre }}
+                  </option>
+                </select>
+              </div>
+            </div>
 
             <button
               type="submit"
