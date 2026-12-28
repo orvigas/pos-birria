@@ -4,6 +4,13 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-28
+
+### Added
+- (`TKT-049`) **Asignación equitativa y estado `EN_RUTA` estricto:** nueva tabla `pos.repartidor_estados` (`DISPONIBLE`, `EN_RUTA`, `EN_PAUSA`, `FUERA_TURNO`), `AsignarRepartidorService` (*Least-Loaded + Longest-Idle*), push dirigido al repartidor sugerido con liberación automática por timeout (`reparto.sugerencia_timeout_seg`), bloqueo `409 REPARTO_LIMITE_EN_RUTA` cuando supera `reparto.max_ordenes_activas` (`1`), y selector de repartidor sugerido en `OrdenesView.vue` para evitar auto-asignación accidental del cajero.
+- (`TKT-049`) **ETA dinámico con buffer realista en ruta:** `CalcularEtaRepartoService` usa `duration_sec` de ORS/Redis o velocidad promedio configurable (`22 km/h`) con `buffer_operativo_min`, `holgura_rango_min`, `factor_hora_pico` y hora estimada de llegada en `America/Mexico_City`, enviándola por WhatsApp al iniciar el reparto.
+- (`TKT-049`) **Seguimiento GPS en vivo (PWA + Traccar Client) y rastreo público efímero:** tracking en primer plano (`watchPosition` + `WakeLock` con re-adquisición en `visibilitychange`), endpoint `OsmAnd` (`/api/v1/reparto/osmand`) con `tracking_token` para **Traccar Client**, mapa interno en vivo con **Leaflet + OpenStreetMap** (`MapaRepartoModal.vue`) y ruta pública `/rastreo/:token` en `landing/` que expira automáticamente al entregar o cancelar.
+
 ## [1.14.0] - 2026-12-28
 
 ### Added

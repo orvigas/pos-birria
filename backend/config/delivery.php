@@ -9,6 +9,7 @@ return [
     'max_km' => (float) env('DELIVERY_MAX_KM', 8.0),
     'haversine_factor' => (float) env('DELIVERY_HAVERSINE_FACTOR', 1.30),
     'ors_api_key' => (string) env('DELIVERY_ORS_API_KEY', ''),
+    'tracking_base_url' => (string) env('DELIVERY_TRACKING_BASE_URL', 'https://birriaelmuneco.com'),
     'tiers' => [
         ['max_km' => 2.0, 'fee_mxn' => (string) env('DELIVERY_FEE_2KM', '20.00')],
         ['max_km' => 4.0, 'fee_mxn' => (string) env('DELIVERY_FEE_4KM', '35.00')],

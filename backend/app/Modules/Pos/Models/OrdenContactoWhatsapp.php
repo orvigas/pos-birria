@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $referencias_domicilio
  * @property ?string $maps_url
  * @property ?string $distancia_km
+ * @property ?string $latitud
+ * @property ?string $longitud
  */
 class OrdenContactoWhatsapp extends Model
 {
@@ -45,6 +47,8 @@ class OrdenContactoWhatsapp extends Model
         'referencias_domicilio',
         'maps_url',
         'distancia_km',
+        'latitud',
+        'longitud',
     ];
 
     /** @return array<string, string> */
@@ -54,6 +58,8 @@ class OrdenContactoWhatsapp extends Model
             'orden_id' => 'integer',
             'tiempo_estimado_min' => 'integer',
             'distancia_km' => 'decimal:2',
+            'latitud' => 'decimal:7',
+            'longitud' => 'decimal:7',
             'creado_en' => 'datetime',
             'actualizado_en' => 'datetime',
         ];

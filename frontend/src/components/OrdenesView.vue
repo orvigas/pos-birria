@@ -16,6 +16,7 @@ import {
   X,
 } from '@lucide/vue'
 import ComprobanteViewer from './ComprobanteViewer.vue'
+import MapaRepartoModal from './MapaRepartoModal.vue'
 import WhatsappHandoffDrawer from './WhatsappHandoffDrawer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
@@ -45,12 +46,17 @@ import {
   type PagoInput,
 } from '../stores/ordenes'
 import { useWhatsappHandoffStore } from '../stores/whatsappHandoff'
+import { useRepartoStore } from '../stores/reparto'
 
 const authStore = useAuthStore()
 const ordenesStore = useOrdenesStore()
 const cajaStore = useCajaStore()
 const handoffStore = useWhatsappHandoffStore()
+const repartoStore = useRepartoStore()
 const showHandoffDrawer = ref(false)
+const showMapaReparto = ref(false)
+const ordenAsignandoReparto = ref<OrdenDetalle | null>(null)
+const repartidorSeleccionadoId = ref<number | null>(null)
 
 const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
@@ -273,9 +279,37 @@ function resolveOrdenMapsUrl(orden: OrdenDetalle): string | null {
 }
 
 async function avanzarEstadoOperativo(orden: OrdenDetalle, nuevoEstado: EstadoOperativoOrden): Promise<void> {
+  if (nuevoEstado === 'en_reparto') {
+    await abrirModalAsignarRepartidor(orden)
+    return
+  }
   try {
     const actualizada = await ordenesStore.actualizarEstadoOperativo(orden.id, nuevoEstado)
     mensaje.value = `Orden ${actualizada.folio} actualizada a "${etiquetaEstadoOperativo(actualizada.estado_operativo)}".`
+  } catch {
+    // Error visible en ordenesStore.error
+  }
+}
+
+async function abrirModalAsignarRepartidor(orden: OrdenDetalle): Promise<void> {
+  ordenesStore.error = null
+  ordenAsignandoReparto.value = orden
+  repartidorSeleccionadoId.value = null
+  await repartoStore.cargarDisponibles()
+  const elegible = repartoStore.disponibles.find((r) => r.elegible)
+  repartidorSeleccionadoId.value = elegible?.id ?? null
+}
+
+async function confirmarAsignacionRepartidor(): Promise<void> {
+  if (!ordenAsignandoReparto.value) return
+  try {
+    const actualizada = await ordenesStore.actualizarEstadoOperativo(
+      ordenAsignandoReparto.value.id,
+      'en_reparto',
+      repartidorSeleccionadoId.value,
+    )
+    mensaje.value = `Orden ${actualizada.folio} asignada y en reparto.`
+    ordenAsignandoReparto.value = null
   } catch {
     // Error visible en ordenesStore.error
   }
@@ -425,6 +459,14 @@ async function sincronizarAhora(): Promise<void> {
           >
             {{ handoffStore.handoffsPendientes }}
           </span>
+        </button>
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-sky-200 hover:border-sky-400 cursor-pointer"
+          @click="showMapaReparto = true"
+        >
+          <MapPin class="h-4 w-4 shrink-0" />
+          <span>Mapa Reparto</span>
         </button>
         <button
           type="button"
@@ -1014,6 +1056,59 @@ async function sincronizarAhora(): Promise<void> {
       </div>
       </div>
     </Teleport>
+    <!-- Modal Asignar Repartidor -->
+    <Teleport to="body">
+      <div v-if="ordenAsignandoReparto" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
+          <h3 class="text-base font-bold text-amber-200">Asignar repartidor · {{ ordenAsignandoReparto.folio }}</h3>
+          <p class="text-xs text-stone-400">Selecciona al repartidor (preseleccionado por equidad del turno):</p>
+          <div class="space-y-2 max-h-64 overflow-y-auto">
+            <label
+              v-for="rep in repartoStore.disponibles"
+              :key="rep.id"
+              class="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs cursor-pointer"
+              :class="
+                repartidorSeleccionadoId === rep.id
+                  ? 'border-birria-dorado bg-birria-guinda/40 text-amber-100'
+                  : 'border-stone-800 bg-stone-950 text-stone-200'
+              "
+            >
+              <div class="flex items-center gap-2">
+                <input
+                  v-model="repartidorSeleccionadoId"
+                  type="radio"
+                  :value="rep.id"
+                  :disabled="!rep.elegible"
+                />
+                <span class="font-bold">{{ rep.nombre }}</span>
+              </div>
+              <span class="text-[11px] text-stone-400">{{ rep.estado }} · {{ rep.entregas_turno }} ent.</span>
+            </label>
+            <p v-if="repartoStore.disponibles.length === 0" class="text-xs text-amber-300">
+              No hay repartidores disponibles en este momento.
+            </p>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="ordenAsignandoReparto = null">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              :disabled="ordenesStore.loading || !repartidorSeleccionadoId"
+              class="min-h-11 rounded-xl bg-indigo-700 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+              @click="confirmarAsignacionRepartidor"
+            >
+              Confirmar envío
+            </button>
+          </div>
+          <p v-if="ordenesStore.error" class="rounded-lg border border-red-500/40 bg-red-950/60 px-3 py-2 text-xs text-red-200">
+            {{ ordenesStore.error }}
+          </p>
+        </div>
+      </div>
+    </Teleport>
+
+    <MapaRepartoModal :open="showMapaReparto" @close="showMapaReparto = false" />
     <WhatsappHandoffDrawer :open="showHandoffDrawer" @close="showHandoffDrawer = false" />
   </section>
 </template>

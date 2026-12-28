@@ -1076,7 +1076,7 @@ final readonly class WhatsAppConversationService
             $itemsPayload[] = $entry;
         }
 
-        /** @var ?array{distance_km: float, fee_mxn: string, address: string, maps_url: string} $quote */
+        /** @var ?array{distance_km: float, fee_mxn: string, address: string, maps_url: string, lat?: float, lng?: float} $quote */
         $quote = is_array($session['delivery_quote'] ?? null) ? $session['delivery_quote'] : null;
 
         if ($session['entrega'] === 'DOMICILIO' && $quote !== null && bccomp((string) $quote['fee_mxn'], '0.00', 2) > 0) {
@@ -1116,6 +1116,12 @@ final readonly class WhatsAppConversationService
             : null;
         $mapsUrl = $quote !== null && $quote['maps_url'] !== '' ? $quote['maps_url'] : null;
         $distanciaKm = $quote !== null ? number_format((float) $quote['distance_km'], 2, '.', '') : null;
+        $latitud = ($quote !== null && isset($quote['lat']) && is_numeric($quote['lat']) && (float) $quote['lat'] !== 0.0)
+            ? number_format((float) $quote['lat'], 7, '.', '')
+            : null;
+        $longitud = ($quote !== null && isset($quote['lng']) && is_numeric($quote['lng']) && (float) $quote['lng'] !== 0.0)
+            ? number_format((float) $quote['lng'], 7, '.', '')
+            : null;
 
         $notasParts = ["Canal: WhatsApp ({$entregaLabel})", "Ref pago: {$referenciaPago}"];
         if ($direccionEntrega !== null) {
@@ -1172,6 +1178,8 @@ final readonly class WhatsAppConversationService
                 'referencias_domicilio' => $referenciasDomicilio,
                 'maps_url' => $mapsUrl,
                 'distancia_km' => $distanciaKm,
+                'latitud' => $latitud,
+                'longitud' => $longitud,
             ],
         );
 
