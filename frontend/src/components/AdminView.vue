@@ -49,13 +49,20 @@ const prodCatId = ref<number | null>(null)
 const prodMenuIds = ref<number[]>([])
 const productoGaleria = ref<AdminProducto | null>(null)
 
+const ROLES_DISPONIBLES: Array<{ value: string; label: string }> = [
+  { value: 'cajero', label: 'Cajero' },
+  { value: 'repartidor', label: 'Repartidor' },
+  { value: 'gerente', label: 'Gerente' },
+  { value: 'administrador', label: 'Administrador' },
+]
+
 // Form Usuario
 const usrId = ref<number | undefined>(undefined)
 const usrNombre = ref('')
 const usrEmail = ref('')
 const usrPassword = ref('')
 const usrPin = ref('')
-const usrRol = ref<'administrador' | 'gerente' | 'cajero'>('cajero')
+const usrRoles = ref<string[]>(['cajero'])
 
 onMounted(async () => {
   await catalogo.hidratarDesdeDexie()
@@ -141,7 +148,7 @@ function editarUsuario(u: AdminUsuario): void {
   usrEmail.value = u.email
   usrPassword.value = ''
   usrPin.value = ''
-  usrRol.value = (u.roles[0] as 'administrador' | 'gerente' | 'cajero') ?? 'cajero'
+  usrRoles.value = u.roles.length > 0 ? [...u.roles] : ['cajero']
 }
 
 function limpiarUsuario(): void {
@@ -150,11 +157,21 @@ function limpiarUsuario(): void {
   usrEmail.value = ''
   usrPassword.value = ''
   usrPin.value = ''
-  usrRol.value = 'cajero'
+  usrRoles.value = ['cajero']
+}
+
+function toggleUsrRol(rol: string): void {
+  if (usrRoles.value.includes(rol)) {
+    if (usrRoles.value.length > 1) {
+      usrRoles.value = usrRoles.value.filter((r) => r !== rol)
+    }
+    return
+  }
+  usrRoles.value = [...usrRoles.value, rol]
 }
 
 async function submitUsuario(): Promise<void> {
-  if (!usrNombre.value.trim() || !usrEmail.value.trim()) return
+  if (!usrNombre.value.trim() || !usrEmail.value.trim() || usrRoles.value.length === 0) return
   try {
     await admin.guardarUsuario({
       id: usrId.value,
@@ -162,7 +179,7 @@ async function submitUsuario(): Promise<void> {
       email: usrEmail.value.trim(),
       ...(usrPassword.value ? { password: usrPassword.value } : {}),
       ...(usrPin.value ? { pin: usrPin.value } : {}),
-      rol: usrRol.value,
+      roles: usrRoles.value,
     })
     aviso.value = usrId.value ? 'Usuario actualizado.' : 'Usuario creado.'
     limpiarUsuario()
@@ -329,11 +346,26 @@ async function submitUsuario(): Promise<void> {
         <input v-model="usrEmail" name="usr_email" required type="email" placeholder="Correo electrónico" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
         <input v-model="usrPassword" name="usr_password" :required="!usrId" type="password" placeholder="Contraseña (mín. 8)" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
         <input v-model="usrPin" name="usr_pin" type="password" inputmode="numeric" placeholder="PIN supervisor (4-16 dígitos)" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
-        <select v-model="usrRol" name="usr_rol" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
-          <option value="cajero">Cajero</option>
-          <option value="gerente">Gerente</option>
-          <option value="administrador">Administrador</option>
-        </select>
+        <fieldset class="space-y-1.5 rounded-xl border border-stone-800 bg-stone-950/70 p-3">
+          <legend class="px-1 text-[11px] font-semibold text-stone-400">Roles (mínimo 1)</legend>
+          <div class="grid grid-cols-2 gap-2">
+            <label
+              v-for="r in ROLES_DISPONIBLES"
+              :key="r.value"
+              class="flex min-h-10 items-center gap-2 rounded-lg border px-2.5 text-xs cursor-pointer"
+              :class="usrRoles.includes(r.value) ? 'border-birria-ambar/60 bg-birria-guinda/30 text-amber-100' : 'border-stone-800 bg-stone-900 text-stone-300'"
+            >
+              <input
+                type="checkbox"
+                :value="r.value"
+                :checked="usrRoles.includes(r.value)"
+                class="h-4 w-4 accent-amber-500"
+                @change="toggleUsrRol(r.value)"
+              />
+              <span>{{ r.label }}</span>
+            </label>
+          </div>
+        </fieldset>
         <div class="flex gap-2">
           <button type="submit" :disabled="admin.loading" class="min-h-11 flex-1 rounded-xl bg-birria-guinda text-xs font-bold text-amber-100 cursor-pointer">
             {{ usrId ? 'Guardar Cambios' : 'Crear Usuario' }}

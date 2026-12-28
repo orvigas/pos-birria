@@ -126,6 +126,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('pos')->name('api.v1.pos.')->group(function (): void {
             Route::get('/catalogos', PosCatalogosController::class)->name('catalogos');
+            Route::get('/reparto/ordenes', [OrdenController::class, 'repartoIndex'])->name('reparto.ordenes');
 
             Route::prefix('ordenes')->name('ordenes.')->group(function (): void {
                 Route::get('/', [OrdenController::class, 'index'])->name('index');

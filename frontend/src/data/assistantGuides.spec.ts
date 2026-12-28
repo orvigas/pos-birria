@@ -2,23 +2,29 @@ import { describe, expect, it } from 'vitest'
 import {
   contextualGuides,
   guidesForRole,
-  highestRole,
   searchAssistantGuides,
 } from './assistantGuides'
 
 describe('assistantGuides', () => {
-  it('determina el rol más alto correctamente', () => {
-    expect(highestRole(['cajero'])).toBe('cajero')
-    expect(highestRole(['cajero', 'gerente'])).toBe('gerente')
-    expect(highestRole(['cajero', 'administrador'])).toBe('administrador')
-    expect(highestRole([])).toBe('cajero')
-  })
+  it('filtra guías por multi-rol incluyendo el rol repartidor', () => {
+    const repIds = guidesForRole(['repartidor']).map((g) => g.id)
+    expect(repIds).toContain('entregas-reparto')
+    expect(repIds).toContain('modo-offline')
+    expect(repIds).not.toContain('abrir-turno')
+    expect(repIds).not.toContain('config-envios-banco')
 
-  it('filtra guías según jerarquía de roles', () => {
     const cajeroIds = guidesForRole(['cajero']).map((g) => g.id)
     expect(cajeroIds).toContain('abrir-turno')
+    expect(cajeroIds).toContain('entregas-reparto')
     expect(cajeroIds).not.toContain('inventario-y-compras')
     expect(cajeroIds).not.toContain('config-envios-banco')
+
+    const mixtoIds = guidesForRole(['cajero', 'repartidor']).map((g) => g.id)
+    expect(mixtoIds).toContain('abrir-turno')
+    expect(mixtoIds).toContain('entregas-reparto')
+
+    const defaultIds = guidesForRole([]).map((g) => g.id)
+    expect(defaultIds).toContain('abrir-turno')
 
     const gerenteIds = guidesForRole(['gerente']).map((g) => g.id)
     expect(gerenteIds).toContain('inventario-y-compras')
@@ -37,6 +43,7 @@ describe('assistantGuides', () => {
     expect(cajaGuides.some((g) => g.id === 'abrir-turno')).toBe(true)
     expect(cajaGuides.some((g) => g.id === 'modo-offline')).toBe(true)
     expect(searchAssistantGuides('', 'ordenes', ['cajero']).some((g) => g.id === 'validar-comprobante-wa')).toBe(true)
+    expect(contextualGuides('reparto', ['repartidor']).some((g) => g.id === 'entregas-reparto')).toBe(true)
   })
 
   it('encuentra guías con búsqueda en texto libre y fuzzy matching', () => {

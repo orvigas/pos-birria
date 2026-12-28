@@ -161,6 +161,12 @@ class OrdenResource extends JsonResource
                 'maps_url' => $this->contactoWhatsapp->maps_url,
                 'distancia_km' => $this->contactoWhatsapp->distancia_km !== null ? (string) $this->contactoWhatsapp->distancia_km : null,
             ] : null),
+            'reparto' => $this->whenLoaded('reparto', fn (): ?array => $this->reparto !== null ? [
+                'repartidor_id' => $this->reparto->repartidor_usuario_id,
+                'repartidor_nombre' => $this->reparto->relationLoaded('repartidor') ? $this->reparto->repartidor?->nombre : null,
+                'tomado_en' => $this->reparto->tomado_en->toIso8601String(),
+                'entregado_en' => $this->reparto->entregado_en?->toIso8601String(),
+            ] : null),
             'comprobante_pago' => $ultimoComprobante,
             'tiempo_espera_sugerido' => $tiempoSugerido,
             'links' => $links,

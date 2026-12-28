@@ -162,7 +162,8 @@ export const useAdminStore = defineStore('admin', () => {
     email: string
     password?: string
     pin?: string
-    rol: 'administrador' | 'gerente' | 'cajero'
+    roles?: string[]
+    rol?: 'administrador' | 'gerente' | 'cajero' | 'repartidor'
   }): Promise<void> {
     if (!auth.token) return
     loading.value = true
@@ -170,11 +171,16 @@ export const useAdminStore = defineStore('admin', () => {
     try {
       const url = payload.id ? `/seguridad/usuarios/${payload.id}` : '/seguridad/usuarios'
       const method = payload.id ? 'PUT' : 'POST'
+      const roles = payload.roles?.length
+        ? payload.roles
+        : payload.rol
+          ? [payload.rol]
+          : ['cajero']
       await apiFetch(url, {
         method,
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
-        body: payload,
+        body: { ...payload, roles },
       })
       await cargarUsuarios()
     } catch (err) {

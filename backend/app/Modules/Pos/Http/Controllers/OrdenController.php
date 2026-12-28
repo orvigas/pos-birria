@@ -9,12 +9,16 @@ use App\Modules\Pos\Actions\CancelarItemOrdenAction;
 use App\Modules\Pos\Actions\CancelarOrdenAction;
 use App\Modules\Pos\Actions\CrearOrdenAction;
 use App\Modules\Pos\Actions\RegistrarPagosOrdenAction;
+use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Http\Requests\CancelarOrdenRequest;
 use App\Modules\Pos\Http\Requests\CrearOrdenRequest;
 use App\Modules\Pos\Http\Requests\RegistrarPagosOrdenRequest;
 use App\Modules\Pos\Http\Resources\OrdenResource;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenItem;
+use App\Modules\Pos\Models\OrdenItemComponente;
+use App\Modules\Pos\Models\OrdenItemModificador;
+use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
 use App\Support\Http\PaginationHelper;
@@ -32,7 +36,7 @@ class OrdenController
         }
 
         $query = Orden::query()
-            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago'])
+            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago', 'reparto.repartidor'])
             ->orderByDesc('creado_en')
             ->orderByDesc('id');
 
@@ -118,7 +122,7 @@ class OrdenController
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para consultar órdenes.');
         }
 
-        $orden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago']);
+        $orden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago', 'reparto.repartidor']);
 
         return (new OrdenResource($orden))->response();
     }
@@ -197,5 +201,95 @@ class OrdenController
         $actualizada = $action->execute($usuario, $orden, $validated['estado_operativo']);
 
         return (new OrdenResource($actualizada))->response();
+    }
+
+    public function repartoIndex(Request $request): JsonResponse
+    {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+        if (! $usuario->can('pos.reparto.ver')) {
+            throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para consultar pedidos de reparto.');
+        }
+
+        $query = Orden::query()
+            ->with(['estado', 'items.componentes', 'items.modificadores', 'contactoWhatsapp', 'reparto.repartidor'])
+            ->whereHas('estado', static fn ($q) => $q->where('codigo', 'COBRADA'))
+            ->whereHas('contactoWhatsapp', static fn ($q) => $q->where('tipo_entrega', 'DOMICILIO'))
+            ->whereIn('estado_operativo', [
+                Orden::OPERATIVO_EN_COCINA,
+                Orden::OPERATIVO_LISTA,
+                Orden::OPERATIVO_EN_REPARTO,
+                Orden::OPERATIVO_ENTREGADA,
+            ]);
+
+        $turnoAbierto = TurnoCaja::query()
+            ->where('estado', EstadoTurnoCaja::Abierto)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($turnoAbierto !== null) {
+            $query->where('turno_caja_id', $turnoAbierto->id);
+        } else {
+            $inicioDia = now('America/Mexico_City')->startOfDay()->utc();
+            $finDia = now('America/Mexico_City')->endOfDay()->utc();
+            $query->whereBetween('creado_en', [$inicioDia, $finDia]);
+        }
+
+        $ordenes = $query
+            ->orderByRaw("CASE estado_operativo WHEN 'lista' THEN 1 WHEN 'en_reparto' THEN 2 WHEN 'en_cocina' THEN 3 ELSE 4 END")
+            ->orderByDesc('id')
+            ->get();
+
+        $puedeVerMontos = $usuario->can('pos.ordenes.crear') || $usuario->can('finanzas.ver');
+
+        $data = $ordenes->map(static function (Orden $orden) use ($puedeVerMontos): array {
+            $contacto = $orden->contactoWhatsapp;
+            $reparto = $orden->reparto;
+
+            $item = [
+                'id' => $orden->id,
+                'folio' => $orden->folio,
+                'estado_operativo' => $orden->estado_operativo ?: Orden::OPERATIVO_EN_COCINA,
+                'cliente' => ($orden->referencia_cliente !== null && $orden->referencia_cliente !== '')
+                    ? $orden->referencia_cliente
+                    : ($contacto?->nombre_perfil ?: 'Cliente'),
+                'telefono' => $contacto?->wa_id,
+                'direccion_entrega' => $contacto?->direccion_entrega,
+                'referencias_domicilio' => $contacto?->referencias_domicilio,
+                'maps_url' => $contacto?->maps_url,
+                'distancia_km' => $contacto?->distancia_km !== null ? (string) $contacto->distancia_km : null,
+                'notas' => $orden->notas,
+                'pagado' => true,
+                'creado_en' => $orden->creado_en->toIso8601String(),
+                'cobrado_en' => $orden->cobrado_en?->toIso8601String(),
+                'productos' => $orden->items->map(static fn (OrdenItem $i): array => [
+                    'id' => $i->id,
+                    'nombre_snapshot' => $i->nombre_snapshot,
+                    'cantidad' => $i->cantidad,
+                    'notas' => $i->notas,
+                    'componentes' => $i->componentes->map(static fn (OrdenItemComponente $c): array => [
+                        'nombre_snapshot' => $c->nombre_snapshot,
+                        'cantidad' => $c->cantidad,
+                    ])->values()->all(),
+                    'modificadores' => $i->modificadores->map(static fn (OrdenItemModificador $m): array => [
+                        'nombre_snapshot' => $m->nombre_snapshot,
+                    ])->values()->all(),
+                ])->values()->all(),
+                'reparto' => $reparto !== null ? [
+                    'repartidor_id' => $reparto->repartidor_usuario_id,
+                    'repartidor_nombre' => $reparto->relationLoaded('repartidor') ? $reparto->repartidor?->nombre : null,
+                    'tomado_en' => $reparto->tomado_en->toIso8601String(),
+                    'entregado_en' => $reparto->entregado_en?->toIso8601String(),
+                ] : null,
+            ];
+
+            if ($puedeVerMontos) {
+                $item['total_mxn'] = (string) $orden->total_mxn;
+            }
+
+            return $item;
+        })->values()->all();
+
+        return response()->json(['data' => $data]);
     }
 }
