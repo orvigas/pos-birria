@@ -145,10 +145,7 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                         $sugerido ??= $this->asignarRepartidor->sugerirEquitativo($locked->turno_caja_id);
 
                         if ($sugerido === null) {
-                            $hayRepartidoresConfigurados = Usuario::query()
-                                ->activos()
-                                ->permission('pos.reparto.ver')
-                                ->exists();
+                            $hayRepartidoresConfigurados = $this->asignarRepartidor->listarConMetricas($locked->turno_caja_id) !== [];
 
                             if ($hayRepartidoresConfigurados) {
                                 throw new DomainProblemException(
