@@ -62,10 +62,11 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-045](./TKT-045-handoff-drawer-zindex.md) | Fix Superposición del Botón `? Ayuda` sobre Chat Handoff en PC | Fase 1.5 | Publicado (`v1.13.0`) |
 | [TKT-046](./TKT-046-multi-rol-y-rol-repartidor.md) | Multi-Rol por Usuario + Nuevo Rol `repartidor` + Vista Móvil Reparto + Web Push Segmentado | Fase 1.5 | Publicado (`v1.13.0`) |
 | [TKT-047](./TKT-047-cierre-anticipado-y-excepciones.md) | Cierre Anticipado de Turno + Calendar Overrides (Bot WhatsApp, POS y Landing) | Fase 1.5 | Publicado (`v1.13.0`) |
-| [TKT-048](./TKT-048-proteccion-datos-gastos-caja-entrega.md) | Protección de Datos, Zona Horaria, Gastos desde Caja y Entrega WhatsApp | Fase 1.5 / Fase 3 | En QA |
-| [TKT-049](./TKT-049-reparto-equitativo-eta-tracking.md) | Reparto Equitativo, ETA Dinámico y Seguimiento de Ruta | Fase 1.5 | En QA |
-| [TKT-050](./TKT-050-consolidacion-molotes-promos-landing.md) | Consolidación de Migraciones, Catálogo de Molotes, Promociones y Logo en Landing | Fase 1.5 | En QA |
-| [TKT-051](./TKT-051-upsell-combos-rentabilidad.md) | Rentabilidad en Combo #25 y Reglas de Upselling para Combos sin Bebida | Fase 1.5 | En QA |
+| [TKT-048](./TKT-048-proteccion-datos-gastos-caja-entrega.md) | Protección de Datos, Zona Horaria, Gastos desde Caja y Entrega WhatsApp | Fase 1.5 / Fase 3 | Publicado (`v1.14.0`) |
+| [TKT-049](./TKT-049-reparto-equitativo-eta-tracking.md) | Reparto Equitativo, ETA Dinámico y Seguimiento de Ruta | Fase 1.5 | Publicado (`v1.15.0`) |
+| [TKT-050](./TKT-050-consolidacion-molotes-promos-landing.md) | Consolidación de Migraciones, Catálogo de Molotes, Promociones y Logo en Landing | Fase 1.5 | Publicado (`v1.16.0`) |
+| [TKT-051](./TKT-051-upsell-combos-rentabilidad.md) | Rentabilidad en Combo #25 y Reglas de Upselling para Combos sin Bebida | Fase 1.5 | Publicado (`v1.17.0`) |
+| [TKT-052](./TKT-052-facebook-feed-meta-publicacion.md) | Integración con Facebook / Meta Graph API v26.0, Publicación desde POS y Redes Sociales en Landing | Fase 1.5 | Publicado (`v1.18.0`) |
 
 ---
 

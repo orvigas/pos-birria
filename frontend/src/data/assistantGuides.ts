@@ -399,6 +399,20 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     ],
   },
   {
+    id: 'publicar-facebook-redes',
+    title: 'Publicar promociones en Facebook y configurar redes sociales',
+    summary: 'Publica avisos o platillos directo a la Página oficial de Facebook desde Admin y administra los enlaces de Facebook e Instagram.',
+    tab: 'admin',
+    roles: ['gerente', 'administrador'],
+    keywords: ['facebook', 'instagram', 'meta', 'redes', 'sociales', 'publicar', 'promocion', 'promoción', 'feed', 'landing', 'post'],
+    steps: [
+      'En Admin → Productos y Precios, pulsa "Publicar en Facebook" (o "Facebook" en la fila de cualquier producto/promoción para precargar nombre, precio, descripción y foto).',
+      'Edita el texto, verifica la vista previa y la URL https:// de imagen (opcional) y pulsa "Publicar en Facebook".',
+      'Al confirmarse, el sistema limpia la caché del feed público y muestra el enlace directo al post en Facebook.',
+      'Solo Administrador: en Admin → Configuración (bloque Datos del Negocio) puedes editar las URLs públicas https:// de "Página de Facebook" y "Perfil de Instagram" que aparecen en la Landing Pública.',
+    ],
+  },
+  {
     id: 'correo-corporativo',
     title: 'Acceder al correo corporativo (@birriaelmuneco.com)',
     summary: 'Consulta tu buzón desde el webmail o configúralo en tu celular.',

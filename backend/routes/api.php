@@ -19,6 +19,8 @@ use App\Modules\Finanzas\Http\Controllers\MermaController;
 use App\Modules\Finanzas\Http\Controllers\ReporteFinancieroController;
 use App\Modules\Inventario\Http\Controllers\InsumoController;
 use App\Modules\Inventario\Http\Controllers\InventarioCatalogoController;
+use App\Modules\Meta\Http\Controllers\FacebookAdminController;
+use App\Modules\Meta\Http\Controllers\FacebookFeedPublicoController;
 use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
 use App\Modules\Pos\Http\Controllers\OrdenComprobanteController;
 use App\Modules\Pos\Http\Controllers\OrdenController;
@@ -44,6 +46,9 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/publico/configuracion', ConfiguracionPublicaController::class)
         ->middleware('throttle:publico')
         ->name('api.v1.publico.configuracion');
+    Route::get('/publico/facebook-feed', FacebookFeedPublicoController::class)
+        ->middleware('throttle:publico')
+        ->name('api.v1.publico.facebook-feed');
     Route::get('/publico/rastreo/{token}', [RepartoController::class, 'rastreoPublico'])
         ->middleware('throttle:publico')
         ->name('api.v1.publico.rastreo');
@@ -217,6 +222,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/{conversacion}/tomar', [WhatsAppHandoffController::class, 'tomar'])->name('tomar');
             Route::post('/{conversacion}/mensajes', [WhatsAppHandoffController::class, 'responder'])->name('responder');
             Route::post('/{conversacion}/resolver', [WhatsAppHandoffController::class, 'resolver'])->name('resolver');
+        });
+
+        Route::prefix('admin/facebook')->middleware('can:catalogo.gestionar')->name('api.v1.admin.facebook.')->group(function (): void {
+            Route::get('/estado', [FacebookAdminController::class, 'estado'])->name('estado');
+            Route::post('/publicar', [FacebookAdminController::class, 'publicar'])->name('publicar');
         });
 
         Route::post('/sistema/errores-criticos', ClienteErrorCriticoController::class)
