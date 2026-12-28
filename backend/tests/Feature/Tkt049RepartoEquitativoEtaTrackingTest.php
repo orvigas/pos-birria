@@ -297,7 +297,12 @@ final class Tkt049RepartoEquitativoEtaTrackingTest extends TestCase
         $this->assertNotSame($this->cajero->id, $reparto->repartidor_usuario_id);
 
         // Si no hay repartidores disponibles y no se envía repartidor_usuario_id, devuelve 422
-        RepartidorEstado::query()->update(['estado' => RepartidorEstado::ESTADO_FUERA_TURNO]);
+        foreach ([$this->repA, $this->repB, $this->repC, $this->repD] as $rep) {
+            RepartidorEstado::query()->updateOrCreate(
+                ['usuario_id' => $rep->id],
+                ['estado' => RepartidorEstado::ESTADO_FUERA_TURNO, 'actualizado_en' => now()],
+            );
+        }
         $ordenSinRep = $this->crearOrdenDomicilio(Orden::OPERATIVO_LISTA);
 
         $this->actingAs($this->cajero, 'sanctum')
