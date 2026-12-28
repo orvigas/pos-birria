@@ -259,7 +259,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
       'Abre Admin → Finanzas.',
       'Para merma: elige insumo o producto preparado (explota receta) y el motivo.',
       'Para gasto: selecciona categoría, tipo (fijo/variable) y monto.',
-      'Si se pagó desde caja abierta, marca el retiro de caja para cuadrar el arqueo.',
+      'Si se pagó desde caja abierta, marca el retiro de caja (o desde Caja → Retiro activa "Registrar también como gasto en Finanzas" con PIN) para cuadrar el arqueo sin duplicar.',
     ],
   },
   {

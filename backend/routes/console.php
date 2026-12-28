@@ -13,7 +13,8 @@ Artisan::command('inspire', function () {
 Schedule::command('pos:purgar-comprobantes')
     ->weekly()
     ->sundays()
-    ->at('04:00');
+    ->at('04:00')
+    ->timezone('America/Mexico_City');
 
 Schedule::command('pos:procesar-outbox-inventario --limit=100')
     ->everyMinute()

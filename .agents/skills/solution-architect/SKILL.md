@@ -16,9 +16,10 @@ Actúa como **Arquitecto de Software** responsable de mantener la integridad mod
 1. **Validar independencia modular:**
    - Verifica que Fase 1 (`seguridad`, `catalogo`, `pos`, `auditoria`) nunca dependa de tablas de Fase 2 o Fase 3.
    - Usa `pos.outbox_events` para comunicar eventos entre módulos de fases distintas.
-2. **Validar Quinta Forma Normal (5FN):**
+2. **Validar Quinta Forma Normal (5FN) y Preservación de Datos:**
    - Evita tablas ternarias con dependencias de unión no triviales, FKs anulables dispersas (usa tablas puente 1:1) y texto libre donde corresponda catálogo.
    - Respeta `catalogo.productos` como identidad única atómica.
+   - Garantiza que todo cambio de esquema siga **Expand → Backfill idempotente → Contract** sin pérdida de datos en producción.
 3. **Definir diseño técnico:**
    - Cambios SQL / migraciones Laravel por esquema.
    - Endpoints REST (`/api/v1/...`), payloads, validaciones e idempotencia (`client_uuid`).

@@ -26,6 +26,7 @@ import {
 } from '../services/reportes'
 import { useAuthStore } from '../stores/auth'
 import { useSystemStore } from '../stores/system'
+import { fechaHoyMexicoCity, inicioMesMexicoCity, restarDiasMexicoCity } from '../utils/fechaMexicoCity'
 
 interface ResumenFinanciero {
   periodo: { desde: string; hasta: string }
@@ -50,12 +51,8 @@ interface ResumenFinanciero {
 const auth = useAuthStore()
 const system = useSystemStore()
 
-const hoy = new Date()
-const pad = (n: number) => String(n).padStart(2, '0')
-const fmtDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
-const desde = ref(fmtDate(new Date(hoy.getFullYear(), hoy.getMonth(), 1)))
-const hasta = ref(fmtDate(hoy))
+const desde = ref(inicioMesMexicoCity())
+const hasta = ref(fechaHoyMexicoCity())
 const resumen = ref<ResumenFinanciero | null>(null)
 const loading = ref(false)
 const descargando = ref<string | null>(null)
@@ -98,15 +95,13 @@ onMounted(() => {
 
 function aplicarRango(tipo: 'hoy' | '7d' | 'mes'): void {
   const now = new Date()
-  hasta.value = fmtDate(now)
+  hasta.value = fechaHoyMexicoCity(now)
   if (tipo === 'hoy') {
-    desde.value = fmtDate(now)
+    desde.value = fechaHoyMexicoCity(now)
   } else if (tipo === '7d') {
-    const start = new Date(now)
-    start.setDate(now.getDate() - 6)
-    desde.value = fmtDate(start)
+    desde.value = restarDiasMexicoCity(6, now)
   } else {
-    desde.value = fmtDate(new Date(now.getFullYear(), now.getMonth(), 1))
+    desde.value = inicioMesMexicoCity(now)
   }
   void cargarResumen()
 }

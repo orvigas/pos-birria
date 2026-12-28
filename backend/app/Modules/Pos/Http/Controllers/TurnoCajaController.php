@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Pos\Http\Controllers;
 
+use App\Modules\Finanzas\Models\GastoCategoria;
+use App\Modules\Finanzas\Models\GastoTipo;
+use App\Modules\Finanzas\Models\Periodicidad;
 use App\Modules\Pos\Actions\AbrirTurnoCajaAction;
 use App\Modules\Pos\Actions\CalcularResumenTurnoAction;
 use App\Modules\Pos\Actions\CerrarTurnoCajaAction;
@@ -170,6 +173,10 @@ final readonly class TurnoCajaController
             concepto: (string) $request->string('concepto'),
             montoMxn: number_format((float) $request->input('monto_mxn'), 2, '.', ''),
             pinAutorizacion: $request->filled('pin_autorizacion') ? (string) $request->string('pin_autorizacion') : null,
+            registrarComoGasto: $request->boolean('registrar_como_gasto'),
+            gastoCategoriaId: $request->filled('gasto_categoria_id') ? $request->integer('gasto_categoria_id') : null,
+            gastoTipoId: $request->filled('gasto_tipo_id') ? $request->integer('gasto_tipo_id') : null,
+            periodicidadId: $request->filled('periodicidad_id') ? $request->integer('periodicidad_id') : null,
         );
 
         return response()
@@ -203,6 +210,52 @@ final readonly class TurnoCajaController
         return response()->json([
             'data' => new TurnoCajaResource($cerrado, $calcularResumen->execute($cerrado)),
         ]);
+    }
+
+    public function catalogosGasto(Request $request): JsonResponse
+    {
+        /** @var ?Usuario $usuario */
+        $usuario = $request->user();
+        if ($usuario === null || ! $usuario->hasAnyPermission(['pos.turno.abrir', 'pos.caja.abrir', 'pos.caja.movimientos', 'pos.ordenes.crear', 'finanzas.ver'])) {
+            throw new DomainProblemException(
+                status: 403,
+                errorCode: 'PERMISO_DENEGADO',
+                detail: 'No tienes permiso para consultar catálogos de gasto en caja.',
+            );
+        }
+
+        return response()->json([
+            'data' => [
+                'gasto_categorias' => GastoCategoria::query()
+                    ->orderBy('nombre')
+                    ->get()
+                    ->map(static fn (GastoCategoria $c): array => [
+                        'id' => $c->id,
+                        'nombre' => $c->nombre,
+                    ])
+                    ->values()
+                    ->all(),
+                'gasto_tipos' => GastoTipo::query()
+                    ->orderBy('nombre')
+                    ->get()
+                    ->map(static fn (GastoTipo $t): array => [
+                        'id' => $t->id,
+                        'nombre' => $t->nombre,
+                    ])
+                    ->values()
+                    ->all(),
+                'periodicidades' => Periodicidad::query()
+                    ->orderBy('id')
+                    ->get()
+                    ->map(static fn (Periodicidad $p): array => [
+                        'id' => $p->id,
+                        'nombre' => $p->nombre,
+                        'dias_equivalentes' => $p->dias_equivalentes,
+                    ])
+                    ->values()
+                    ->all(),
+            ],
+        ])->header('Cache-Control', 'private, no-cache');
     }
 
     private function assertCanViewCaja(Request $request): void

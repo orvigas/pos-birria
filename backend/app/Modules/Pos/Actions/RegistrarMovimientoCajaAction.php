@@ -7,9 +7,12 @@ namespace App\Modules\Pos\Actions;
 use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
+use App\Modules\Finanzas\Actions\RegistrarGastoAction;
+use App\Modules\Finanzas\Models\GastoCajaMovimiento;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Enums\TipoCajaMovimiento;
 use App\Modules\Pos\Models\CajaMovimiento;
+use App\Modules\Pos\Models\MetodoPago;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
@@ -21,6 +24,7 @@ final readonly class RegistrarMovimientoCajaAction
     public function __construct(
         private VerificarPinAutorizacionAction $verificarPin,
         private AuditContextResolver $contextResolver,
+        private RegistrarGastoAction $registrarGasto,
     ) {}
 
     public function execute(
@@ -30,7 +34,12 @@ final readonly class RegistrarMovimientoCajaAction
         string $concepto,
         string $montoMxn,
         ?string $pinAutorizacion = null,
+        bool $registrarComoGasto = false,
+        ?int $gastoCategoriaId = null,
+        ?int $gastoTipoId = null,
+        ?int $periodicidadId = null,
     ): CajaMovimiento {
+        $autorizador = null;
         $autorizadorId = null;
 
         if (! $usuario->can('pos.caja.movimientos')) {
@@ -42,7 +51,33 @@ final readonly class RegistrarMovimientoCajaAction
             $autorizadorId = $autorizador->id;
         }
 
-        return DB::transaction(function () use ($usuario, $turno, $tipo, $concepto, $montoMxn, $autorizadorId): CajaMovimiento {
+        if ($registrarComoGasto) {
+            if ($tipo !== TipoCajaMovimiento::Retiro) {
+                throw new DomainProblemException(422, 'GASTO_SOLO_RETIRO', 'Solo los retiros de caja pueden registrarse como gasto en Finanzas.');
+            }
+
+            $puedeRegistrarGasto = $usuario->can('finanzas.gestionar') || ($autorizador?->can('finanzas.gestionar') ?? false);
+            if (! $puedeRegistrarGasto) {
+                throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'Se requiere permiso de supervisor (finanzas.gestionar) para registrar el retiro como gasto.');
+            }
+
+            if ($gastoCategoriaId === null || $gastoTipoId === null || $periodicidadId === null) {
+                throw new DomainProblemException(422, 'CATALOGOS_GASTO_REQUERIDOS', 'Categoría, tipo y periodicidad son obligatorios al registrar el retiro como gasto.');
+            }
+        }
+
+        return DB::transaction(function () use (
+            $usuario,
+            $turno,
+            $tipo,
+            $concepto,
+            $montoMxn,
+            $autorizadorId,
+            $registrarComoGasto,
+            $gastoCategoriaId,
+            $gastoTipoId,
+            $periodicidadId,
+        ): CajaMovimiento {
             /** @var TurnoCaja $lockedTurno */
             $lockedTurno = TurnoCaja::query()->lockForUpdate()->findOrFail($turno->id);
 
@@ -57,6 +92,31 @@ final readonly class RegistrarMovimientoCajaAction
                 'concepto' => $concepto,
                 'monto_mxn' => $montoMxn,
             ]);
+
+            $gastoId = null;
+            if ($registrarComoGasto && $gastoCategoriaId !== null && $gastoTipoId !== null && $periodicidadId !== null) {
+                $efectivo = MetodoPago::query()->where('codigo', 'EFECTIVO')->firstOrFail();
+                $gasto = $this->registrarGasto->execute(
+                    datos: [
+                        'fecha' => now('America/Mexico_City')->toDateString(),
+                        'concepto' => $concepto,
+                        'categoria_id' => $gastoCategoriaId,
+                        'tipo_gasto_id' => $gastoTipoId,
+                        'periodicidad_id' => $periodicidadId,
+                        'metodo_pago_id' => $efectivo->id,
+                        'monto_mxn' => $montoMxn,
+                        'notas' => "Registrado desde retiro en caja (turno #{$lockedTurno->id})",
+                    ],
+                    usuarioId: $usuario->id,
+                    pagadoDeCaja: false,
+                );
+
+                GastoCajaMovimiento::query()->create([
+                    'gasto_id' => $gasto->id,
+                    'caja_movimiento_id' => $movimiento->id,
+                ]);
+                $gastoId = $gasto->id;
+            }
 
             $ctx = $this->contextResolver->resolve();
             AuditLog::query()->create([
@@ -76,6 +136,7 @@ final readonly class RegistrarMovimientoCajaAction
                     'concepto' => $concepto,
                     'monto_mxn' => $montoMxn,
                     'autorizado_por_id' => $autorizadorId ?? $usuario->id,
+                    'gasto_id' => $gastoId,
                 ],
                 'ip_address' => $ctx['ip_address'],
                 'user_agent' => $ctx['user_agent'],
