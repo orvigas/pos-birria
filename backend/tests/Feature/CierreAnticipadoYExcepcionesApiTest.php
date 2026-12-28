@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\HorarioExcepcion;
 use App\Modules\Catalogo\Services\ServicioEstadoService;
