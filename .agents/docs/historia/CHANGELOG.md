@@ -2,7 +2,7 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.18.0] - 2026-12-28
 
 ### Added
 - (`TKT-052`) **Integración con Facebook / Meta Graph API v26.0 + Redes Sociales en Landing y POS:**
@@ -10,6 +10,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
   - **Configuración pública segura (`configuracion.parametros`):** migración aditiva idempotente `2026_12_28_000005_agregar_redes_sociales_configuracion.php` + `DatabaseSeeder` agregando `negocio.facebook_url` y `negocio.instagram_url` (`TipoParametro::Url`, `es_publico = true`) y validación estricta de esquema `https://` en `ConfiguracionAdminController`.
   - **POS PWA (`frontend/`):** servicio `facebook.ts` y modal `PublicarFacebookModal.vue` accesibles desde `Admin → Productos y Precios` (botón principal y precarga rápida por producto/promoción con vista previa).
   - **Landing Pública (`landing/`):** sección nativa **"En Facebook"** (`#facebook`) con tarjetas del feed, acciones sociales (**Seguir en Facebook**, **Déjanos una reseña** y **Compartir** vía Web Share API / `sharer.php`) y enlaces a **Facebook** e **Instagram** en `#ubicacion` y pie de página.
+
+### Changed
+- **Catálogo y Landing (`quesabirria.webp` + 26 fotos comerciales):** actualizada la descripción de Quesabirria a **queso asadero**, importadas 26 fotografías comerciales del menú en `backend/database/seeders/media/productos/seed/` y reemplazada la fotografía de la sección **Nuestra Birria** (`landing/public/img/quesabirria.webp?v=2`) con cache-busting para reflejarse de inmediato en navegadores.
 
 ## [1.17.0] - 2026-12-28
 

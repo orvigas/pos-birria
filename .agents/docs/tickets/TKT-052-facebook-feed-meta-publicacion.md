@@ -1,6 +1,6 @@
 # TKT-052: Integración con Facebook / Meta Graph API v26.0, Publicación desde POS y Redes Sociales en Landing
 
-- **Estado:** En QA
+- **Estado:** Completado (`v1.18.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** meta | configuracion | catalogo | auditoria | pos | landing
 - **Solicitado / Validado:** 2026-12-28

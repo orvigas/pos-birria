@@ -458,7 +458,7 @@ onMounted(async () => {
             Cada olla se prepara a fuego lento con chiles secos tatemados y especias tradicionales. Ya sea en taco suave, quesabirria dorada al comal o consomé recién servido, cuidamos cada porción para que disfrutes el auténtico sazón de Birriería El Muñeco.
           </p>
         </div>
-        <img src="/img/quesabirria.webp" alt="Quesabirrias doradas al comal" class="h-72 w-full rounded-2xl object-cover ring-1 ring-amber-400/30" />
+        <img src="/img/quesabirria.webp?v=2" alt="Quesabirrias doradas al comal" class="h-72 w-full rounded-2xl object-cover ring-1 ring-amber-400/30" />
       </div>
     </section>
 
