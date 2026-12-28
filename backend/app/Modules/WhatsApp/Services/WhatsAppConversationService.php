@@ -1116,10 +1116,10 @@ final readonly class WhatsAppConversationService
             : null;
         $mapsUrl = $quote !== null && $quote['maps_url'] !== '' ? $quote['maps_url'] : null;
         $distanciaKm = $quote !== null ? number_format((float) $quote['distance_km'], 2, '.', '') : null;
-        $latitud = ($quote !== null && isset($quote['lat']) && is_numeric($quote['lat']) && (float) $quote['lat'] !== 0.0)
+        $latitud = ($quote !== null && (float) $quote['lat'] !== 0.0)
             ? number_format((float) $quote['lat'], 7, '.', '')
             : null;
-        $longitud = ($quote !== null && isset($quote['lng']) && is_numeric($quote['lng']) && (float) $quote['lng'] !== 0.0)
+        $longitud = ($quote !== null && (float) $quote['lng'] !== 0.0)
             ? number_format((float) $quote['lng'], 7, '.', '')
             : null;
 

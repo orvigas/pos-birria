@@ -99,12 +99,11 @@ final readonly class AsignarRepartidorService
 
         $rows = [];
         foreach ($usuarios as $usuario) {
-            /** @var ?RepartidorEstado $estadoRow */
             $estadoRow = $estados->get($usuario->id);
-            $estado = $estadoRow?->estado ?? RepartidorEstado::ESTADO_DISPONIBLE;
+            $estado = $estadoRow instanceof RepartidorEstado ? $estadoRow->estado : RepartidorEstado::ESTADO_DISPONIBLE;
             $activas = (int) ($activasPorUsuario->get($usuario->id) ?? 0);
             $entregasTurno = (int) ($entregasTurnoPorUsuario->get($usuario->id) ?? 0);
-            $disponibleDesde = $estadoRow?->disponible_desde ?? $usuario->creado_en ?? now();
+            $disponibleDesde = ($estadoRow instanceof RepartidorEstado ? $estadoRow->disponible_desde : null) ?? $usuario->creado_en ?? now();
 
             $elegible = $estado === RepartidorEstado::ESTADO_DISPONIBLE
                 && $activas < $maxActivas;

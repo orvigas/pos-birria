@@ -183,14 +183,14 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                 }
 
                 $etaInfo = $this->calcularEta->calcular($locked, $targetRepartidorId);
-                $rutaToken = $repartoExistente?->ruta_token ?? (string) Str::uuid();
+                $rutaToken = ($repartoExistente !== null ? $repartoExistente->ruta_token : null) ?? (string) Str::uuid();
                 $ahora = now();
 
                 OrdenReparto::query()->updateOrCreate(
                     ['orden_id' => $locked->id],
                     [
                         'repartidor_usuario_id' => $targetRepartidorId,
-                        'tomado_en' => $repartoExistente?->tomado_en ?? $ahora,
+                        'tomado_en' => ($repartoExistente !== null ? $repartoExistente->tomado_en : null) ?? $ahora,
                         'asignado_por_usuario_id' => $usuario->id,
                         'asignado_en' => $ahora,
                         'eta_min_minutos' => $etaInfo['eta_min'],
@@ -296,19 +296,15 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                         default => "✅ *¡Tu pedido {$locked->folio} está listo para recoger!*\n📍 Te esperamos en *{$direccion}*.",
                     };
                 } elseif ($nuevoEstado === Orden::OPERATIVO_EN_REPARTO) {
-                    if ($etaInfo !== null && $rutaToken !== null) {
-                        $horaEstimada = $etaInfo['eta_estimada_en']
-                            ->copy()
-                            ->setTimezone('America/Mexico_City')
-                            ->format('H:i');
-                        $baseUrl = rtrim((string) config('delivery.tracking_base_url', 'https://birriaelmuneco.com'), '/');
-                        $linkRastreo = "{$baseUrl}/rastreo/{$rutaToken}";
-                        $mensaje = "🛵 *¡Tu pedido {$locked->folio} va en camino!*\n"
-                            ."Llegará en aprox. *{$etaInfo['eta_min']} a {$etaInfo['eta_max']} min* (alrededor de las *{$horaEstimada}*).\n"
-                            ."📍 Sigue tu pedido en vivo: {$linkRastreo}";
-                    } else {
-                        $mensaje = "🛵 *¡Tu pedido {$locked->folio} va en camino!*\nNuestro repartidor ya salió hacia tu domicilio. Por favor mantente atento.";
-                    }
+                    $horaEstimada = $etaInfo['eta_estimada_en']
+                        ->copy()
+                        ->setTimezone('America/Mexico_City')
+                        ->format('H:i');
+                    $baseUrl = rtrim((string) config('delivery.tracking_base_url', 'https://birriaelmuneco.com'), '/');
+                    $linkRastreo = "{$baseUrl}/rastreo/{$rutaToken}";
+                    $mensaje = "🛵 *¡Tu pedido {$locked->folio} va en camino!*\n"
+                        ."Llegará en aprox. *{$etaInfo['eta_min']} a {$etaInfo['eta_max']} min* (alrededor de las *{$horaEstimada}*).\n"
+                        ."📍 Sigue tu pedido en vivo: {$linkRastreo}";
                 } elseif ($esDomicilio) {
                     $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
                     $mensaje = "✅ ¡Tu pedido *{$locked->folio}* fue entregado con éxito! Gracias por tu compra en *{$negocio}*. ¡Que lo disfrutes!";
