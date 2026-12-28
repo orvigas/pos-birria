@@ -94,7 +94,7 @@ final readonly class RegistrarMovimientoCajaAction
             ]);
 
             $gastoId = null;
-            if ($registrarComoGasto && $gastoCategoriaId !== null && $gastoTipoId !== null && $periodicidadId !== null) {
+            if ($registrarComoGasto) {
                 $efectivo = MetodoPago::query()->where('codigo', 'EFECTIVO')->firstOrFail();
                 $gasto = $this->registrarGasto->execute(
                     datos: [

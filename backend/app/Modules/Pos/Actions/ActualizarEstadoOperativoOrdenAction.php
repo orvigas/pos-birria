@@ -175,7 +175,7 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                     };
                 } elseif ($nuevoEstado === Orden::OPERATIVO_EN_REPARTO) {
                     $mensaje = "🛵 *¡Tu pedido {$locked->folio} va en camino!*\nNuestro repartidor ya salió hacia tu domicilio. Por favor mantente atento.";
-                } elseif ($nuevoEstado === Orden::OPERATIVO_ENTREGADA && $esDomicilio) {
+                } elseif ($esDomicilio) {
                     $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
                     $mensaje = "✅ ¡Tu pedido *{$locked->folio}* fue entregado con éxito! Gracias por tu compra en *{$negocio}*. ¡Que lo disfrutes!";
                 }
