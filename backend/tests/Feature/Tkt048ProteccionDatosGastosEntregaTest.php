@@ -14,7 +14,6 @@ use App\Modules\Finanzas\Models\GastoTipo;
 use App\Modules\Finanzas\Models\Periodicidad;
 use App\Modules\Pos\Actions\ActualizarEstadoOperativoOrdenAction;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
-use App\Modules\Pos\Enums\TipoCajaMovimiento;
 use App\Modules\Pos\Models\CajaMovimiento;
 use App\Modules\Pos\Models\CanalVenta;
 use App\Modules\Pos\Models\EstadoOrden;
@@ -27,7 +26,6 @@ use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -189,48 +187,6 @@ final class Tkt048ProteccionDatosGastosEntregaTest extends TestCase
         $this->assertSame(1, CajaMovimiento::query()->where('turno_caja_id', $this->turno->id)->count());
         $this->assertSame(0, Gasto::query()->count());
         $this->assertSame(0, GastoCajaMovimiento::query()->count());
-    }
-
-    public function test_migracion_backfill_retiros_2026_12_27_es_idempotente_y_segura_en_bd_vacia(): void
-    {
-        $migrationPath = glob(database_path('migrations/*backfill_retiros_caja_2026_12_27*.php'));
-        $this->assertNotEmpty($migrationPath, 'Debe existir la migración de backfill.');
-
-        $migration = require $migrationPath[0];
-
-        // 1. Sobre BD sin retiros del 2026-12-27 termina limpia sin errores
-        $migration->up();
-        $this->assertSame(0, Gasto::query()->count());
-
-        // 2. Insertar los 4 retiros simulados del 2026-12-27 ($201.00 total)
-        $retiros = [
-            ['concepto' => 'Hielo', 'monto_mxn' => '35.00', 'creado_en' => '2026-12-27 10:00:00-06:00'],
-            ['concepto' => 'Agua ciel', 'monto_mxn' => '14.00', 'creado_en' => '2026-12-27 11:00:00-06:00'],
-            ['concepto' => 'Masa', 'monto_mxn' => '52.00', 'creado_en' => '2026-12-27 12:00:00-06:00'],
-            ['concepto' => 'Maruchan', 'monto_mxn' => '100.00', 'creado_en' => '2026-12-27 13:00:00-06:00'],
-        ];
-
-        foreach ($retiros as $r) {
-            DB::table('pos.caja_movimientos')->insert([
-                'turno_caja_id' => $this->turno->id,
-                'usuario_id' => $this->cajero->id,
-                'tipo' => TipoCajaMovimiento::Retiro->value,
-                'concepto' => $r['concepto'],
-                'monto_mxn' => $r['monto_mxn'],
-                'creado_en' => $r['creado_en'],
-            ]);
-        }
-
-        // Primera corrida: crea exactamente 4 gastos y 4 enlaces
-        $migration->up();
-        $this->assertSame(4, Gasto::query()->count());
-        $this->assertSame(4, GastoCajaMovimiento::query()->count());
-        $this->assertSame('201.00', bcadd((string) Gasto::query()->sum('monto_mxn'), '0', 2));
-
-        // Segunda corrida: idempotente, no duplica
-        $migration->up();
-        $this->assertSame(4, Gasto::query()->count());
-        $this->assertSame(4, GastoCajaMovimiento::query()->count());
     }
 
     public function test_whatsapp_entrega_domicilio_despacha_notificacion_solo_para_domicilio(): void

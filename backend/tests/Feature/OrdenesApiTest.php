@@ -104,7 +104,7 @@ class OrdenesApiTest extends TestCase
             ->with(['gruposCombo.opciones'])
             ->firstOrFail();
         $grupoMolotes = $combo->gruposCombo->firstWhere('nombre', 'Elige 2 Molotes');
-        $grupoBebida = $combo->gruposCombo->firstWhere('nombre', 'Elige 1 Bebida');
+        $grupoBebida = $combo->gruposCombo->firstWhere('nombre', 'Elige 1 Bebida (Agua fresca 1/2 litro)');
         $this->assertNotNull($grupoMolotes);
         $this->assertNotNull($grupoBebida);
         $moloteA = $grupoMolotes->opciones[0];

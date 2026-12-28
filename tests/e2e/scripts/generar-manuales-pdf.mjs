@@ -9,14 +9,20 @@ const REPO_ROOT = path.resolve(__dirname, '../../..')
 const MANUALES_DIR = path.join(REPO_ROOT, '.agents/docs/manuales')
 const PDF_DIR = path.join(MANUALES_DIR, 'pdf')
 const LOGO_PATH = path.join(REPO_ROOT, 'frontend/public/logo-birria.webp')
-const VERSION = 'v1.15.0'
+const VERSION = 'v1.16.0'
 
 const MANUALS = [
   {
     md: 'manual-cajero.md',
     pdf: `Manual-Cajero-${VERSION}.pdf`,
     role: 'Rol: Cajero (cajero)',
-    subtitle: 'Operación diaria de caja, catálogo agrupado por menú, pedidos WhatsApp, comprobantes, modo offline e impresión térmica.',
+    subtitle: 'Operación diaria de caja, retiros como gasto, catálogo por menú, pedidos WhatsApp, comprobantes, modo offline e impresión térmica.',
+  },
+  {
+    md: 'manual-repartidor.md',
+    pdf: `Manual-Repartidor-${VERSION}.pdf`,
+    role: 'Rol: Repartidor (repartidor)',
+    subtitle: 'Asignación equitativa, estado En ruta, ETA dinámico, navegación en Maps y seguimiento GPS (PWA + Traccar Client).',
   },
   {
     md: 'manual-gerente.md',
