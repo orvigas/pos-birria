@@ -7,14 +7,18 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  ExternalLink,
   Flame,
+  Globe,
   Images,
   Mail,
   MessageCircle,
   Minus,
   Phone,
   Plus,
+  Share2,
   ShoppingBag,
+  Star,
   Tag,
   UtensilsCrossed,
   X,
@@ -28,7 +32,8 @@ import {
   type PublicCatalogoData,
   type PublicProducto,
 } from './catalog'
-import { enlaceWhatsapp, leerContacto } from './contacto'
+import { compartirPagina, enlaceWhatsapp, leerContacto } from './contacto'
+import { cargarFacebookFeed, formatearFechaRelativa, type PublicFacebookPost } from './facebook'
 
 interface MiniCartItem {
   id: number
@@ -38,6 +43,7 @@ interface MiniCartItem {
 }
 
 const catalogo = ref<PublicCatalogoData>({ menus: [], promociones: [] })
+const facebookPosts = ref<PublicFacebookPost[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const menusAbiertos = ref<Record<number, boolean>>({})
@@ -113,7 +119,20 @@ function abrirDetalle(prod: PublicProducto): void {
   imagenActivaUrl.value = prod.imagenes[0]?.url ?? imagenFallbackProducto(prod)
 }
 
+async function onCompartirPagina(): Promise<void> {
+  const urlActual = typeof window !== 'undefined' ? window.location.href : 'https://birriaelmuneco.com'
+  await compartirPagina({
+    title: negocioNombre.value,
+    text: `Conoce el menú y promociones de ${negocioNombre.value}.`,
+    url: urlActual,
+  })
+}
+
 onMounted(async () => {
+  void cargarFacebookFeed(6).then((feed) => {
+    facebookPosts.value = feed.posts
+  })
+
   try {
     const data = await cargarCatalogoPublico()
     catalogo.value = data
@@ -146,6 +165,7 @@ onMounted(async () => {
           <a href="#menus" class="hover:text-amber-300">Menús</a>
           <a v-if="catalogo.promociones.length" href="#promociones" class="hover:text-amber-300">Promociones</a>
           <a href="#ritual" class="hover:text-amber-300">Nuestra Birria</a>
+          <a v-if="facebookPosts.length" href="#facebook" class="hover:text-amber-300">Facebook</a>
           <a href="#ubicacion" class="hover:text-amber-300">Ubicación</a>
         </nav>
 
@@ -442,6 +462,87 @@ onMounted(async () => {
       </div>
     </section>
 
+    <!-- Sección En Facebook (Feed Nativo Meta Graph API) -->
+    <section v-if="facebookPosts.length > 0" id="facebook" class="border-t border-amber-500/20 bg-birria-guinda-dark/35">
+      <div class="mx-auto max-w-6xl px-4 py-16 space-y-8">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="space-y-1">
+            <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Desde nuestra página oficial</p>
+            <h2 class="text-3xl font-black text-amber-50">En Facebook</h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a
+              v-if="contacto.facebookUrl"
+              :href="contacto.facebookUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-stone-950 hover:bg-amber-400 transition"
+            >
+              <ExternalLink class="h-3.5 w-3.5 shrink-0" />
+              <span>Seguir en Facebook</span>
+            </a>
+            <a
+              v-if="contacto.facebookReviewsUrl"
+              :href="contacto.facebookReviewsUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-birria-guinda/70 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-birria-guinda transition"
+            >
+              <Star class="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>Déjanos una reseña</span>
+            </a>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900/90 px-4 py-2 text-xs font-bold text-amber-100 hover:border-amber-400/50 transition cursor-pointer"
+              @click="onCompartirPagina"
+            >
+              <Share2 class="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>Compartir</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article
+            v-for="post in facebookPosts"
+            :key="post.id"
+            class="flex flex-col overflow-hidden rounded-2xl border border-amber-500/20 bg-stone-950/90 hover:border-amber-400/50 transition"
+          >
+            <div v-if="post.imagen_url" class="h-48 w-full overflow-hidden bg-stone-900">
+              <img
+                :src="post.imagen_url"
+                alt="Publicación de Birriería El Muñeco en Facebook"
+                loading="lazy"
+                class="h-full w-full object-cover"
+              />
+            </div>
+            <div class="flex flex-1 flex-col justify-between p-4 space-y-3">
+              <div class="space-y-2">
+                <p v-if="post.creado_en" class="text-[11px] font-semibold uppercase tracking-wide text-amber-300/80">
+                  {{ formatearFechaRelativa(post.creado_en) }}
+                </p>
+                <p v-if="post.mensaje" class="line-clamp-4 whitespace-pre-line text-xs leading-relaxed text-stone-200">
+                  {{ post.mensaje }}
+                </p>
+              </div>
+              <div class="border-t border-stone-800 pt-3">
+                <a
+                  :href="post.permalink_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 hover:text-amber-200"
+                >
+                  <span>Ver / Comentar en Facebook</span>
+                  <ExternalLink class="h-3.5 w-3.5 shrink-0" />
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- Ubicación y Contacto -->
     <section id="ubicacion" class="border-t border-amber-500/20 bg-stone-950/90">
       <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:grid-cols-2 items-center">
@@ -463,6 +564,20 @@ onMounted(async () => {
             <p v-if="contacto.correo" class="flex items-center gap-2">
               <Mail class="h-4 w-4 shrink-0 text-amber-300" />
               <span><strong class="text-amber-300">Correo:</strong> <a :href="`mailto:${contacto.correo}`" class="underline">{{ contacto.correo }}</a></span>
+            </p>
+            <p v-if="contacto.facebookUrl" class="flex items-center gap-2">
+              <Globe class="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong class="text-amber-300">Facebook:</strong>
+                <a :href="contacto.facebookUrl" target="_blank" rel="noopener noreferrer" class="underline">Síguenos en Facebook</a>
+              </span>
+            </p>
+            <p v-if="contacto.instagramUrl" class="flex items-center gap-2">
+              <Globe class="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong class="text-amber-300">Instagram:</strong>
+                <a :href="contacto.instagramUrl" target="_blank" rel="noopener noreferrer" class="underline">Síguenos en Instagram</a>
+              </span>
             </p>
           </div>
           <button
@@ -500,6 +615,28 @@ onMounted(async () => {
     <footer class="border-t border-stone-900 py-6 text-center text-xs text-stone-500">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3 px-4">
         <span>© {{ new Date().getFullYear() }} Birriería El Muñeco · Todos los derechos reservados.</span>
+        <template v-if="contacto.facebookUrl">
+          <span aria-hidden="true">·</span>
+          <a
+            :href="contacto.facebookUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline decoration-stone-700 underline-offset-4 hover:text-amber-300 transition"
+          >
+            Facebook
+          </a>
+        </template>
+        <template v-if="contacto.instagramUrl">
+          <span aria-hidden="true">·</span>
+          <a
+            :href="contacto.instagramUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline decoration-stone-700 underline-offset-4 hover:text-amber-300 transition"
+          >
+            Instagram
+          </a>
+        </template>
         <span aria-hidden="true">·</span>
         <button
           type="button"

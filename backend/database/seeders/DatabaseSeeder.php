@@ -56,8 +56,58 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->sembrarParametrosReparto();
+        $this->sembrarParametrosRedesSociales();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    private function sembrarParametrosRedesSociales(): void
+    {
+        $seccionId = DB::table('configuracion.secciones')
+            ->where('codigo', 'negocio')
+            ->whereNull('eliminado_en')
+            ->value('id');
+
+        if ($seccionId === null) {
+            return;
+        }
+
+        $now = now()->format('Y-m-d H:i:sP');
+
+        $parametros = [
+            [
+                'llave' => 'negocio.facebook_url',
+                'etiqueta' => 'Página de Facebook',
+                'descripcion' => 'URL pública https:// de la página oficial de Facebook (ej. https://www.facebook.com/birriaelmuneco).',
+                'orden_display' => 9,
+            ],
+            [
+                'llave' => 'negocio.instagram_url',
+                'etiqueta' => 'Perfil de Instagram',
+                'descripcion' => 'URL pública https:// del perfil oficial de Instagram (ej. https://www.instagram.com/birriaelmuneco).',
+                'orden_display' => 10,
+            ],
+        ];
+
+        foreach ($parametros as $p) {
+            if (! DB::table('configuracion.parametros')->where('llave', $p['llave'])->whereNull('eliminado_en')->exists()) {
+                DB::table('configuracion.parametros')->insert([
+                    'llave' => $p['llave'],
+                    'seccion_id' => $seccionId,
+                    'etiqueta' => $p['etiqueta'],
+                    'descripcion' => $p['descripcion'],
+                    'tipo' => 'url',
+                    'valor' => '',
+                    'valor_default' => '',
+                    'es_publico' => true,
+                    'requerido' => false,
+                    'orden_display' => $p['orden_display'],
+                    'activo' => true,
+                    'actualizado_en' => $now,
+                    'creado_en' => $now,
+                ]);
+            }
+        }
     }
 
     private function sembrarParametrosReparto(): void

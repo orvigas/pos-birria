@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Package,
   Settings,
+  Share2,
   Star,
   Users,
   UtensilsCrossed,
@@ -18,6 +19,7 @@ import ConfiguracionPanel from './ConfiguracionPanel.vue'
 import FinanzasPanel from './FinanzasPanel.vue'
 import HorariosExcepcionesPanel from './HorariosExcepcionesPanel.vue'
 import InventarioPanel from './InventarioPanel.vue'
+import PublicarFacebookModal from './PublicarFacebookModal.vue'
 import RecetasPanel from './RecetasPanel.vue'
 import ReportesPanel from './ReportesPanel.vue'
 import ReglasUpsellPanel from './ReglasUpsellPanel.vue'
@@ -50,6 +52,17 @@ const prodPrecio = ref('')
 const prodCatId = ref<number | null>(null)
 const prodMenuIds = ref<number[]>([])
 const productoGaleria = ref<AdminProducto | null>(null)
+const facebookModalAbierto = ref(false)
+const productoParaFacebook = ref<AdminProducto | null>(null)
+
+function abrirPublicarFacebook(p: AdminProducto | null = null): void {
+  productoParaFacebook.value = p
+  facebookModalAbierto.value = true
+}
+
+function onPublicadoFacebook(): void {
+  aviso.value = 'Publicación enviada a la página de Facebook.'
+}
 
 const ROLES_DISPONIBLES: Array<{ value: string; label: string }> = [
   { value: 'cajero', label: 'Cajero' },
@@ -321,7 +334,19 @@ async function submitUsuario(): Promise<void> {
         </div>
       </form>
 
-      <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 overflow-x-auto">
+      <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3 overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-stone-100">Catálogo Activo</h3>
+          <button
+            v-if="auth.hasPermission('catalogo.gestionar')"
+            type="button"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-500/50 bg-sky-950/60 px-3 text-xs font-bold text-sky-200 hover:bg-sky-900/70 cursor-pointer"
+            @click="abrirPublicarFacebook(null)"
+          >
+            <Share2 class="h-3.5 w-3.5 shrink-0" />
+            <span>Publicar en Facebook</span>
+          </button>
+        </div>
         <table class="w-full text-left text-xs">
           <thead class="border-b border-stone-800 text-stone-400">
             <tr>
@@ -337,6 +362,9 @@ async function submitUsuario(): Promise<void> {
               <td class="py-2.5 uppercase text-stone-400">{{ p.tipo }}</td>
               <td class="py-2.5 text-right font-bold tabular-nums text-birria-dorado">${{ p.precio_base_mxn }}</td>
               <td class="py-2.5 text-right space-x-2">
+                <button type="button" class="text-sky-400 hover:underline cursor-pointer" @click="abrirPublicarFacebook(p)">
+                  Facebook
+                </button>
                 <button type="button" class="text-sky-300 hover:underline cursor-pointer" @click="abrirGaleria(p)">
                   Fotos ({{ p.imagenes?.length ?? 0 }})
                 </button>
@@ -389,7 +417,19 @@ async function submitUsuario(): Promise<void> {
         </div>
       </form>
 
-      <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 overflow-x-auto">
+      <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3 overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-stone-100">Catálogo Activo</h3>
+          <button
+            v-if="auth.hasPermission('catalogo.gestionar')"
+            type="button"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-500/50 bg-sky-950/60 px-3 text-xs font-bold text-sky-200 hover:bg-sky-900/70 cursor-pointer"
+            @click="abrirPublicarFacebook(null)"
+          >
+            <Share2 class="h-3.5 w-3.5 shrink-0" />
+            <span>Publicar en Facebook</span>
+          </button>
+        </div>
         <table class="w-full text-left text-xs">
           <thead class="border-b border-stone-800 text-stone-400">
             <tr>
@@ -459,5 +499,13 @@ async function submitUsuario(): Promise<void> {
         </div>
       </div>
     </div>
+
+    <PublicarFacebookModal
+      :abierto="facebookModalAbierto"
+      :productos="admin.productos"
+      :producto-inicial="productoParaFacebook"
+      @cerrar="facebookModalAbierto = false"
+      @publicado="onPublicadoFacebook"
+    />
   </section>
 </template>
