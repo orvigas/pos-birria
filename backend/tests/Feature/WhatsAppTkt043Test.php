@@ -93,13 +93,13 @@ class WhatsAppTkt043Test extends TestCase
 
         $orden = Orden::query()->with('items.modificadores')->firstOrFail();
         $this->assertSame('100.00', (string) $orden->total_mxn);
-        $this->assertCount(1, $orden->items->firstWhere('nombre_snapshot', 'Molote de Queso')->modificadores);
+        $this->assertCount(1, $orden->items->firstWhere('nombre_snapshot', 'Molote de Queso Oaxaca')->modificadores);
         $this->assertSame('sin hielo', $orden->items->firstWhere('nombre_snapshot', 'Refresco')->notas);
     }
 
     public function test_elegir_un_molote_por_lista_ofrece_el_extra(): void
     {
-        $molote = $this->productoId('Molote de Queso');
+        $molote = $this->productoId('Molote de Queso Oaxaca');
         $this->turnoEntreSemana();
         $this->button('btn_ver_menu');
         $this->list('cat_'.Producto::query()->findOrFail($molote)->categorias()->value('catalogo.categorias.id'));

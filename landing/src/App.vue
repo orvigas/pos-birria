@@ -208,52 +208,68 @@ onMounted(async () => {
         class="pointer-events-none absolute inset-0 bg-repeat opacity-15"
         style="background-image: url('/img/fondo-birria.jpg'); background-size: 240px auto"
       />
-      <div class="relative mx-auto max-w-6xl px-4 py-20 sm:py-28">
-        <div class="max-w-2xl space-y-6">
-          <span class="inline-block rounded-full border border-amber-400/40 bg-birria-guinda/80 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-amber-200">
-            Cocción lenta · Receta de casa
-          </span>
-          <h1 class="text-4xl font-black leading-tight tracking-tight text-amber-50 sm:text-6xl">
-            Birria tradicional, quesabirrias doradas y consomé bien caliente.
-          </h1>
-          <p class="text-base text-amber-100/85 sm:text-lg">
-            Preparada con chiles seleccionados y especias aromáticas. Consulta nuestros menús vigentes, promociones y pide directo por WhatsApp.
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <a href="#menus" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-extrabold text-stone-950 hover:bg-amber-400 transition">
-              <UtensilsCrossed class="h-4 w-4 shrink-0" />
-              <span>Ver Menús</span>
-            </a>
-            <a
-              v-if="catalogo.promociones.length"
-              href="#promociones"
-              class="inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-birria-guinda/70 px-6 py-3.5 text-sm font-bold text-amber-100 hover:bg-birria-guinda transition"
-            >
-              <Tag class="h-4 w-4 shrink-0" />
-              <span>Ver Promociones</span>
-            </a>
+      <div class="relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
+        <div class="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div class="max-w-2xl space-y-6">
+            <span class="inline-block rounded-full border border-amber-400/40 bg-birria-guinda/80 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-amber-200">
+              Cocción lenta · Receta de casa
+            </span>
+            <h1 class="text-4xl font-black leading-tight tracking-tight text-amber-50 sm:text-6xl">
+              Birria tradicional, quesabirrias doradas y consomé bien caliente.
+            </h1>
+            <p class="text-base text-amber-100/85 sm:text-lg">
+              Preparada con chiles seleccionados y especias aromáticas. Consulta nuestros menús vigentes, promociones y pide directo por WhatsApp.
+            </p>
+            <div class="flex flex-wrap gap-3">
+              <a href="#menus" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-extrabold text-stone-950 hover:bg-amber-400 transition">
+                <UtensilsCrossed class="h-4 w-4 shrink-0" />
+                <span>Ver Menús</span>
+              </a>
+              <a
+                v-if="catalogo.promociones.length"
+                href="#promociones"
+                class="inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-birria-guinda/70 px-6 py-3.5 text-sm font-bold text-amber-100 hover:bg-birria-guinda transition"
+              >
+                <Tag class="h-4 w-4 shrink-0" />
+                <span>Ver Promociones</span>
+              </a>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-4 text-xs text-amber-200/90 sm:max-w-md sm:gap-3">
+              <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+                <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
+                  <Beef class="h-4 w-4 shrink-0" />
+                  <span>100% Res</span>
+                </p>
+                <p class="mt-0.5 text-[11px] text-amber-100/70">Adobo casero</p>
+              </div>
+              <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+                <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
+                  <Flame class="h-4 w-4 shrink-0" />
+                  <span>Al Comal</span>
+                </p>
+                <p class="mt-0.5 text-[11px] text-amber-100/70">Dorado al momento</p>
+              </div>
+              <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
+                <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
+                  <ShoppingBag class="h-4 w-4 shrink-0" />
+                  <span>Para Llevar</span>
+                </p>
+                <p class="mt-0.5 text-[11px] text-amber-100/70">WhatsApp o local</p>
+              </div>
+            </div>
           </div>
-          <div class="grid grid-cols-3 gap-2 pt-4 text-xs text-amber-200/90 sm:max-w-md sm:gap-3">
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
-              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
-                <Beef class="h-4 w-4 shrink-0" />
-                <span>100% Res</span>
-              </p>
-              <p class="mt-0.5 text-[11px] text-amber-100/70">Adobo casero</p>
-            </div>
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
-              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
-                <Flame class="h-4 w-4 shrink-0" />
-                <span>Al Comal</span>
-              </p>
-              <p class="mt-0.5 text-[11px] text-amber-100/70">Dorado al momento</p>
-            </div>
-            <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-2.5 sm:p-3">
-              <p class="flex flex-col gap-1 font-bold text-amber-300 sm:flex-row sm:items-center sm:gap-1.5">
-                <ShoppingBag class="h-4 w-4 shrink-0" />
-                <span>Para Llevar</span>
-              </p>
-              <p class="mt-0.5 text-[11px] text-amber-100/70">WhatsApp o local</p>
+
+          <div class="flex justify-center lg:justify-end">
+            <div class="relative rounded-3xl border border-amber-500/25 bg-gradient-to-b from-amber-500/10 via-stone-950/45 to-stone-950/75 p-6 sm:p-8 shadow-2xl shadow-black/50 backdrop-blur-sm">
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute -inset-4 -z-10 rounded-full bg-amber-500/15 blur-3xl"
+              />
+              <img
+                src="/img/logo-birria.webp"
+                alt="Birriería El Muñeco"
+                class="w-64 sm:w-80 lg:w-[24rem] mx-auto h-auto object-contain drop-shadow-[0_18px_35px_rgba(0,0,0,0.65)]"
+              />
             </div>
           </div>
         </div>

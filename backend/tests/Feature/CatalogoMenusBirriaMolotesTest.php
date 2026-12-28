@@ -24,11 +24,13 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
         'Molote de Tinga de Pollo' => '30.00',
         'Molote de Picadillo' => '30.00',
         'Molote de Papas con Chorizo' => '30.00',
+        'Molote de Chicharrón Prensado' => '30.00',
         'Molote de Setas' => '30.00',
         'Molote de Champiñones' => '30.00',
         'Molote de Huitlacoche' => '30.00',
-        'Molote de Queso' => '30.00',
+        'Molote de Queso Oaxaca' => '30.00',
         'Molote de Birria' => '30.00',
+        'Molote Combinado' => '35.00',
         'Refresco' => '30.00',
         'Agua Fresca 1/2 Litro' => '25.00',
         'Agua Fresca 1 Litro' => '45.00',
@@ -39,7 +41,6 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
         'Dúo Birriero: 2 Órdenes de Quesabirrias + 1 Taco' => '285.00',
         'Antojo Entre Semana: 2 Molotes + Bebida' => '80.00',
         'Tripleta Molotera: 3 Molotes a tu Gusto' => '85.00',
-        'Molote de Requesón' => '30.00',
         'Café de Olla' => '25.00',
     ];
 
@@ -102,13 +103,25 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
             $componentes('Dúo Birriero: 2 Órdenes de Quesabirrias + 1 Taco'),
         );
 
-        $bebidas = $this->producto('Antojo Entre Semana: 2 Molotes + Bebida')->load('gruposCombo.opciones')->gruposCombo
-            ->firstWhere('nombre', 'Elige 1 Bebida');
+        $antojo = $this->producto('Antojo Entre Semana: 2 Molotes + Bebida')->load('gruposCombo.opciones');
+        $this->assertStringContainsString('1/2 litro', (string) $antojo->descripcion);
+
+        $bebidas = $antojo->gruposCombo->firstWhere('nombre', 'Elige 1 Bebida (Agua fresca 1/2 litro)');
         $this->assertNotNull($bebidas);
         $this->assertEqualsCanonicalizing(
             ['Refresco', 'Agua Fresca 1/2 Litro', 'Café de Olla'],
             $bebidas->opciones->pluck('nombre')->all(),
         );
+
+        foreach (['Antojo Entre Semana: 2 Molotes + Bebida', 'Tripleta Molotera: 3 Molotes a tu Gusto'] as $comboNombre) {
+            $grupoMolotes = $this->producto($comboNombre)->load('gruposCombo.opciones')->gruposCombo
+                ->first(static fn ($g): bool => str_contains((string) $g->nombre, 'Molote'));
+            $this->assertNotNull($grupoMolotes);
+
+            $combinado = $grupoMolotes->opciones->firstWhere('id', 18);
+            $this->assertNotNull($combinado);
+            $this->assertSame('5.00', (string) $combinado->getRelation('pivot')->getAttribute('precio_extra_mxn'));
+        }
     }
 
     private function assertPrecios(): void
@@ -132,9 +145,11 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
 
     private function assertExtraSoloEnMolotes(): void
     {
-        $conExtra = Producto::query()->whereHas('modificadores')->pluck('nombre');
-        $molotes = Producto::query()->where('nombre', 'like', 'Molote %')->pluck('nombre');
+        $conExtra = Producto::query()->activos()->whereNull('eliminado_en')->whereHas('modificadores')->pluck('nombre');
+        $molotes = Producto::query()->activos()->whereNull('eliminado_en')->where('nombre', 'like', 'Molote %')->pluck('nombre');
 
+        $this->assertCount(10, $molotes);
         $this->assertEqualsCanonicalizing($molotes->all(), $conExtra->all());
+        $this->assertSame(0, Producto::query()->activos()->whereIn('id', [14, 15])->count());
     }
 }
