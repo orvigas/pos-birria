@@ -55,7 +55,62 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        $this->sembrarParametrosReparto();
+
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    private function sembrarParametrosReparto(): void
+    {
+        $now = now()->format('Y-m-d H:i:sP');
+        $seccionId = DB::table('configuracion.secciones')
+            ->where('codigo', 'reparto')
+            ->whereNull('eliminado_en')
+            ->value('id');
+
+        if ($seccionId === null) {
+            $seccionId = DB::table('configuracion.secciones')->insertGetId([
+                'codigo' => 'reparto',
+                'nombre' => 'Reparto Equitativo, ETA y Tracking',
+                'descripcion' => 'Parámetros de asignación equitativa, cálculo de ETA y seguimiento GPS.',
+                'orden_display' => 6,
+                'activo' => true,
+                'creado_en' => $now,
+                'actualizado_en' => $now,
+            ]);
+        }
+
+        $parametros = [
+            ['llave' => 'reparto.max_ordenes_activas', 'etiqueta' => 'Máximo de órdenes activas por repartidor', 'descripcion' => 'Límite de pedidos simultáneos en ruta por repartidor.', 'tipo' => 'integer', 'valor' => '1', 'orden_display' => 1],
+            ['llave' => 'reparto.sugerencia_timeout_seg', 'etiqueta' => 'Timeout de sugerencia exclusiva (seg)', 'descripcion' => 'Segundos antes de liberar un pedido sugerido al resto de repartidores.', 'tipo' => 'integer', 'valor' => '120', 'orden_display' => 2],
+            ['llave' => 'reparto.velocidad_promedio_kmh', 'etiqueta' => 'Velocidad promedio de reparto (km/h)', 'descripcion' => 'Velocidad estimada para fallback cuando ORS no devuelve duración.', 'tipo' => 'decimal', 'valor' => '22', 'orden_display' => 3],
+            ['llave' => 'reparto.tiempo_traslado_default_min', 'etiqueta' => 'Tiempo de traslado por defecto (min)', 'descripcion' => 'Minutos base cuando no se conoce la distancia del domicilio.', 'tipo' => 'integer', 'valor' => '12', 'orden_display' => 4],
+            ['llave' => 'reparto.buffer_operativo_min', 'etiqueta' => 'Buffer operativo de entrega (min)', 'descripcion' => 'Minutos adicionales para entrega, estacionamiento y recepción.', 'tipo' => 'integer', 'valor' => '4', 'orden_display' => 5],
+            ['llave' => 'reparto.holgura_rango_min', 'etiqueta' => 'Holgura de rango ETA (min)', 'descripcion' => 'Diferencia entre ETA mínimo y máximo mostrado al cliente.', 'tipo' => 'integer', 'valor' => '6', 'orden_display' => 6],
+            ['llave' => 'reparto.min_por_parada_adicional', 'etiqueta' => 'Minutos por parada adicional', 'descripcion' => 'Penalización por cada pedido activo previo en la misma ruta.', 'tipo' => 'integer', 'valor' => '6', 'orden_display' => 7],
+            ['llave' => 'reparto.factor_hora_pico', 'etiqueta' => 'Factor de hora pico', 'descripcion' => 'Multiplicador aplicado al traslado base en horario pico (13:00-16:00).', 'tipo' => 'decimal', 'valor' => '1.15', 'orden_display' => 8],
+            ['llave' => 'reparto.tracking_intervalo_seg', 'etiqueta' => 'Intervalo de envío GPS (seg)', 'descripcion' => 'Frecuencia mínima de actualización de ubicación del repartidor.', 'tipo' => 'integer', 'valor' => '12', 'orden_display' => 9],
+        ];
+
+        foreach ($parametros as $p) {
+            if (! DB::table('configuracion.parametros')->where('llave', $p['llave'])->whereNull('eliminado_en')->exists()) {
+                DB::table('configuracion.parametros')->insert([
+                    'llave' => $p['llave'],
+                    'seccion_id' => $seccionId,
+                    'etiqueta' => $p['etiqueta'],
+                    'descripcion' => $p['descripcion'],
+                    'tipo' => $p['tipo'],
+                    'valor' => $p['valor'],
+                    'valor_default' => $p['valor'],
+                    'es_publico' => false,
+                    'requerido' => true,
+                    'orden_display' => $p['orden_display'],
+                    'activo' => true,
+                    'actualizado_en' => $now,
+                    'creado_en' => $now,
+                ]);
+            }
+        }
     }
 
     /** @param  list<array<string, mixed>>  $filas */

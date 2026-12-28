@@ -479,16 +479,21 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   async function actualizarEstadoOperativo(
     ordenId: number,
     estadoOperativo: EstadoOperativoOrden,
+    repartidorUsuarioId?: number | null,
   ): Promise<OrdenDetalle> {
     if (!auth.token) throw new Error('Sesión no iniciada.')
     loading.value = true
     error.value = null
     try {
+      const body: Record<string, unknown> = { estado_operativo: estadoOperativo }
+      if (repartidorUsuarioId !== undefined && repartidorUsuarioId !== null) {
+        body.repartidor_usuario_id = repartidorUsuarioId
+      }
       const res = await apiFetch<{ data: OrdenDetalle }>(`/pos/ordenes/${ordenId}/estado-operativo`, {
         method: 'PATCH',
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
-        body: { estado_operativo: estadoOperativo },
+        body,
       })
       ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
       return res.data

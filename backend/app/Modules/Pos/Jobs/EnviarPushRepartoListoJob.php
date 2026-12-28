@@ -21,6 +21,7 @@ class EnviarPushRepartoListoJob implements ShouldQueue
 
     public function __construct(
         public readonly int $ordenId,
+        public readonly ?int $repartidorObjetivoId = null,
     ) {
         $this->onQueue('push');
     }
@@ -35,10 +36,18 @@ class EnviarPushRepartoListoJob implements ShouldQueue
             return;
         }
 
-        $userIds = Usuario::query()
-            ->activos()
-            ->permission('pos.reparto.ver')
-            ->pluck('id');
+        if ($this->repartidorObjetivoId !== null) {
+            $userIds = Usuario::query()
+                ->activos()
+                ->whereKey($this->repartidorObjetivoId)
+                ->permission('pos.reparto.ver')
+                ->pluck('id');
+        } else {
+            $userIds = Usuario::query()
+                ->activos()
+                ->permission('pos.reparto.ver')
+                ->pluck('id');
+        }
 
         if ($userIds->isEmpty()) {
             return;
