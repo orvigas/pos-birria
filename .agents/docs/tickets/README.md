@@ -63,6 +63,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-046](./TKT-046-multi-rol-y-rol-repartidor.md) | Multi-Rol por Usuario + Nuevo Rol `repartidor` + Vista Móvil Reparto + Web Push Segmentado | Fase 1.5 | Publicado (`v1.13.0`) |
 | [TKT-047](./TKT-047-cierre-anticipado-y-excepciones.md) | Cierre Anticipado de Turno + Calendar Overrides (Bot WhatsApp, POS y Landing) | Fase 1.5 | Publicado (`v1.13.0`) |
 | [TKT-048](./TKT-048-proteccion-datos-gastos-caja-entrega.md) | Protección de Datos, Zona Horaria, Gastos desde Caja y Entrega WhatsApp | Fase 1.5 / Fase 3 | En QA |
+| [TKT-049](./TKT-049-reparto-equitativo-eta-tracking.md) | Reparto Equitativo, ETA Dinámico y Seguimiento de Ruta | Fase 1.5 | En QA |
 
 ---
 

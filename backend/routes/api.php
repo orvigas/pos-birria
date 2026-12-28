@@ -23,6 +23,7 @@ use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
 use App\Modules\Pos\Http\Controllers\OrdenComprobanteController;
 use App\Modules\Pos\Http\Controllers\OrdenController;
 use App\Modules\Pos\Http\Controllers\PosCatalogosController;
+use App\Modules\Pos\Http\Controllers\RepartoController;
 use App\Modules\Pos\Http\Controllers\TurnoCajaController;
 use App\Modules\Recetas\Http\Controllers\RecetaController;
 use App\Modules\Seguridad\Http\Controllers\AuthController;
@@ -43,6 +44,12 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/publico/configuracion', ConfiguracionPublicaController::class)
         ->middleware('throttle:publico')
         ->name('api.v1.publico.configuracion');
+    Route::get('/publico/rastreo/{token}', [RepartoController::class, 'rastreoPublico'])
+        ->middleware('throttle:publico')
+        ->name('api.v1.publico.rastreo');
+    Route::match(['get', 'post'], '/reparto/osmand', [RepartoController::class, 'osmand'])
+        ->middleware('throttle:api')
+        ->name('api.v1.reparto.osmand');
 
     Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])
         ->name('api.v1.webhooks.whatsapp.verify');
@@ -134,6 +141,11 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('pos')->name('api.v1.pos.')->group(function (): void {
             Route::get('/catalogos', PosCatalogosController::class)->name('catalogos');
             Route::get('/reparto/ordenes', [OrdenController::class, 'repartoIndex'])->name('reparto.ordenes');
+            Route::get('/reparto/mi-estado', [RepartoController::class, 'showMiEstado'])->name('reparto.mi-estado.show');
+            Route::patch('/reparto/mi-estado', [RepartoController::class, 'miEstado'])->name('reparto.mi-estado');
+            Route::get('/reparto/disponibles', [RepartoController::class, 'disponibles'])->name('reparto.disponibles');
+            Route::post('/reparto/tracking-token', [RepartoController::class, 'regenerarTokenTracking'])->name('reparto.tracking-token');
+            Route::post('/reparto/ubicacion', [RepartoController::class, 'registrarUbicacion'])->name('reparto.ubicacion');
 
             Route::prefix('ordenes')->name('ordenes.')->group(function (): void {
                 Route::get('/', [OrdenController::class, 'index'])->name('index');

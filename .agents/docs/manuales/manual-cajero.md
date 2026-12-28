@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.14.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.15.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -102,8 +102,10 @@
 - Activa el switch **"Registrar también como gasto en Finanzas"** y elige categoría, tipo y periodicidad para que el egreso quede reflejado automáticamente en **Admin → Finanzas** y en el **Estado de Resultados (P&L)** sin duplicar el movimiento de caja.
 
 ### Pestaña `Reparto` (Cajero / Repartidor)
-- En la pestaña **Reparto** ves todos los pedidos `DOMICILIO` listos o en camino con el nombre del cliente, teléfono (`tel:` / `wa.me`), dirección, referencias, botón **Abrir en Maps** y lista de productos.
-- Pulsa **Tomar y salir a entregar** (asigna el pedido a tu usuario y notifica al cliente por WhatsApp) y, al entregar, pulsa **Marcar Entregada** (el bot enviará automáticamente un mensaje de entrega exitosa al cliente).
+- En la pestaña **Reparto** ves tu estado actual (**Disponible**, **En ruta**, **En pausa**, **Fuera de turno**) y los pedidos `DOMICILIO` listos o asignados equitativamente para ti, con dirección, referencias, botón **Abrir en Maps** y lista de productos.
+- Mientras estés **En ruta** con un pedido activo, el sistema bloquea nuevas tomas para evitar sobre-asignación.
+- Pulsa **Tomar y salir a entregar** (envía automáticamente al cliente su tiempo estimado de entrega con buffer y el enlace de rastreo en vivo) y mantén la pestaña abierta o configura **Traccar Client** con tu token de rastreo para reportar tu ubicación GPS.
+- Al entregar, pulsa **Marcar Entregada** para volver a **Disponible** y enviar al cliente el mensaje de entrega exitosa.
 
 ![Turno abierto en Caja: movimientos de efectivo, aviso de pagos pendientes y arqueo de cierre](./imagenes/02b-pos-caja-cierre.png)
 

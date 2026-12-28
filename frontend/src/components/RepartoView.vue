@@ -1,31 +1,56 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Bike,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   MapPin,
   MessageCircle,
   Navigation,
   Package,
   Phone,
+  Radio,
   RefreshCw,
   UserCheck,
+  X,
 } from '@lucide/vue'
+import { API_BASE_URL } from '../services/api'
 import { useAuthStore } from '../stores/auth'
-import { useRepartoStore, type RepartoOrden } from '../stores/reparto'
+import { useRepartoStore, type EstadoRepartidor, type RepartoOrden } from '../stores/reparto'
 
 const auth = useAuthStore()
 const reparto = useRepartoStore()
 
 let pollInterval: ReturnType<typeof setInterval> | null = null
+let geoWatchId: number | null = null
+let lastGpsSentAt = 0
+let wakeLockSentinel: WakeLockSentinel | null = null
+
+const gpsActivo = ref(false)
+const showTraccarModal = ref(false)
+const copiadoTraccar = ref(false)
 
 const puedeActualizar = computed(() => auth.hasPermission('pos.reparto.actualizar') || auth.hasPermission('pos.ordenes.crear'))
 
 const pendientesCount = computed(
   () => reparto.ordenes.filter((o) => o.estado_operativo === 'lista' || o.estado_operativo === 'en_reparto').length,
 )
+
+const estaEnRuta = computed(
+  () =>
+    reparto.miEstado?.estado === 'EN_RUTA' ||
+    reparto.ordenes.some((o) => o.estado_operativo === 'en_reparto' && o.reparto?.repartidor_id === auth.usuario?.id),
+)
+
+const osmandEndpointUrl = computed(() => {
+  if (reparto.trackingTokenInfo?.osmand_url) return reparto.trackingTokenInfo.osmand_url
+  const base = API_BASE_URL.startsWith('http')
+    ? API_BASE_URL.replace(/\/+$/, '')
+    : `${window.location.origin}${API_BASE_URL.replace(/\/+$/, '')}`
+  return `${base}/reparto/osmand`
+})
 
 function buildMapsUrl(orden: RepartoOrden): string | null {
   if (orden.maps_url) return orden.maps_url
@@ -41,7 +66,7 @@ function cleanPhone(tel: string | null): string {
 }
 
 function tomadoPorOtro(orden: RepartoOrden): boolean {
-  if (!orden.reparto || !auth.usuario) return false
+  if (!orden.reparto || !auth.usuario || orden.reparto.repartidor_id === null) return false
   return orden.reparto.repartidor_id !== auth.usuario.id
 }
 
@@ -71,14 +96,129 @@ function estadoClass(estado: RepartoOrden['estado_operativo']): string {
   }
 }
 
+function badgeMiEstadoClass(estado?: EstadoRepartidor): string {
+  switch (estado) {
+    case 'EN_RUTA':
+      return 'border-sky-500/50 bg-sky-950/70 text-sky-200'
+    case 'EN_PAUSA':
+      return 'border-amber-500/50 bg-amber-950/70 text-amber-200'
+    case 'FUERA_TURNO':
+      return 'border-stone-700 bg-stone-800 text-stone-300'
+    default:
+      return 'border-emerald-500/50 bg-emerald-950/70 text-emerald-200'
+  }
+}
+
+function miEstadoTexto(estado?: EstadoRepartidor): string {
+  switch (estado) {
+    case 'EN_RUTA':
+      return 'En ruta'
+    case 'EN_PAUSA':
+      return 'En pausa'
+    case 'FUERA_TURNO':
+      return 'Fuera de turno'
+    default:
+      return 'Disponible'
+  }
+}
+
+async function adquirirWakeLock(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen')
+  } catch {
+    // WakeLock puede fallar si la pestaña no está visible o batería baja
+  }
+}
+
+function liberarWakeLock(): void {
+  if (wakeLockSentinel) {
+    void wakeLockSentinel.release().catch(() => {})
+    wakeLockSentinel = null
+  }
+}
+
+function iniciarTrackingGps(): void {
+  if (typeof navigator === 'undefined' || !('geolocation' in navigator) || geoWatchId !== null) return
+  gpsActivo.value = true
+  void adquirirWakeLock()
+  geoWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const now = Date.now()
+      if (now - lastGpsSentAt < 12000) return
+      lastGpsSentAt = now
+      void reparto.enviarUbicacion(
+        pos.coords.latitude,
+        pos.coords.longitude,
+        pos.coords.accuracy ?? null,
+        pos.coords.speed ?? null,
+      )
+    },
+    () => {
+      // Silencioso si el usuario deniega permisos o pierde señal temporalmente
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 },
+  )
+}
+
+function detenerTrackingGps(): void {
+  if (geoWatchId !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+    navigator.geolocation.clearWatch(geoWatchId)
+    geoWatchId = null
+  }
+  gpsActivo.value = false
+  liberarWakeLock()
+}
+
+function handleVisibilityChange(): void {
+  if (typeof document === 'undefined') return
+  if (document.visibilityState === 'visible' && estaEnRuta.value) {
+    void adquirirWakeLock()
+    void reparto.cargarOrdenes()
+  }
+}
+
+async function copiarTexto(texto: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(texto)
+    copiadoTraccar.value = true
+    setTimeout(() => {
+      copiadoTraccar.value = false
+    }, 2000)
+  } catch {
+    // Ignorar si clipboard no está disponible
+  }
+}
+
+watch(
+  estaEnRuta,
+  (activo) => {
+    if (activo) {
+      iniciarTrackingGps()
+    } else {
+      detenerTrackingGps()
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
+  void reparto.cargarMiEstado()
   void reparto.cargarOrdenes()
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
   pollInterval = setInterval(() => {
     void reparto.cargarOrdenes()
+    void reparto.cargarMiEstado()
   }, 15000)
 })
 
 onUnmounted(() => {
+  detenerTrackingGps()
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
   if (pollInterval !== null) {
     clearInterval(pollInterval)
     pollInterval = null
@@ -94,25 +234,77 @@ onUnmounted(() => {
           <Bike class="h-5 w-5" />
         </div>
         <div>
-          <h2 class="text-base font-bold text-stone-100">
-            Entregas a Domicilio
-            <span v-if="pendientesCount > 0" class="ml-1.5 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-stone-950">
-              {{ pendientesCount }}
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-bold text-stone-100">
+              Entregas a Domicilio
+              <span v-if="pendientesCount > 0" class="ml-1.5 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-stone-950">
+                {{ pendientesCount }}
+              </span>
+            </h2>
+            <span
+              class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+              :class="badgeMiEstadoClass(reparto.miEstado?.estado)"
+            >
+              {{ miEstadoTexto(reparto.miEstado?.estado) }}
             </span>
-          </h2>
+          </div>
           <p class="text-xs text-stone-400">Pedidos pagados listos o en ruta para entrega.</p>
         </div>
       </div>
 
-      <button
-        type="button"
-        :disabled="reparto.loading"
-        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-950 px-3.5 text-xs font-bold text-stone-200 hover:border-birria-ambar cursor-pointer disabled:opacity-50"
-        @click="reparto.cargarOrdenes()"
-      >
-        <RefreshCw class="h-4 w-4" :class="reparto.loading ? 'animate-spin' : ''" />
-        <span>Actualizar</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="puedeActualizar"
+          type="button"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs font-bold text-stone-200 hover:border-birria-ambar cursor-pointer"
+          @click="showTraccarModal = true"
+        >
+          <Radio class="h-4 w-4 text-sky-400" :class="gpsActivo ? 'animate-pulse' : ''" />
+          <span>GPS / Traccar</span>
+        </button>
+
+        <button
+          type="button"
+          :disabled="reparto.loading"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-950 px-3.5 text-xs font-bold text-stone-200 hover:border-birria-ambar cursor-pointer disabled:opacity-50"
+          @click="reparto.cargarOrdenes()"
+        >
+          <RefreshCw class="h-4 w-4" :class="reparto.loading ? 'animate-spin' : ''" />
+          <span>Actualizar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Selector de estado del repartidor -->
+    <div v-if="puedeActualizar" class="rounded-2xl border border-stone-800 bg-stone-900/90 p-3 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-bold text-stone-300">Mi disponibilidad en turno:</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="opt in [
+              { id: 'DISPONIBLE', label: 'Disponible' },
+              { id: 'EN_PAUSA', label: 'En pausa' },
+              { id: 'FUERA_TURNO', label: 'Fuera de turno' },
+            ] as const"
+            :key="opt.id"
+            type="button"
+            :disabled="estaEnRuta"
+            class="min-h-9 rounded-lg border px-3 text-xs font-bold cursor-pointer transition disabled:opacity-40 disabled:cursor-not-allowed"
+            :class="
+              reparto.miEstado?.estado === opt.id
+                ? 'border-birria-dorado bg-birria-guinda text-amber-100'
+                : 'border-stone-700 bg-stone-950 text-stone-300 hover:border-stone-500'
+            "
+            @click="reparto.cambiarMiEstado(opt.id)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <p v-if="estaEnRuta" class="rounded-lg border border-sky-500/30 bg-sky-950/50 px-3 py-1.5 text-[11px] font-medium text-sky-200">
+        Estás <strong>En ruta</strong> con un pedido activo (GPS activo en primer plano). Al marcarlo como entregado volverás a Disponible automáticamente.
+      </p>
     </div>
 
     <p v-if="reparto.error" class="rounded-xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-xs font-semibold text-red-200">
@@ -137,6 +329,12 @@ onUnmounted(() => {
             <span class="text-base font-extrabold tracking-tight text-birria-dorado">{{ orden.folio }}</span>
             <span class="rounded-lg border px-2 py-0.5 text-[11px] font-bold" :class="estadoClass(orden.estado_operativo)">
               {{ estadoLabel(orden.estado_operativo) }}
+            </span>
+            <span
+              v-if="orden.reparto?.eta_min_minutos && orden.reparto?.eta_max_minutos"
+              class="rounded-lg border border-indigo-500/40 bg-indigo-950/60 px-2 py-0.5 text-[11px] font-bold text-indigo-200"
+            >
+              ETA {{ orden.reparto.eta_min_minutos }}–{{ orden.reparto.eta_max_minutos }} min
             </span>
           </div>
           <span class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-200">
@@ -225,7 +423,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Asignación de Repartidor -->
-        <div v-if="orden.reparto" class="flex items-center gap-2 rounded-xl border border-stone-800 bg-stone-950 px-3 py-2 text-xs">
+        <div v-if="orden.reparto && orden.reparto.repartidor_id" class="flex items-center gap-2 rounded-xl border border-stone-800 bg-stone-950 px-3 py-2 text-xs">
           <UserCheck class="h-4 w-4 shrink-0" :class="tomadoPorOtro(orden) ? 'text-amber-300' : 'text-emerald-300'" />
           <span class="text-stone-300">
             {{
@@ -269,6 +467,76 @@ onUnmounted(() => {
           </div>
         </div>
       </article>
+    </div>
+
+    <!-- Modal Traccar Client (OsmAnd) -->
+    <div
+      v-if="showTraccarModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      @click.self="showTraccarModal = false"
+    >
+      <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-stone-100">Tracking en 2do plano (Traccar Client)</h3>
+          <button type="button" class="text-stone-400 hover:text-stone-100 cursor-pointer" @click="showTraccarModal = false">
+            <X class="h-5 w-5" />
+          </button>
+        </div>
+
+        <p class="text-xs text-stone-300">
+          Para enviar tu ubicación mientras usas Google Maps u otra app, instala <strong>Traccar Client</strong> y configura:
+        </p>
+
+        <div class="space-y-2 text-xs">
+          <div class="rounded-xl border border-stone-800 bg-stone-950 p-3 space-y-1">
+            <span class="text-[11px] font-bold text-stone-400">URL del Servidor (OsmAnd):</span>
+            <div class="flex items-center justify-between gap-2">
+              <code class="break-all text-sky-300">{{ osmandEndpointUrl }}</code>
+              <button
+                type="button"
+                class="shrink-0 rounded-lg border border-stone-700 px-2 py-1 text-[11px] font-bold text-stone-200 hover:border-birria-ambar cursor-pointer"
+                @click="copiarTexto(osmandEndpointUrl)"
+              >
+                <Copy class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-stone-800 bg-stone-950 p-3 space-y-1">
+            <span class="text-[11px] font-bold text-stone-400">Identificador del dispositivo (Token):</span>
+            <div class="flex items-center justify-between gap-2">
+              <code class="break-all text-amber-300">{{ reparto.miEstado?.tracking_token || 'Sin token' }}</code>
+              <button
+                v-if="reparto.miEstado?.tracking_token"
+                type="button"
+                class="shrink-0 rounded-lg border border-stone-700 px-2 py-1 text-[11px] font-bold text-stone-200 hover:border-birria-ambar cursor-pointer"
+                @click="copiarTexto(reparto.miEstado.tracking_token)"
+              >
+                <Copy class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p v-if="copiadoTraccar" class="text-xs font-semibold text-emerald-300">Copiado al portapapeles.</p>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            class="min-h-10 rounded-xl border border-amber-500/40 bg-amber-950/50 px-3 text-xs font-bold text-amber-200 hover:bg-amber-900/50 cursor-pointer"
+            @click="reparto.regenerarTrackingToken()"
+          >
+            Regenerar token
+          </button>
+          <button
+            type="button"
+            class="min-h-10 rounded-xl bg-stone-800 px-4 text-xs font-bold text-stone-200 hover:bg-stone-700 cursor-pointer"
+            @click="showTraccarModal = false"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>

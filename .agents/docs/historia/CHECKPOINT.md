@@ -1,7 +1,7 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2026-12-28
-- **En producción (`main`):** `v1.13.0` (en `develop` preparando `v1.14.0` con `TKT-048`)
+- **En producción (`main`):** `v1.14.0` (en `develop` preparando `v1.15.0` con `TKT-049`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 

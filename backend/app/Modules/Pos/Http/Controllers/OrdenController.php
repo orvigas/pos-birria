@@ -193,12 +193,14 @@ class OrdenController
         /** @var Usuario $usuario */
         $usuario = $request->user();
 
-        /** @var array{estado_operativo: string} $validated */
+        /** @var array{estado_operativo: string, repartidor_usuario_id?: int|null} $validated */
         $validated = $request->validate([
             'estado_operativo' => ['required', 'string', 'in:en_cocina,lista,en_reparto,entregada'],
+            'repartidor_usuario_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $actualizada = $action->execute($usuario, $orden, $validated['estado_operativo']);
+        $repartidorId = isset($validated['repartidor_usuario_id']) ? (int) $validated['repartidor_usuario_id'] : null;
+        $actualizada = $action->execute($usuario, $orden, $validated['estado_operativo'], $repartidorId);
 
         return (new OrdenResource($actualizada))->response();
     }
@@ -241,8 +243,27 @@ class OrdenController
             ->get();
 
         $puedeVerMontos = $usuario->can('pos.ordenes.crear') || $usuario->can('finanzas.ver');
+        $esOperadorCaja = $usuario->can('pos.ordenes.crear');
 
-        $data = $ordenes->map(static function (Orden $orden) use ($puedeVerMontos): array {
+        $ordenesVisibles = $ordenes->filter(static function (Orden $orden) use ($usuario, $esOperadorCaja): bool {
+            if ($esOperadorCaja || $orden->estado_operativo !== Orden::OPERATIVO_LISTA) {
+                return true;
+            }
+
+            $reparto = $orden->reparto;
+            if (
+                $reparto !== null
+                && $reparto->sugerido_repartidor_id !== null
+                && $reparto->sugerido_expira_en !== null
+                && $reparto->sugerido_expira_en->isFuture()
+            ) {
+                return $reparto->sugerido_repartidor_id === $usuario->id;
+            }
+
+            return true;
+        });
+
+        $data = $ordenesVisibles->map(static function (Orden $orden) use ($puedeVerMontos): array {
             $contacto = $orden->contactoWhatsapp;
             $reparto = $orden->reparto;
 
@@ -258,6 +279,8 @@ class OrdenController
                 'referencias_domicilio' => $contacto?->referencias_domicilio,
                 'maps_url' => $contacto?->maps_url,
                 'distancia_km' => $contacto?->distancia_km !== null ? (string) $contacto->distancia_km : null,
+                'latitud' => $contacto?->latitud !== null ? (float) $contacto->latitud : null,
+                'longitud' => $contacto?->longitud !== null ? (float) $contacto->longitud : null,
                 'notas' => $orden->notas,
                 'pagado' => true,
                 'creado_en' => $orden->creado_en->toIso8601String(),
@@ -278,8 +301,14 @@ class OrdenController
                 'reparto' => $reparto !== null ? [
                     'repartidor_id' => $reparto->repartidor_usuario_id,
                     'repartidor_nombre' => $reparto->relationLoaded('repartidor') ? $reparto->repartidor?->nombre : null,
-                    'tomado_en' => $reparto->tomado_en->toIso8601String(),
+                    'sugerido_repartidor_id' => $reparto->sugerido_repartidor_id,
+                    'sugerido_expira_en' => $reparto->sugerido_expira_en?->toIso8601String(),
+                    'tomado_en' => $reparto->tomado_en?->toIso8601String(),
                     'entregado_en' => $reparto->entregado_en?->toIso8601String(),
+                    'eta_min_minutos' => $reparto->eta_min_minutos,
+                    'eta_max_minutos' => $reparto->eta_max_minutos,
+                    'eta_estimada_en' => $reparto->eta_estimada_en?->setTimezone('America/Mexico_City')->toIso8601String(),
+                    'ruta_token' => $reparto->ruta_token,
                 ] : null,
             ];
 

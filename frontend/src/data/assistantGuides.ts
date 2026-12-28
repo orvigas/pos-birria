@@ -384,11 +384,11 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     roles: ['repartidor', 'cajero', 'gerente', 'administrador'],
     keywords: ['reparto', 'repartidor', 'domicilio', 'entrega', 'maps', 'ubicacion', 'ubicación', 'llamar', 'whatsapp', 'entregada'],
     steps: [
-      'Entra a la pestaña Reparto para ver los pedidos a domicilio pagados del turno o del día.',
-      'Revisa los productos, notas, dirección y referencias del cliente.',
-      'Pulsa "Tomar y salir a entregar" para asignarte el pedido y avisar al cliente por WhatsApp.',
-      'Usa "Abrir en Maps", "Llamar" o "WhatsApp" si necesitas contactar al cliente en ruta.',
-      'Al entregar el pedido, pulsa "Marcar Entregada" para cerrar la entrega.',
+      'Entra a la pestaña Reparto y confirma que tu estado esté en "Disponible".',
+      'Revisa los pedidos sugeridos o disponibles, productos, notas, dirección y referencias del cliente.',
+      'Pulsa "Tomar y salir a entregar" para pasar a "En ruta", calcular el ETA dinámico y enviar al cliente el enlace de rastreo por WhatsApp.',
+      'Usa "Abrir en Maps", "Llamar" o "WhatsApp" si necesitas contactar al cliente en ruta (opcional: vincula Traccar Client con tu token para rastreo en segundo plano).',
+      'Al entregar el pedido, pulsa "Marcar Entregada" para volver a "Disponible" y cerrar la entrega.',
     ],
     tour: [
       {

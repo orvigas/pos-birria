@@ -28,7 +28,8 @@ final readonly class DeliveryQuoteService
      *     lng: float,
      *     address: string,
      *     maps_url: string,
-     *     source: string
+     *     source: string,
+     *     duration_sec: ?int
      * }
      */
     public function quoteFromCoordinates(float $lat, float $lng, ?string $addressLabel = null): array
@@ -43,19 +44,24 @@ final readonly class DeliveryQuoteService
 
         $distanceKm = null;
         $source = 'haversine';
+        $durationSec = null;
 
         if (is_string($cached)) {
             $decoded = json_decode($cached, true);
             if (is_array($decoded) && isset($decoded['km'], $decoded['source']) && is_numeric($decoded['km']) && is_string($decoded['source'])) {
                 $distanceKm = (float) $decoded['km'];
                 $source = $decoded['source'];
+                if (isset($decoded['duration_sec']) && is_numeric($decoded['duration_sec'])) {
+                    $durationSec = (int) round((float) $decoded['duration_sec']);
+                }
             }
         }
 
         if ($distanceKm === null) {
-            $orsKm = $this->fetchOrsDrivingDistanceKm($originLat, $originLng, $lat, $lng);
-            if ($orsKm !== null) {
-                $distanceKm = $orsKm;
+            $orsSummary = $this->fetchOrsDrivingSummary($originLat, $originLng, $lat, $lng);
+            if ($orsSummary !== null) {
+                $distanceKm = $orsSummary['km'];
+                $durationSec = $orsSummary['duration_sec'];
                 $source = 'ors';
             } else {
                 $factor = $cfg['haversine_factor'];
@@ -63,9 +69,14 @@ final readonly class DeliveryQuoteService
                 $source = 'haversine';
             }
 
+            $cachePayload = ['km' => $distanceKm, 'source' => $source];
+            if ($durationSec !== null) {
+                $cachePayload['duration_sec'] = $durationSec;
+            }
+
             Cache::put(
                 $cacheKey,
-                (string) json_encode(['km' => $distanceKm, 'source' => $source], JSON_THROW_ON_ERROR),
+                (string) json_encode($cachePayload, JSON_THROW_ON_ERROR),
                 self::CACHE_TTL_SECONDS,
             );
         }
@@ -84,6 +95,7 @@ final readonly class DeliveryQuoteService
             'address' => $addressLabel !== null && trim($addressLabel) !== '' ? trim($addressLabel) : 'Ubicación GPS',
             'maps_url' => $mapsUrl,
             'source' => $source,
+            'duration_sec' => $durationSec,
         ];
     }
 
@@ -97,7 +109,8 @@ final readonly class DeliveryQuoteService
      *     lng: float,
      *     address: string,
      *     maps_url: string,
-     *     source: string
+     *     source: string,
+     *     duration_sec: ?int
      * }
      */
     public function quoteFromAddress(string $addressText): array
@@ -180,7 +193,10 @@ final readonly class DeliveryQuoteService
         return $earthRadiusKm * $c;
     }
 
-    private function fetchOrsDrivingDistanceKm(float $oLat, float $oLng, float $dLat, float $dLng): ?float
+    /**
+     * @return ?array{km: float, duration_sec: ?int}
+     */
+    private function fetchOrsDrivingSummary(float $oLat, float $oLng, float $dLat, float $dLng): ?array
     {
         $apiKey = (string) config('delivery.ors_api_key', '');
         if ($apiKey === '') {
@@ -208,7 +224,13 @@ final readonly class DeliveryQuoteService
                 return null;
             }
 
-            return round(((float) $meters) / 1000.0, 2);
+            $duration = $resp->json('routes.0.summary.duration');
+            $durationSec = is_numeric($duration) ? (int) round((float) $duration) : null;
+
+            return [
+                'km' => round(((float) $meters) / 1000.0, 2),
+                'duration_sec' => $durationSec,
+            ];
         } catch (Throwable $e) {
             Log::info('ORS routing unavailable; falling back to Haversine.', ['reason' => $e->getMessage()]);
 
@@ -339,7 +361,8 @@ final readonly class DeliveryQuoteService
      *     lng: float,
      *     address: string,
      *     maps_url: string,
-     *     source: string
+     *     source: string,
+     *     duration_sec: ?int
      * }
      */
     private function emptyFailure(): array
@@ -354,6 +377,7 @@ final readonly class DeliveryQuoteService
             'address' => '',
             'maps_url' => '',
             'source' => 'none',
+            'duration_sec' => null,
         ];
     }
 }
