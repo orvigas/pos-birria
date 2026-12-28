@@ -16,7 +16,7 @@ class TerminalFactory extends Factory
     public function definition(): array
     {
         return [
-            'codigo' => strtoupper(fake()->unique()->bothify('CAJA-##')),
+            'codigo' => strtoupper(fake()->unique()->bothify('CAJA-TEST-####')),
             'nombre' => 'Caja '.fake()->numberBetween(1, 20),
             'activa' => true,
         ];
