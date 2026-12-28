@@ -83,7 +83,11 @@ CREATE INDEX IF NOT EXISTS idx_reparto_ubicaciones_repartidor_reg
     ON pos.reparto_ubicaciones (repartidor_usuario_id, registrado_en);
 SQL);
 
-        if (Schema::hasTable('configuracion.secciones') && Schema::hasTable('configuracion.parametros')) {
+        if (
+            Schema::hasTable('configuracion.secciones')
+            && Schema::hasTable('configuracion.parametros')
+            && DB::table('configuracion.secciones')->where('codigo', 'negocio')->exists()
+        ) {
             $now = now()->format('Y-m-d H:i:sP');
             $seccionId = DB::table('configuracion.secciones')
                 ->where('codigo', 'reparto')
@@ -178,9 +182,13 @@ SQL);
             ];
 
             foreach ($parametros as $p) {
-                DB::table('configuracion.parametros')->updateOrInsert(
-                    ['llave' => $p['llave'], 'eliminado_en' => null],
-                    [
+                $existe = DB::table('configuracion.parametros')
+                    ->where('llave', $p['llave'])
+                    ->whereNull('eliminado_en')
+                    ->exists();
+                if (! $existe) {
+                    DB::table('configuracion.parametros')->insert([
+                        'llave' => $p['llave'],
                         'seccion_id' => $seccionId,
                         'etiqueta' => $p['etiqueta'],
                         'descripcion' => $p['descripcion'],
@@ -193,8 +201,8 @@ SQL);
                         'activo' => true,
                         'actualizado_en' => $now,
                         'creado_en' => $now,
-                    ],
-                );
+                    ]);
+                }
             }
         }
     }
