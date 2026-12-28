@@ -53,3 +53,32 @@ Ningún cambio funcional debe saltarse etapas ni publicarse sin completar el pip
 6. **Autorización de Release (Obligatoria):**
    - Presenta al usuario el resumen exacto de lo que publicará el release (tickets, pruebas QA, cambios en `CHANGELOG.md`, manuales/asistente sincronizados y migraciones/env).
    - **Solo con autorización explícita del usuario** se integra `develop → main` y se dispara el despliegue en **GitHub Actions** hacia el VPS.
+
+---
+
+## Regla de Preservación, Respaldo y Adaptación de Datos en Producción (Obligatoria)
+
+Los datos de operación en producción **nunca deben eliminarse ni truncarse** durante actualizaciones o cambios de estructura:
+
+1. **Prohibición absoluta en producción:** queda estrictamente prohibido ejecutar o incluir en migraciones/seeders/scripts de despliegue comandos destructivos como `migrate:fresh`, `migrate:refresh`, `db:wipe`, `TRUNCATE`, `DROP TABLE`/`DROP COLUMN` sin respaldo previo o `DELETE` masivo sobre datos operativos.
+2. **Patrón obligatorio Expand → Backfill/Adapt → Contract:** ante cualquier cambio de esquema o nueva relación entre módulos (por ejemplo Caja ↔ Finanzas), se debe:
+   - Crear las nuevas tablas/columnas de forma aditiva/nullable (**Expand**).
+   - Escribir una migración o comando idempotente (`whereNotExists` / `updateOrCreate`) que adapte y migre los registros históricos existentes sin duplicar ni perder información (**Backfill/Adapt**).
+   - Solo después de verificar en producción que todos los registros fueron adaptados, retirar estructuras obsoletas en un release posterior (**Contract**).
+3. **Respaldo previo obligatorio:** antes de cualquier migración estructural o backfill en producción, debe existir respaldo `pg_dump` verificado en el VPS (`deploy/backup.sh` o respaldo ad-hoc).
+4. **Guardia automático en CI:** `.github/workflows/ci.yml` valida que ninguna migración en `backend/database/migrations/` contenga `migrate:fresh`, `migrate:refresh`, `db:wipe` o `TRUNCATE`.
+
+---
+
+## Regla de TDD Obligatorio (`Red → Green → Refactor`)
+
+Para reducir fallos en despliegue y detectar casos borde de forma anticipada, **todo cambio de comportamiento o corrección de bug sigue TDD estricto** antes de pasar a QA o commit:
+
+1. **Red (Prueba que falla primero):** escribir primero la prueba unitaria/integración/componente que reproduce el bug o especifica el nuevo comportamiento, verificando que falla por la razón esperada.
+2. **Green (Implementación mínima):** implementar la solución más limpia y directa hasta que todas las pruebas pasen.
+3. **Refactor:** limpiar duplicación o acoplamiento manteniendo las pruebas en verde.
+4. **Casos borde obligatorios a cubrir en pruebas:**
+   - **Zonas horarias y límites de fecha:** operaciones después de las `18:00` CST (`America/Mexico_City` vs `UTC`), límites `00:00:00`–`23:59:59`.
+   - **Integridad 5FN y concurrencia:** idempotencia (`client_uuid`, `whereNotExists`), no duplicación de movimientos entre módulos, transacciones ACID.
+   - **Permisos y autorización:** roles (`cajero`, `gerente`, `administrador`, `repartidor`), autorización por PIN de supervisor.
+   - **Asincronía y colas:** verificación con `Queue::fake()` / mocks de jobs de WhatsApp, correo o Outbox sin efectos secundarios.

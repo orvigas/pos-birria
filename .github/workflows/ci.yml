@@ -17,6 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Validar migraciones no destructivas
+        run: |
+          if grep -rnEi 'migrate:fresh|migrate:refresh|db:wipe|\bTRUNCATE\b' backend/database/migrations/; then
+            echo "ERROR: Se detectaron comandos destructivos en backend/database/migrations/"
+            exit 1
+          fi
+
       - name: Validar sintaxis de deploy/deploy.sh y deploy/backup.sh
         run: |
           bash -n deploy/deploy.sh

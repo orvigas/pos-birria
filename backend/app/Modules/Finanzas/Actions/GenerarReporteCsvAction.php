@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Finanzas\Actions;
 
 use App\Support\Exceptions\DomainProblemException;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final readonly class GenerarReporteCsvAction
@@ -63,8 +64,12 @@ final readonly class GenerarReporteCsvAction
         // BOM UTF-8 para compatibilidad directa con Excel
         fwrite($out, "\xEF\xBB\xBF");
 
-        $inicio = "{$desde} 00:00:00";
-        $fin = "{$hasta} 23:59:59.999999";
+        $inicio = CarbonImmutable::createFromFormat('!Y-m-d', $desde, 'America/Mexico_City')
+            ->startOfDay()
+            ->format('Y-m-d H:i:sP');
+        $fin = CarbonImmutable::createFromFormat('!Y-m-d', $hasta, 'America/Mexico_City')
+            ->endOfDay()
+            ->format('Y-m-d H:i:sP');
 
         if ($tipo === 'resumen') {
             $resumen = $resumenPrecalculado ?? $this->resumenAction->execute($desde, $hasta);

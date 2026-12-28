@@ -145,4 +145,49 @@ describe('useCajaStore', () => {
     expect(String(fetchCierre.mock.calls[0]?.[1]?.body)).toContain('"cierre_anticipado":true')
     expect(store.ultimoCierre?.cierre_anticipado?.motivo).toBe('sin_producto')
   })
+
+  it('carga catálogos de gasto y registra retiro enlazado a Finanzas cuando registrar_como_gasto es true', async () => {
+    const store = useCajaStore()
+    store.turnoActivo = turnoFixture
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            gasto_categorias: [{ id: 4, nombre: 'Materia prima e insumos' }],
+            gasto_tipos: [{ id: 2, nombre: 'Variable' }],
+            periodicidades: [{ id: 1, nombre: 'Único', dias_equivalentes: null }],
+          },
+        }),
+        { status: 200 },
+      ),
+    )
+
+    await store.cargarCatalogosGasto()
+    expect(store.catalogosGasto?.gasto_categorias).toHaveLength(1)
+
+    const fetchMov = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: 99 } }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: turnoFixture }), { status: 200 }))
+
+    const ok = await store.registrarMovimiento('retiro', 'Hielo', '35.00', '4321', {
+      registrar_como_gasto: true,
+      gasto_categoria_id: 4,
+      gasto_tipo_id: 2,
+      periodicidad_id: 1,
+    })
+
+    expect(ok).toBe(true)
+    const body = String(fetchMov.mock.calls[0]?.[1]?.body)
+    expect(body).toContain('"registrar_como_gasto":true')
+    expect(body).toContain('"gasto_categoria_id":4')
+    expect(body).toContain('"gasto_tipo_id":2')
+    expect(body).toContain('"periodicidad_id":1')
+
+    // Error silencioso si falla la carga de catálogos (modo offline)
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'))
+    await store.cargarCatalogosGasto()
+    expect(store.catalogosGasto?.gasto_categorias).toHaveLength(1)
+  })
 })

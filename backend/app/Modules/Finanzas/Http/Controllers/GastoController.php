@@ -205,12 +205,22 @@ final readonly class GastoController
             'notas' => ['nullable', 'string', 'max:500'],
         ]);
 
-        if (isset($validated['monto_mxn']) && $gasto->cajaMovimientoBridge()->exists()) {
-            throw new DomainProblemException(
-                422,
-                'GASTO_VINCULADO_CAJA',
-                'No se puede modificar el monto de un gasto ya descontado de caja.',
-            );
+        if ($gasto->cajaMovimientoBridge()->exists()) {
+            if (isset($validated['monto_mxn'])) {
+                throw new DomainProblemException(
+                    422,
+                    'GASTO_VINCULADO_CAJA',
+                    'No se puede modificar el monto de un gasto ya descontado de caja.',
+                );
+            }
+
+            if (isset($validated['metodo_pago_id']) && (int) $validated['metodo_pago_id'] !== (int) $gasto->metodo_pago_id) {
+                throw new DomainProblemException(
+                    422,
+                    'GASTO_VINCULADO_CAJA',
+                    'No se puede cambiar el método de pago de un gasto vinculado a un retiro de caja.',
+                );
+            }
         }
 
         $datos = [];

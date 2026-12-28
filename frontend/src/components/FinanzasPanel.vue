@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { useFinanzasStore, type GastoItem } from '../stores/finanzas'
 import { useInventarioStore } from '../stores/inventario'
+import { fechaHoyMexicoCity } from '../utils/fechaMexicoCity'
 
 const auth = useAuthStore()
 const caja = useCajaStore()
@@ -15,7 +16,7 @@ const fin = useFinanzasStore()
 
 const modo = ref<'gastos' | 'mermas'>('gastos')
 const aviso = ref<string | null>(null)
-const hoy = new Date().toISOString().slice(0, 10)
+const hoy = fechaHoyMexicoCity()
 
 // Form Gasto
 const gastoId = ref<number | undefined>(undefined)

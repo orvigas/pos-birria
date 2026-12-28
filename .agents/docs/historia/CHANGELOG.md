@@ -4,6 +4,18 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-28
+
+### Added
+- (`TKT-048`) **Puente Caja ↔ Finanzas sin doble movimiento:** nuevo endpoint `GET /api/v1/caja/catalogos-gasto` accesible para cajeros; en `CajaView.vue` los retiros de efectivo permiten activar opcionalmente **"Registrar también como gasto en Finanzas"** (con categoría, tipo y periodicidad + PIN de supervisor), creando de forma atómica el `CajaMovimiento`, el `Gasto` (`EFECTIVO`) y el vínculo `GastoCajaMovimiento`.
+- (`TKT-048`) **Mensaje de pedido entregado en Bot WhatsApp:** al marcar como `ENTREGADA` una orden `DOMICILIO`, `ActualizarEstadoOperativoOrdenAction` envía automáticamente un mensaje de confirmación de entrega exitosa por WhatsApp al cliente.
+- **Gobernanza y CI:** reglas obligatorias en `AGENTS.md` y `.agents/skills/*` para **Preservación, Respaldo y Adaptación de Datos en Producción** (`Expand → Backfill → Contract`) y **TDD Obligatorio (`Red → Green → Refactor`)**, más guardia en `.github/workflows/ci.yml` contra comandos destructivos en migraciones.
+
+### Fixed
+- (`TKT-048`) **Zona horaria `America/Mexico_City` end-to-end:** configurada `APP_TIMEZONE=America/Mexico_City` en `config/app.php`, `phpunit.xml` y `console.php`; límites explícitos en `GenerarResumenFinancieroAction` y `GenerarReporteCsvAction`; y fechas locales en `FinanzasPanel.vue` / `ReportesPanel.vue` (`fechaHoyMexicoCity()`), corrigiendo el desfase después de las `18:00` CST.
+- (`TKT-048`) **Backfill idempotente de gastos históricos (`2026-12-27`):** migración `2026_12_28_000001_backfill_retiros_caja_2026_12_27.php` que adapta los 4 retiros operativos del 27/dic (`Hielo $35`, `Agua ciel $14`, `Masa $52`, `Maruchan $100` — total `$201.00`) hacia `finanzas.gastos` y `finanzas.gasto_caja_movimientos` sin duplicar registros.
+- (`TKT-048`) **Integridad de método de pago en gastos vinculados a caja:** `GastoController::update` bloquea con HTTP 422 (`GASTO_VINCULADO_CAJA`) cambiar el método de pago de un gasto ligado a un retiro de caja.
+
 ## [1.13.0] - 2026-12-27
 
 ### Added
