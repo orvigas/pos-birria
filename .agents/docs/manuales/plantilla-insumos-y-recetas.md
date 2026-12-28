@@ -1,11 +1,11 @@
 # Plantilla de Carga Inicial — Insumos y Recetas (`Admin → Inventario` y `Admin → Recetas`)
 
-Esta guía está alineada con los **30 productos activos en producción** (`24` simples, `4` combos y `2` especiales de sistema) para que el módulo de **Inventario (Outbox)** y el **Estado de Resultados (P&L)** calculen tu costo teórico y utilidad real con precisión.
+Esta guía está alineada con los **28 productos activos en producción** (`22` simples, `4` combos y `2` especiales de sistema) para que el módulo de **Inventario (Outbox)** y el **Estado de Resultados (P&L)** calculen tu costo teórico y utilidad real con precisión.
 
 > [!TIP]
 > **Orden recomendado de captura en `https://pos.birriaelmuneco.com`:**
 > 1. **Primero:** Da de alta tus **Insumos** y registra su primera **Entrada por Compra** en **Admin → Inventario** (el sistema convierte automáticamente `kg → g` y `L → ml` y calcula el costo promedio ponderado).
-> 2. **Segundo:** Captura las **Recetas** de los **24 platillos simples** en **Admin → Recetas** (los **4 combos** no llevan receta propia: al cobrarse, el sistema explota automáticamente las recetas de los productos simples que los componen).
+> 2. **Segundo:** Captura las **Recetas** de los **22 platillos simples** en **Admin → Recetas** (los **4 combos** no llevan receta propia: al cobrarse, el sistema explota automáticamente las recetas de los productos simples que los componen).
 > 3. **Tercero:** Agrega **Empaques por canal** (`PARA_LLEVAR` y `WHATSAPP`) y el delta de **Extra de queso** en molotes.
 
 ---
@@ -23,9 +23,7 @@ Llena primero tus costos reales de compra en esta tabla y regístralos en el POS
 | **Cárnicos** | Picadillo preparado | `g` | `1 kg` (`1000 g`) | `2000 g` | `$ ________` |
 | **Cárnicos** | Chorizo con papa (guiso) | `g` | `1 kg` (`1000 g`) | `2000 g` | `$ ________` |
 | **Lácteos** | Queso Oaxaca / quesillo | `g` | `1 kg` (`1000 g`) | `3000 g` | `$ ________` |
-| **Lácteos** | Requesón | `g` | `1 kg` (`1000 g`) | `1500 g` | `$ ________` |
 | **Verduras / Guisos** | Champiñones guisados | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
-| **Verduras / Guisos** | Rajas con queso (guiso) | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
 | **Verduras / Guisos** | Setas guisadas | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
 | **Verduras / Guisos** | Huitlacoche guisado | `g` | `1 kg` (`1000 g`) | `1000 g` | `$ ________` |
 | **Abarrotes** | Masa de maíz (para molotes) | `g` | `1 kg` (`1000 g`) | `5000 g` | `$ ________` |
@@ -48,7 +46,7 @@ Llena primero tus costos reales de compra en esta tabla y regístralos en el POS
 
 ## 2. Recetas Base por Producto Simple (`Admin → Recetas`)
 
-### A. Birria, Tacos, Quesabirrias y Consomé (`8` productos)
+### A. Birria, Tacos, Quesabirrias y Consomé (`7` productos)
 *(Nota: **Orden de 3 Quesabirrias** incluye el consomé de cortesía de 8 oz / `240 ml` dentro de su receta base.)*
 
 | ID BD | Platillo | Precio venta | Ingredientes y porciones base a capturar | Empaque `PARA_LLEVAR` / `WHATSAPP` |
@@ -61,18 +59,16 @@ Llena primero tus costos reales de compra en esta tabla y regístralos en el POS
 | `30` | **Birriamen** | `$120.00` | `1 pza` ramen · `___ g` carne birria · `___ ml` consomé · `___ g` cebolla/cilantro | Contenedor sopero + tapa + bolsa |
 | `31` | **Consomé (sin carne)** | `$45.00` | `___ ml` consomé · `___ g` cebolla/cilantro | Vaso térmico + tapa + bolsa |
 
-### B. Molotes (`11` productos)
+### B. Molotes (`10` productos)
 *(Modificador **`Extra de queso` (`+$5.00`)**: configurar delta de **`+ ___ g` de queso** solo en molotes sueltos.)*
 
 | ID BD | Platillo | Precio venta | Ingredientes y porciones base a capturar | Empaque `PARA_LLEVAR` / `WHATSAPP` |
 | :---: | :--- | :---: | :--- | :--- |
 | `10` | **Molote de Tinga de Pollo** | `$30.00` | `___ g` masa · `___ g` tinga · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `11` | **Molote de Papas con Chorizo** | `$30.00` | `___ g` masa · `___ g` papa/chorizo · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
-| `12` | **Molote de Queso** | `$30.00` | `___ g` masa · `___ g` queso · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
+| `12` | **Molote de Queso Oaxaca** | `$30.00` | `___ g` masa · `___ g` queso · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `13` | **Molote de Champiñones** | `$30.00` | `___ g` masa · `___ g` champiñones · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
-| `14` | **Molote de Rajas con Queso** | `$30.00` | `___ g` masa · `___ g` rajas/queso · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
-| `15` | **Molote de Requesón** | `$30.00` | `___ g` masa · `___ g` requesón · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
-| `16` | **Molote de Chicharrón Prensado** | `$32.00` | `___ g` masa · `___ g` chicharrón · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
+| `16` | **Molote de Chicharrón Prensado** | `$30.00` | `___ g` masa · `___ g` chicharrón · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `17` | **Molote de Birria** | `$30.00` | `___ g` masa · `___ g` carne birria · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `18` | **Molote Combinado** | `$35.00` | `___ g` masa · `___ g` guiso/queso · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `32` | **Molote de Picadillo** | `$30.00` | `___ g` masa · `___ g` picadillo · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |

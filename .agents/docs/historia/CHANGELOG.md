@@ -4,6 +4,13 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-28
+
+### Changed
+- (`TKT-050`) **Consolidación segura de migraciones:** incorporadas las migraciones estructurales recientes (`2026_12_27_000001`, `2026_12_27_000002`, `2026_12_28_000002`) dentro de `0001_01_01_000000_esquema_inicial.php` y retirado el backfill ya aplicado (`2026_12_28_000001`), preservando intactos los datos operativos de producción.
+- (`TKT-050`) **Catálogo oficial de 10 molotes y promociones con presentación de agua:** migración idempotente `2026_12_28_000003_sync_catalogo_molotes_y_promociones.php` + `datos.json` con los 9 molotes de `$30.00` (renombrando `Molote de Queso` a `Molote de Queso Oaxaca` con sinónimo en bot y corrigiendo `Chicharrón Prensado` de `$32.00` a `$30.00`), `Molote Combinado` (`$35.00`, `+$5.00` extra en combos `25` y `26`), soft-delete de los sabores retirados (`Rajas con Queso` y `Requesón`), `Extra de queso ($5.00)` exclusivo en molotes y especificación de **agua fresca de 1/2 litro (500 ml)** en *Antojo Entre Semana*.
+- (`TKT-050`) **Hero de Landing Pública:** `landing/src/App.vue` reestructurado a 2 columnas en escritorio para mostrar `/img/logo-birria.webp` en grande en el lado derecho, debajo del botón **Pedir por WhatsApp**.
+
 ## [1.15.0] - 2026-12-28
 
 ### Added

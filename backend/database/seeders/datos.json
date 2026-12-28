@@ -1685,43 +1685,11 @@
       "agotado_hoy": false,
       "codigo_barras": null,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "descripcion": "Molote dorado relleno de rajas poblanas suaves con queso fundido.",
-      "eliminado_en": null,
-      "id": 14,
-      "nombre": "Molote de Rajas con Queso",
-      "precio_base_mxn": 30,
-      "sku": null,
-      "tasa_iva": 0,
-      "tipo": "simple"
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "agotado_en": null,
-      "agotado_hoy": false,
-      "codigo_barras": null,
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "descripcion": "Molote crujiente relleno de requesón fresco ligeramente sazonado con epazote.",
-      "eliminado_en": null,
-      "id": 15,
-      "nombre": "Molote de Requesón",
-      "precio_base_mxn": 30,
-      "sku": null,
-      "tasa_iva": 0,
-      "tipo": "simple"
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "agotado_en": null,
-      "agotado_hoy": false,
-      "codigo_barras": null,
-      "creado_en": "2026-12-17T02:55:05-06:00",
       "descripcion": "Molote artesanal relleno de chicharrón prensado guisado en salsa de la casa.",
       "eliminado_en": null,
       "id": 16,
       "nombre": "Molote de Chicharrón Prensado",
-      "precio_base_mxn": 32,
+      "precio_base_mxn": 30,
       "sku": null,
       "tasa_iva": 0,
       "tipo": "simple"
@@ -1816,7 +1784,7 @@
       "descripcion": "Molote crujiente relleno de abundante quesillo Oaxaca fundido al momento.",
       "eliminado_en": null,
       "id": 12,
-      "nombre": "Molote de Queso",
+      "nombre": "Molote de Queso Oaxaca",
       "precio_base_mxn": 30,
       "sku": null,
       "tasa_iva": 0,
@@ -1829,7 +1797,7 @@
       "agotado_hoy": false,
       "codigo_barras": null,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "descripcion": "Elige 2 molotes artesanales de tu sabor favorito más 1 bebida refrescante.",
+      "descripcion": "Elige 2 molotes artesanales de tu sabor favorito más 1 agua fresca de 1/2 litro (500 ml).",
       "eliminado_en": null,
       "id": 25,
       "nombre": "Antojo Entre Semana: 2 Molotes + Bebida",
@@ -2452,24 +2420,6 @@
       "actualizado_en": "2026-12-22T05:33:27-06:00",
       "creado_en": "2026-12-17T02:55:05-06:00",
       "menu_id": 2,
-      "orden_display": 9,
-      "precio_menu_mxn": null,
-      "producto_id": 14
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-22T05:33:27-06:00",
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "menu_id": 2,
-      "orden_display": 10,
-      "precio_menu_mxn": null,
-      "producto_id": 15
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-22T05:33:27-06:00",
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "menu_id": 2,
       "orden_display": 11,
       "precio_menu_mxn": null,
       "producto_id": 16
@@ -2665,14 +2615,6 @@
     },
     {
       "categoria_id": 1,
-      "producto_id": 14
-    },
-    {
-      "categoria_id": 1,
-      "producto_id": 15
-    },
-    {
-      "categoria_id": 1,
       "producto_id": 16
     },
     {
@@ -2771,14 +2713,6 @@
     },
     {
       "modificador_id": 1,
-      "producto_id": 14
-    },
-    {
-      "modificador_id": 1,
-      "producto_id": 15
-    },
-    {
-      "modificador_id": 1,
       "producto_id": 16
     },
     {
@@ -2848,7 +2782,7 @@
       "combo_producto_id": 25,
       "creado_en": "2026-12-17T02:55:05-06:00",
       "id": 2,
-      "nombre": "Elige 1 Bebida",
+      "nombre": "Elige 1 Bebida (Agua fresca 1/2 litro)",
       "orden_display": 2
     },
     {
@@ -2900,22 +2834,6 @@
       "combo_grupo_id": 1,
       "creado_en": "2026-12-17T02:55:05-06:00",
       "precio_extra_mxn": 0,
-      "producto_id": 14
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-17T02:55:05-06:00",
-      "combo_grupo_id": 1,
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
-      "producto_id": 15
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-17T02:55:05-06:00",
-      "combo_grupo_id": 1,
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
       "producto_id": 16
     },
     {
@@ -2931,7 +2849,7 @@
       "actualizado_en": "2026-12-17T02:55:05-06:00",
       "combo_grupo_id": 1,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
+      "precio_extra_mxn": 5,
       "producto_id": 18
     },
     {
@@ -2996,22 +2914,6 @@
       "combo_grupo_id": 3,
       "creado_en": "2026-12-17T02:55:05-06:00",
       "precio_extra_mxn": 0,
-      "producto_id": 14
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-17T02:55:05-06:00",
-      "combo_grupo_id": 3,
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
-      "producto_id": 15
-    },
-    {
-      "activo": true,
-      "actualizado_en": "2026-12-17T02:55:05-06:00",
-      "combo_grupo_id": 3,
-      "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
       "producto_id": 16
     },
     {
@@ -3027,7 +2929,7 @@
       "actualizado_en": "2026-12-17T02:55:05-06:00",
       "combo_grupo_id": 3,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "precio_extra_mxn": 0,
+      "precio_extra_mxn": 5,
       "producto_id": 18
     },
     {
@@ -3534,38 +3436,6 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": true,
-      "imagen_id": 12,
-      "orden_display": 0,
-      "producto_id": 14
-    },
-    {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": false,
-      "imagen_id": 16,
-      "orden_display": 1,
-      "producto_id": 14
-    },
-    {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
-      "imagen_id": 12,
-      "orden_display": 0,
-      "producto_id": 15
-    },
-    {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": false,
-      "imagen_id": 6,
-      "orden_display": 1,
-      "producto_id": 15
-    },
-    {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
       "imagen_id": 14,
       "orden_display": 0,
       "producto_id": 16
@@ -3811,6 +3681,14 @@
       "id": 8,
       "producto_id": 16,
       "sinonimo": "chicharron"
+    },
+    {
+      "actualizado_en": "2026-12-28T00:00:00-06:00",
+      "creado_en": "2026-12-28T00:00:00-06:00",
+      "eliminado_en": null,
+      "id": 9,
+      "producto_id": 12,
+      "sinonimo": "molote de queso"
     }
   ],
   "catalogo.reglas_upsell": [
