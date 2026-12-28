@@ -80,7 +80,7 @@ trap cleanup EXIT
 subir() {
   local archivo=$1 destino
   for destino in "${DESTINOS[@]}"; do
-    rclone copyto "$archivo" "$R2_REMOTE/$destino/$(basename -- "$archivo")"
+    rclone copyto --s3-no-check-bucket "$archivo" "$R2_REMOTE/$destino/$(basename -- "$archivo")"
   done
 }
 

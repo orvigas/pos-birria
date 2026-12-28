@@ -1,7 +1,7 @@
 # CHECKPOINT — `pos-birria`
 
-- **Fecha:** 2026-12-23
-- **En producción (`main`):** `v1.12.0`, listo para operar
+- **Fecha:** 2026-12-27
+- **En producción (`main`):** `v1.12.0` (2 commits + patch `v1.12.1` listos en `develop`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
@@ -20,10 +20,10 @@
 - `deploy/backup.sh` se copia a mano.
 
 ## Pendientes
-1. **Insumos y recetas:** capturarlos en `Admin → Inventario` y `Admin → Recetas` para que reportes y costeo sean reales (revisar su estado actual).
-2. **Aviso de privacidad:** mencionar que mensajes del bot pueden procesarse con un proveedor externo de IA.
-3. **Restauración completa:** los respaldos se descargaron y descifraron, pero no se han restaurado en un servidor limpio.
-4. **IA:** vigilar en pedidos reales las frases ambiguas (p. ej. «con quesito de más»).
+1. **Insumos y recetas:** capturarlos en `Admin → Inventario` y `Admin → Recetas` usando la guía `.agents/docs/manuales/plantilla-insumos-y-recetas.md` para que reportes y costeo sean reales (`insumos = 0`, `recetas = 0`).
+2. **Restauración completa:** los respaldos se descargaron y descifraron, pero no se han restaurado en un servidor limpio.
+3. **IA:** vigilar en pedidos reales las frases ambiguas (p. ej. «con quesito de más»).
+4. **Stalwart (`mail.birriaelmuneco.com/admin`):** ya restaurado a `200 OK` (si vuelve a dar `502`, revisar `x:BlockedIp` por `172.16.0.1` y considerar whitelisting de `172.16.0.0/16`).
 
 ## QA local
 ```bash
