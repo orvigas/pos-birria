@@ -1,6 +1,6 @@
 # TKT-045: Fix Superposición del Botón `? Ayuda` sobre Chat Handoff en PC
 
-- **Estado:** Documentado
+- **Estado:** Publicado (`v1.13.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** frontend (POS PWA)
 - **Solicitado / Validado:** 2026-12-27

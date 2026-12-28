@@ -1,6 +1,6 @@
 # TKT-047: Cierre Anticipado de Turno + Calendar Overrides (Bot WhatsApp, POS y Landing)
 
-- **Estado:** Documentado
+- **Estado:** Publicado (`v1.13.0`)
 - **Fase:** Fase 1.5
 - **Módulos afectados:** catalogo | pos | whatsapp | auditoria | frontend | landing
 - **Solicitado / Validado:** 2026-12-27

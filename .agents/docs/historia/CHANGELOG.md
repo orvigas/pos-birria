@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-27
+
 ### Added
 - (`TKT-046`) Soporte de **múltiples roles por usuario** (`roles[]` en `UsuarioController`, checkboxes en `AdminView.vue` y filtrado multi-rol en `assistantGuides.ts`), nuevo rol **`repartidor`** (`pos.reparto.ver`, `pos.reparto.actualizar`), tabla 5FN `pos.orden_repartos` con asignación atómica, vista móvil `RepartoView.vue` con **Abrir en Maps** y **Web Push segmentado** por permiso (`EnviarPushOrdenNuevaJob` a caja, `EnviarPushRepartoListoJob` a repartidores).
 - (`TKT-047`) **Cierre anticipado de turno** (`pos.turno_cierres_anticipados`, `CajaView.vue` con motivo y mensaje personalizado/genérico) y **Calendar Overrides** (`catalogo.horario_excepciones` para días cerrados o con horario especial), unificados en `ServicioEstadoService` y reflejados en Bot WhatsApp, POS (`Admin → Horarios y Excepciones`) y banner + bloqueo de pedido en `landing/`.
