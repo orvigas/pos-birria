@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import {
   BarChart3,
   BookOpen,
+  CalendarClock,
   Package,
   Settings,
   Star,
@@ -15,6 +16,7 @@ import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
 import ConfiguracionPanel from './ConfiguracionPanel.vue'
 import FinanzasPanel from './FinanzasPanel.vue'
+import HorariosExcepcionesPanel from './HorariosExcepcionesPanel.vue'
 import InventarioPanel from './InventarioPanel.vue'
 import RecetasPanel from './RecetasPanel.vue'
 import ReportesPanel from './ReportesPanel.vue'
@@ -24,7 +26,7 @@ const auth = useAuthStore()
 const admin = useAdminStore()
 const catalogo = useCatalogoStore()
 
-const subTab = ref<'productos' | 'inventario' | 'recetas' | 'finanzas' | 'reportes' | 'usuarios' | 'configuracion'>(
+const subTab = ref<'productos' | 'horarios' | 'inventario' | 'recetas' | 'finanzas' | 'reportes' | 'usuarios' | 'configuracion'>(
   auth.hasPermission('catalogo.gestionar')
     ? 'productos'
     : auth.hasPermission('inventario.ver')
@@ -208,6 +210,16 @@ async function submitUsuario(): Promise<void> {
           <span>Productos y Precios</span>
         </button>
         <button
+          v-if="auth.hasPermission('catalogo.gestionar')"
+          type="button"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'horarios' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'horarios'"
+        >
+          <CalendarClock class="h-4 w-4 shrink-0" />
+          <span>Horarios y Excepciones</span>
+        </button>
+        <button
           v-if="auth.hasPermission('inventario.ver')"
           type="button"
           class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
@@ -278,6 +290,7 @@ async function submitUsuario(): Promise<void> {
     <FinanzasPanel v-if="subTab === 'finanzas' && auth.hasPermission('finanzas.ver')" />
     <ReportesPanel v-if="subTab === 'reportes' && auth.hasPermission('finanzas.ver')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
+    <HorariosExcepcionesPanel v-if="subTab === 'horarios' && auth.hasPermission('catalogo.gestionar')" />
 
     <!-- Sub-vista Productos -->
     <div v-if="subTab === 'productos'" class="grid gap-4 lg:grid-cols-3">

@@ -116,6 +116,7 @@ final readonly class TurnoCajaController
             horarioId: $request->integer('horario_id'),
             fondoInicialMxn: number_format((float) $request->input('fondo_inicial_mxn'), 2, '.', ''),
             notas: $request->filled('notas') ? (string) $request->string('notas') : null,
+            forzarDiaCerrado: $request->boolean('forzar_dia_cerrado'),
         );
 
         return response()
@@ -187,6 +188,13 @@ final readonly class TurnoCajaController
             turno: $turno,
             efectivoContadoCierreMxn: number_format((float) $request->input('efectivo_contado_cierre_mxn'), 2, '.', ''),
             notas: $request->filled('notas') ? (string) $request->string('notas') : null,
+            cierreAnticipado: $request->boolean('cierre_anticipado'),
+            motivoCierreAnticipado: $request->filled('motivo_cierre_anticipado')
+                ? (string) $request->string('motivo_cierre_anticipado')
+                : null,
+            mensajePublico: $request->filled('mensaje_publico')
+                ? (string) $request->string('mensaje_publico')
+                : null,
         );
 
         return response()->json([

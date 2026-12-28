@@ -98,4 +98,51 @@ describe('useCajaStore', () => {
     expect(await store.cerrarTurno('500.00')).toBe(false)
     expect(store.error).toBe('No fue posible cerrar el turno.')
   })
+
+  it('soporta cierre anticipado y apertura forzada en día marcado como cerrado', async () => {
+    const store = useCajaStore()
+
+    // 409 DIA_MARCADO_CERRADO activa requiereForzarDiaCerrado
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error_code: 'DIA_MARCADO_CERRADO', detail: 'Día cerrado' }), { status: 409 }),
+    )
+    expect(await store.abrirTurno(2, '500.00')).toBe(false)
+    expect(store.requiereForzarDiaCerrado).toBe(true)
+
+    // Reintento con forzarDiaCerrado = true
+    const fetchForzar = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: turnoFixture }), { status: 201 }),
+    )
+    expect(await store.abrirTurno(2, '500.00', 'Apertura especial', true)).toBe(true)
+    expect(store.requiereForzarDiaCerrado).toBe(false)
+    expect(String(fetchForzar.mock.calls[0]?.[1]?.body)).toContain('"forzar_dia_cerrado":true')
+
+    // Cierre anticipado envía motivo y mensaje_publico
+    const fetchCierre = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            ...turnoFixture,
+            estado: 'cerrado',
+            cierre_anticipado: {
+              fecha_operativa: '2026-12-21',
+              motivo: 'sin_producto',
+              mensaje_publico: 'Se acabó la birria',
+              creado_en: '2026-12-21T13:00:00Z',
+            },
+          },
+        }),
+        { status: 200 },
+      ),
+    )
+    expect(
+      await store.cerrarTurno('500.00', 'Cierre temprano', {
+        cierre_anticipado: true,
+        motivo_cierre_anticipado: 'sin_producto',
+        mensaje_publico: 'Se acabó la birria',
+      }),
+    ).toBe(true)
+    expect(String(fetchCierre.mock.calls[0]?.[1]?.body)).toContain('"cierre_anticipado":true')
+    expect(store.ultimoCierre?.cierre_anticipado?.motivo).toBe('sin_producto')
+  })
 })

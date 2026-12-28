@@ -30,6 +30,18 @@ export interface ResumenTurno {
   diferencia_mxn: string | null
 }
 
+export const MENSAJE_CIERRE_GENERICO =
+  '🙏 Por el momento ya no tenemos servicio disponible por hoy. ¡Gracias por tu preferencia, te esperamos en nuestro próximo horario!'
+
+export type MotivoCierreAnticipado = 'sin_producto' | 'cierre_temprano' | 'otro'
+
+export interface CierreAnticipadoInfo {
+  fecha_operativa: string
+  motivo: MotivoCierreAnticipado
+  mensaje_publico: string
+  creado_en: string
+}
+
 export interface TurnoCajaItem {
   id: number
   terminal_id: number
@@ -40,6 +52,7 @@ export interface TurnoCajaItem {
   abierto_en: string | null
   cerrado_en: string | null
   notas: string | null
+  cierre_anticipado?: CierreAnticipadoInfo | null
   resumen: ResumenTurno
   movimientos: CajaMovimientoItem[]
 }
@@ -56,6 +69,7 @@ export const useCajaStore = defineStore('caja', () => {
   const horarios = ref<HorarioItem[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const requiereForzarDiaCerrado = ref(false)
 
   async function syncShiftToDexie(turno: TurnoCajaItem | null): Promise<void> {
     try {
@@ -107,11 +121,17 @@ export const useCajaStore = defineStore('caja', () => {
     }
   }
 
-  async function abrirTurno(horarioId: number, fondoInicialMxn: string, notas?: string): Promise<boolean> {
+  async function abrirTurno(
+    horarioId: number,
+    fondoInicialMxn: string,
+    notas?: string,
+    forzarDiaCerrado = false,
+  ): Promise<boolean> {
     const auth = useAuthStore()
     if (!auth.token || !auth.terminal || loading.value) return false
     loading.value = true
     error.value = null
+    requiereForzarDiaCerrado.value = false
     try {
       const response = await apiFetch<{ data: TurnoCajaItem }>('/caja/turnos', {
         method: 'POST',
@@ -122,6 +142,7 @@ export const useCajaStore = defineStore('caja', () => {
           horario_id: horarioId,
           fondo_inicial_mxn: fondoInicialMxn,
           notas: notas || null,
+          ...(forzarDiaCerrado ? { forzar_dia_cerrado: true } : {}),
         },
       })
       turnoActivo.value = response.data
@@ -129,6 +150,9 @@ export const useCajaStore = defineStore('caja', () => {
       await syncShiftToDexie(response.data)
       return true
     } catch (err) {
+      if (err instanceof ApiError && err.errorCode === 'DIA_MARCADO_CERRADO') {
+        requiereForzarDiaCerrado.value = true
+      }
       error.value = err instanceof ApiError ? err.message : 'No fue posible abrir el turno.'
       return false
     } finally {
@@ -168,7 +192,15 @@ export const useCajaStore = defineStore('caja', () => {
     }
   }
 
-  async function cerrarTurno(efectivoContadoMxn: string, notas?: string): Promise<boolean> {
+  async function cerrarTurno(
+    efectivoContadoMxn: string,
+    notas?: string,
+    cierreAnticipado?: {
+      cierre_anticipado: boolean
+      motivo_cierre_anticipado: MotivoCierreAnticipado
+      mensaje_publico?: string
+    },
+  ): Promise<boolean> {
     const auth = useAuthStore()
     if (!auth.token || !auth.terminal || !turnoActivo.value || loading.value) return false
     loading.value = true
@@ -181,6 +213,13 @@ export const useCajaStore = defineStore('caja', () => {
         body: {
           efectivo_contado_cierre_mxn: efectivoContadoMxn,
           notas: notas || null,
+          ...(cierreAnticipado?.cierre_anticipado
+            ? {
+                cierre_anticipado: true,
+                motivo_cierre_anticipado: cierreAnticipado.motivo_cierre_anticipado,
+                mensaje_publico: cierreAnticipado.mensaje_publico || null,
+              }
+            : {}),
         },
       })
       ultimoCierre.value = response.data
@@ -213,6 +252,7 @@ export const useCajaStore = defineStore('caja', () => {
     horarios,
     loading,
     error,
+    requiereForzarDiaCerrado,
     cargarHorarios,
     cargarTurnoActivo,
     obtenerHorarioIdOffline,

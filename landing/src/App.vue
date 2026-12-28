@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
+  AlertTriangle,
   ArrowRight,
   Beef,
   ChevronDown,
@@ -22,6 +23,8 @@ import {
   cargarCatalogoPublico,
   formatearDias,
   imagenFallbackProducto,
+  mensajeEstadoServicio,
+  servicioCerradoHoy,
   type PublicCatalogoData,
   type PublicProducto,
 } from './catalog'
@@ -40,6 +43,9 @@ const error = ref<string | null>(null)
 const menusAbiertos = ref<Record<number, boolean>>({})
 
 const cfgNegocio = computed(() => catalogo.value.configuracion ?? {})
+const estadoServicio = computed(() => catalogo.value.estado_servicio)
+const pedidosCerradosHoy = computed(() => servicioCerradoHoy(estadoServicio.value))
+const avisoEstadoServicio = computed(() => mensajeEstadoServicio(estadoServicio.value))
 const negocioNombre = computed(() => cfgNegocio.value['negocio.nombre'] || 'Birriería El Muñeco')
 const contacto = computed(() => leerContacto(cfgNegocio.value))
 const mapsEmbedUrl = computed(() => {
@@ -143,8 +149,18 @@ onMounted(async () => {
           <a href="#ubicacion" class="hover:text-amber-300">Ubicación</a>
         </nav>
 
+        <button
+          v-if="contacto.bot && pedidosCerradosHoy"
+          type="button"
+          disabled
+          title="Sin servicio disponible por hoy"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-stone-700 px-4 py-2 text-xs font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
+        >
+          <MessageCircle class="h-4 w-4 shrink-0" />
+          <span>Pedir por WhatsApp</span>
+        </button>
         <a
-          v-if="contacto.bot"
+          v-else-if="contacto.bot"
           :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido.')"
           target="_blank"
           rel="noopener"
@@ -155,6 +171,31 @@ onMounted(async () => {
         </a>
       </div>
     </header>
+
+    <!-- Banner Estado de Servicio (Cierre Anticipado / Día Cerrado / Horario Especial) -->
+    <div
+      v-if="avisoEstadoServicio && pedidosCerradosHoy"
+      role="status"
+      class="border-b border-red-500/40 bg-red-950/90 px-4 py-3 text-center text-xs sm:text-sm font-bold text-red-100"
+    >
+      <div class="mx-auto flex max-w-4xl items-center justify-center gap-2">
+        <AlertTriangle class="h-4 w-4 shrink-0 text-amber-300" />
+        <span>{{ avisoEstadoServicio }}</span>
+      </div>
+    </div>
+    <div
+      v-else-if="avisoEstadoServicio && estadoServicio?.tipo === 'horario_especial'"
+      role="status"
+      class="border-b border-amber-500/40 bg-amber-950/85 px-4 py-3 text-center text-xs sm:text-sm font-semibold text-amber-100"
+    >
+      <div class="mx-auto flex max-w-4xl items-center justify-center gap-2">
+        <Clock class="h-4 w-4 shrink-0 text-amber-300" />
+        <span>
+          <strong class="text-amber-300">Horario especial hoy ({{ estadoServicio.hora_inicio }} – {{ estadoServicio.hora_fin }}):</strong>
+          {{ avisoEstadoServicio }}
+        </span>
+      </div>
+    </div>
 
     <!-- Hero -->
     <section
@@ -408,8 +449,18 @@ onMounted(async () => {
               <span><strong class="text-amber-300">Correo:</strong> <a :href="`mailto:${contacto.correo}`" class="underline">{{ contacto.correo }}</a></span>
             </p>
           </div>
+          <button
+            v-if="contacto.bot && pedidosCerradosHoy"
+            type="button"
+            disabled
+            title="Sin servicio disponible por hoy"
+            class="inline-flex items-center gap-2 rounded-xl bg-stone-700 px-6 py-3 text-sm font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
+          >
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Enviar WhatsApp</span>
+          </button>
           <a
-            v-if="contacto.bot"
+            v-else-if="contacto.bot"
             :href="whatsappUrl(`Hola ${negocioNombre}, quiero hacer un pedido.`)"
             target="_blank"
             rel="noopener"
@@ -563,8 +614,18 @@ onMounted(async () => {
               <Plus class="h-3.5 w-3.5" />
               <span>Agregar al pedido</span>
             </button>
+            <button
+              v-if="contacto.bot && pedidosCerradosHoy"
+              type="button"
+              disabled
+              title="Sin servicio disponible por hoy"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-stone-700 px-5 py-2.5 text-xs font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
+            >
+              <MessageCircle class="h-4 w-4 shrink-0" />
+              <span>Pedir por WhatsApp</span>
+            </button>
             <a
-              v-if="contacto.bot"
+              v-else-if="contacto.bot"
               :href="whatsappUrl(`Pedido: 1x ${productoDetalle.nombre}`)"
               target="_blank"
               rel="noopener"
@@ -624,8 +685,19 @@ onMounted(async () => {
               <ChevronUp v-else class="h-3 w-3" />
             </span>
           </button>
+          <button
+            v-if="contacto.bot && pedidosCerradosHoy"
+            type="button"
+            disabled
+            title="Sin servicio disponible por hoy"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-stone-700 px-4 py-2 text-xs font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
+          >
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Enviar pedido por WhatsApp</span>
+            <ArrowRight class="h-3.5 w-3.5" />
+          </button>
           <a
-            v-if="contacto.bot"
+            v-else-if="contacto.bot"
             :href="whatsappCarritoUrl()"
             target="_blank"
             rel="noopener"
