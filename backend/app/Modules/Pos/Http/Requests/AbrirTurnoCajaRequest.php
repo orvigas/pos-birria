@@ -24,6 +24,7 @@ class AbrirTurnoCajaRequest extends FormRequest
             'horario_id' => ['required', 'integer', Rule::exists(Horario::class, 'id')->whereNull('eliminado_en')],
             'fondo_inicial_mxn' => ['required', 'numeric', 'min:0'],
             'notas' => ['nullable', 'string', 'max:500'],
+            'forzar_dia_cerrado' => ['nullable', 'boolean'],
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\HealthController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoPublicoController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoSyncController;
 use App\Modules\Catalogo\Http\Controllers\HorarioController;
+use App\Modules\Catalogo\Http\Controllers\HorarioExcepcionController;
 use App\Modules\Catalogo\Http\Controllers\ImagenController;
 use App\Modules\Catalogo\Http\Controllers\ModificadorController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
@@ -65,6 +66,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/horarios', [HorarioController::class, 'index'])->name('horarios.index');
             Route::post('/horarios', [HorarioController::class, 'store'])->name('horarios.store');
             Route::put('/horarios/{horario}', [HorarioController::class, 'update'])->name('horarios.update');
+            Route::get('/horarios/excepciones', [HorarioExcepcionController::class, 'index'])->name('horarios.excepciones.index');
+            Route::post('/horarios/excepciones', [HorarioExcepcionController::class, 'store'])->name('horarios.excepciones.store');
+            Route::patch('/horarios/excepciones/{excepcion}', [HorarioExcepcionController::class, 'update'])->name('horarios.excepciones.update');
+            Route::delete('/horarios/excepciones/{excepcion}', [HorarioExcepcionController::class, 'destroy'])->name('horarios.excepciones.destroy');
             Route::get('/sync', CatalogoSyncController::class)->name('sync');
             Route::get('/productos', [ProductoController::class, 'index'])->name('productos.index');
             Route::post('/productos', [ProductoController::class, 'store'])->name('productos.store');

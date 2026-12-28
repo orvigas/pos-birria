@@ -43,10 +43,36 @@ export interface PublicMenu {
   productos: PublicProducto[]
 }
 
+export interface PublicEstadoServicio {
+  fecha: string
+  tipo: 'cierre_anticipado' | 'cerrado' | 'horario_especial' | 'normal'
+  acepta_pedidos: boolean
+  motivo: string | null
+  mensaje_publico: string | null
+  hora_inicio: string | null
+  hora_fin: string | null
+}
+
 export interface PublicCatalogoData {
   menus: PublicMenu[]
   promociones: PublicProducto[]
   configuracion?: Record<string, string>
+  estado_servicio?: PublicEstadoServicio
+}
+
+export function servicioCerradoHoy(estado?: PublicEstadoServicio): boolean {
+  return estado ? !estado.acepta_pedidos : false
+}
+
+export function mensajeEstadoServicio(estado?: PublicEstadoServicio): string | null {
+  if (!estado || estado.tipo === 'normal') return null
+  if (estado.tipo === 'horario_especial') {
+    if (estado.mensaje_publico) return estado.mensaje_publico
+    if (estado.hora_inicio && estado.hora_fin) {
+      return `Hoy operamos con horario especial de ${estado.hora_inicio} a ${estado.hora_fin}.`
+    }
+  }
+  return estado.mensaje_publico ?? 'Por el momento ya no tenemos servicio disponible por hoy.'
 }
 
 const DIAS_CORTO: Record<number, string> = {

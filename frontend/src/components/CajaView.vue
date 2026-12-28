@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { AlertTriangle } from '@lucide/vue'
+import { AlertTriangle, WifiOff } from '@lucide/vue'
 import { fetchOrderAlerts } from '../services/notifications'
 import { useAuthStore } from '../stores/auth'
-import { calcularDiferenciaMxn, useCajaStore } from '../stores/caja'
+import {
+  calcularDiferenciaMxn,
+  MENSAJE_CIERRE_GENERICO,
+  type MotivoCierreAnticipado,
+  useCajaStore,
+} from '../stores/caja'
+import { useSystemStore } from '../stores/system'
 
 const auth = useAuthStore()
 const caja = useCajaStore()
+const system = useSystemStore()
 const pendientesPagoWhatsapp = ref(0)
 
 // Form Abrir Turno
@@ -23,6 +30,9 @@ const movPin = ref('')
 // Form Cierre
 const efectivoContado = ref('')
 const notasCierre = ref('')
+const cierreAnticipado = ref(false)
+const motivoCierreAnticipado = ref<MotivoCierreAnticipado>('sin_producto')
+const mensajePublicoCierre = ref('')
 
 const requierePinMovimiento = computed(() => !auth.hasPermission('pos.caja.movimientos'))
 
@@ -66,10 +76,23 @@ async function handleMovimiento() {
 }
 
 async function handleCerrarTurno() {
-  const ok = await caja.cerrarTurno(efectivoContado.value, notasCierre.value)
+  const ok = await caja.cerrarTurno(
+    efectivoContado.value,
+    notasCierre.value,
+    cierreAnticipado.value
+      ? {
+          cierre_anticipado: true,
+          motivo_cierre_anticipado: motivoCierreAnticipado.value,
+          mensaje_publico: mensajePublicoCierre.value.trim() || undefined,
+        }
+      : undefined,
+  )
   if (ok) {
     efectivoContado.value = ''
     notasCierre.value = ''
+    cierreAnticipado.value = false
+    motivoCierreAnticipado.value = 'sin_producto'
+    mensajePublicoCierre.value = ''
   }
 }
 </script>
@@ -91,6 +114,24 @@ async function handleCerrarTurno() {
         Contado: ${{ caja.ultimoCierre.resumen.efectivo_contado_cierre_mxn }} ·
         Diferencia: ${{ caja.ultimoCierre.resumen.diferencia_mxn }}
       </p>
+      <p v-if="caja.ultimoCierre.cierre_anticipado" class="mt-2 text-xs font-semibold text-amber-200">
+        Cierre anticipado informado al público: {{ caja.ultimoCierre.cierre_anticipado.mensaje_publico }}
+      </p>
+    </div>
+
+    <div
+      v-if="caja.requiereForzarDiaCerrado && !caja.turnoActivo"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-600/60 bg-amber-950/50 p-4 text-sm text-amber-100"
+    >
+      <span>Hoy está marcado como día sin servicio en el calendario. ¿Deseas abrir turno de todas formas?</span>
+      <button
+        type="button"
+        :disabled="caja.loading"
+        class="min-h-10 rounded-xl border border-amber-500/70 bg-amber-700/80 px-4 text-xs font-bold text-amber-50 hover:bg-amber-700 cursor-pointer"
+        @click="caja.abrirTurno(horarioId, fondoInicial, notasApertura, true)"
+      >
+        Abrir turno de todas formas
+      </button>
     </div>
 
     <!-- Sin turno abierto: Abrir Turno -->
@@ -272,6 +313,58 @@ async function handleCerrarTurno() {
               placeholder="Notas de cierre (opcional)"
               class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100"
             />
+            <div class="rounded-xl border border-stone-800 bg-stone-950/70 p-3 space-y-2.5">
+              <label class="flex items-start gap-2.5 text-xs font-semibold text-stone-200 cursor-pointer">
+                <input
+                  v-model="cierreAnticipado"
+                  type="checkbox"
+                  class="mt-0.5 h-4 w-4 accent-birria-ambar"
+                />
+                <span>Finalizar turno anticipadamente (informar que ya no hay servicio hoy)</span>
+              </label>
+
+              <template v-if="cierreAnticipado">
+                <p
+                  v-if="!system.isOnline"
+                  class="flex items-start gap-2 rounded-lg border border-amber-600/60 bg-amber-950/60 px-2.5 py-2 text-[11px] font-semibold text-amber-200"
+                >
+                  <WifiOff class="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>Sin conexión: el cierre anticipado requiere internet para actualizar el Bot de WhatsApp y la Landing.</span>
+                </p>
+
+                <div>
+                  <label class="mb-1 block text-[11px] font-semibold text-stone-400">Motivo</label>
+                  <select
+                    v-model="motivoCierreAnticipado"
+                    class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
+                  >
+                    <option value="sin_producto">Sin producto</option>
+                    <option value="cierre_temprano">Cierre temprano</option>
+                    <option value="otro">Otro</option>
+                  </select>
+                </div>
+
+                <div>
+                  <div class="mb-1 flex items-center justify-between gap-2">
+                    <label class="text-[11px] font-semibold text-stone-400">Mensaje público (Bot WhatsApp y Landing)</label>
+                    <button
+                      type="button"
+                      class="text-[11px] font-bold text-birria-dorado hover:underline cursor-pointer"
+                      @click="mensajePublicoCierre = MENSAJE_CIERRE_GENERICO"
+                    >
+                      Usar texto genérico
+                    </button>
+                  </div>
+                  <textarea
+                    v-model="mensajePublicoCierre"
+                    rows="2"
+                    maxlength="500"
+                    :placeholder="MENSAJE_CIERRE_GENERICO"
+                    class="w-full rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-xs text-stone-100"
+                  />
+                </div>
+              </template>
+            </div>
             <button
               type="submit"
               :disabled="caja.loading"

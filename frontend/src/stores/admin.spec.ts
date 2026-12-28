@@ -123,3 +123,60 @@ describe('useAdminStore — venta sugerida', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('useAdminStore — horarios y excepciones', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+    setupAuth()
+  })
+
+  it('carga, crea, edita y elimina excepciones de horario y horarios base', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify({ data: [] }), { status: 200 }),
+    )
+    const store = useAdminStore()
+
+    await store.cargarHorariosAdmin()
+    await store.guardarHorario({ nombre: 'Matutino', hora_inicio: '08:00', hora_fin: '15:00', dias: [1, 2, 3] })
+    await store.guardarHorario({ id: 1, nombre: 'Matutino 2', hora_inicio: '08:30', hora_fin: '15:30', dias: [1, 2] })
+
+    await store.cargarHorarioExcepciones()
+    await store.guardarHorarioExcepcion({ fecha: '2026-12-25', tipo: 'cerrado', motivo_interno: 'Navidad' })
+    await store.guardarHorarioExcepcion({ id: 5, fecha: '2026-12-31', tipo: 'horario_especial', hora_inicio: '09:00', hora_fin: '13:00' })
+    await store.eliminarHorarioExcepcion(5)
+
+    const llamadas = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`)
+    expect(llamadas.some((l) => l.includes('/catalogo/horarios?incluir_inactivos=1'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('POST') && l.endsWith('/catalogo/horarios'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('PUT') && l.endsWith('/catalogo/horarios/1'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('POST') && l.endsWith('/catalogo/horarios/excepciones'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('PATCH') && l.endsWith('/catalogo/horarios/excepciones/5'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('DELETE') && l.endsWith('/catalogo/horarios/excepciones/5'))).toBe(true)
+    expect(store.error).toBeNull()
+  })
+
+  it('maneja errores y omite peticiones sin sesión en horarios y excepciones', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('fallo red'))
+    const store = useAdminStore()
+
+    await store.cargarHorariosAdmin()
+    expect(store.error).toBeTruthy()
+    await expect(store.guardarHorario({ nombre: 'X', hora_inicio: '08:00', hora_fin: '14:00', dias: [1] })).rejects.toThrow()
+    await store.cargarHorarioExcepciones()
+    expect(store.error).toBeTruthy()
+    await expect(store.guardarHorarioExcepcion({ fecha: '2026-12-25', tipo: 'cerrado' })).rejects.toThrow()
+    await expect(store.eliminarHorarioExcepcion(1)).rejects.toThrow()
+
+    fetchMock.mockClear()
+    useAuthStore().token = null
+    await store.cargarHorariosAdmin()
+    await store.guardarHorario({ nombre: 'X', hora_inicio: '08:00', hora_fin: '14:00', dias: [1] })
+    await store.cargarHorarioExcepciones()
+    await store.guardarHorarioExcepcion({ fecha: '2026-12-25', tipo: 'cerrado' })
+    await store.eliminarHorarioExcepcion(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})

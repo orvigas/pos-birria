@@ -60,6 +60,12 @@ class TurnoCajaResource extends JsonResource
                 'id' => $this->horario->id,
                 'nombre' => $this->horario->nombre,
             ] : null,
+            'cierre_anticipado' => $this->relationLoaded('cierreAnticipado') && $this->cierreAnticipado !== null ? [
+                'fecha_operativa' => $this->cierreAnticipado->fecha_operativa->toDateString(),
+                'motivo' => $this->cierreAnticipado->motivo,
+                'mensaje_publico' => $this->cierreAnticipado->mensaje_publico,
+                'creado_en' => $this->cierreAnticipado->creado_en->toIso8601String(),
+            ] : null,
             'resumen' => $this->resumen,
             'links' => $links,
         ];
