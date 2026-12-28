@@ -80,7 +80,7 @@ trap cleanup EXIT
 subir() {
   local archivo=$1 destino
   for destino in "${DESTINOS[@]}"; do
-    rclone copyto "$archivo" "$R2_REMOTE/$destino/$(basename -- "$archivo")"
+    rclone copyto --s3-no-check-bucket "$archivo" "$R2_REMOTE/$destino/$(basename -- "$archivo")"
   done
 }
 
@@ -138,6 +138,10 @@ rm -f -- "$RAW_FILE" "$ENC_FILE"
 backup_volume "${PROJECT_NAME}_pos-mail-etc" "pos-mail-etc" false
 backup_volume "${PROJECT_NAME}_pos-mail-data" "pos-mail-data" true
 backup_volume "${PROJECT_NAME}_pos-webmail-data" "pos-webmail-data" false
+
+# --- Fotos de productos y comprobantes de pago --------------------------------
+backup_volume "${PROJECT_NAME}_pos-media" "pos-media" false
+backup_volume "${PROJECT_NAME}_pos-private" "pos-private" false
 
 if [[ -n "$HC_URL" ]]; then
   curl -fsS -m 10 --retry 3 "$HC_URL" >/dev/null || log 'ADVERTENCIA: falló ping a Healthchecks.io'

@@ -4,6 +4,19 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-27
+
+### Added
+- Aviso de Privacidad en el pie de página de la Landing (`landing/src/App.vue`), informando explícitamente que los mensajes del bot de WhatsApp pueden procesarse de forma automatizada mediante un proveedor externo de IA sin retención ni entrenamiento.
+- Plantilla operativa [plantilla-insumos-y-recetas.md](../manuales/plantilla-insumos-y-recetas.md) alineada con los 30 productos activos en producción para acelerar la captura inicial en `Admin → Inventario` y `Admin → Recetas`.
+
+### Fixed
+- El respaldo offsite incluye las fotos de productos (`pos-media`) y los comprobantes de pago (`pos-private`), y añade `--s3-no-check-bucket` en `deploy/backup.sh` para evitar errores transitorios `501 NotImplemented` contra Cloudflare R2.
+- Restaurado acceso HTTPS a `https://mail.birriaelmuneco.com/admin` (`200 OK`) tras desbloquear `172.16.0.1` en `BlockedIp` de Stalwart.
+
+### Changed
+- Documentación, manuales (`v1.12.0`) y capturas del catálogo y la landing alineados con el estado real.
+
 ## [1.12.0] - 2026-12-23
 
 ### Changed

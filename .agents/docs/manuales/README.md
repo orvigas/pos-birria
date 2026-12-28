@@ -1,6 +1,6 @@
 # Manuales de Usuario y Operación — `pos-birria`
 
-Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.11.0`):
+Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.12.0`):
 
 ## Manuales de Usuario por Rol
 - **[Manual del Cajero (`cajero`)](./manual-cajero.md):** Inicio de sesión, alertas push/sonoras, apertura/cierre de turno, catálogo agrupado por menú, cobro mixto, operación offline, validación de comprobantes WhatsApp (zoom/rotación), impresión térmica 58mm/80mm y correo corporativo.
@@ -9,7 +9,7 @@ Guías operativas activas de **Birriería El Muñeco POS PWA** (`v1.11.0`):
 
 ## Guías Técnicas y de Operación
 - **Operación y Despliegue en Producción (VPS):** [despliegue-produccion.md](../devops/despliegue-produccion.md) — configuración `/opt/pos-birria`, stack de correo (`--profile mail`), `schedule:run`, CI/CD, respaldos offsite (`age` + R2) y rollback.
-- **Checkpoint y Continuidad:** [CHECKPOINT.md](../historia/CHECKPOINT.md) — estado actual de los 9 servicios, volúmenes, correo y checklist Go-Live.
+- **Checkpoint y Continuidad:** [CHECKPOINT.md](../historia/CHECKPOINT.md) — estado actual en producción y pendientes.
 - **Acceso a Producción:**
   - **Landing Pública (clientes):** `https://birriaelmuneco.com` (menús expandibles en tiempo real, galería de fotos por platillo, promociones y mini-carrito hacia WhatsApp).
   - **Terminal POS (personal):** `https://pos.birriaelmuneco.com` (`noindex, nofollow`, instalable como PWA Offline-First con Web Push VAPID e iconos `@lucide/vue`).

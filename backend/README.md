@@ -11,10 +11,11 @@ El código es un monolito modular en `app/Modules/<Modulo>`, con esquemas de Pos
 | Módulo | Responsabilidad |
 |---|---|
 | `Seguridad` | Usuarios, roles, PIN, terminales y Web Push |
-| `Catalogo` | Horarios, menús, categorías, productos e imágenes |
+| `Catalogo` | Horarios, menús, categorías, productos, imágenes, sinónimos y venta sugerida |
 | `Configuracion` | Secciones y parámetros dinámicos |
 | `Pos` | Turnos de caja, órdenes, pagos, cancelaciones y Outbox |
-| `WhatsApp` | Bot con Meta Cloud API y cotización de envíos |
+| `WhatsApp` | Bot con Meta Cloud API, comprensión de mensajes (PHP e IA opcional), paso a humano y cotización de envíos |
+| `Sistema` | Alertas de fallos críticos |
 | `Auditoria` | `audit_logs` y `correlation_id` |
 | `Recetas`, `Inventario` | Fase 2 |
 | `Finanzas` | Fase 3 |
@@ -28,8 +29,7 @@ Desde la raíz del repositorio:
 ```bash
 cp .env.example .env          # solo la primera vez
 docker compose up -d --build
-docker compose exec pos-api php artisan migrate
-docker compose exec pos-api php artisan db:seed
+docker compose exec pos-api php artisan migrate --seed
 ```
 
 - API: `http://api.pos-birria.localhost/api/v1`
@@ -64,6 +64,9 @@ El CI ejecuta las mismas tres comprobaciones en cada push a `develop` y `main`.
 | `pos:vapid-keys` | Genera las llaves de Web Push |
 | `pos:procesar-outbox-inventario` | Descuenta inventario desde el Outbox (programado cada minuto) |
 | `pos:purgar-comprobantes` | Elimina comprobantes vencidos (programado cada semana) |
+| `pos:expirar-ordenes-whatsapp` | Cancela órdenes sin pago vencidas (cada minuto) |
+| `pos:cerrar-handoffs-expirados` | Cierra chats humanos inactivos (cada 5 minutos) |
+| `pos:resetear-agotados` | Reactiva los productos "86" (diario 05:00) |
 
 ## Reglas al contribuir
 
@@ -71,5 +74,6 @@ El CI ejecuta las mismas tres comprobaciones en cada push a `develop` y `main`.
 - **Transacciones:** cobros, cancelaciones y movimientos de caja van en `DB::transaction()`.
 - **Idempotencia:** las órdenes del POS usan `client_uuid`.
 - **Dinero:** nunca `float`; usa `NUMERIC(12,2)` y `bcmath`.
-- **Seeders:** usan `firstOrCreate` y no sobrescriben datos de producción. Para cambiar un valor existente, escribe una migración.
+- **Base de datos:** el esquema está en una sola migración (`esquema_inicial`); cada cambio va en una migración nueva. Después regenera `database/schema/columnas-phpstan.sql` (una prueba falla si se desactualiza).
+- **Seeder:** `DatabaseSeeder` carga `database/seeders/datos.json` y solo llena tablas vacías. Un dato nuevo para producción se agrega con una migración. `POS_SEED_CATALOGO=false` omite el catálogo (así corren las pruebas).
 - **Flujo:** cada cambio funcional parte de un ticket y una rama `feat/TKT-XXX-slug` desde `develop` (ver [`AGENTS.md`](../AGENTS.md)).

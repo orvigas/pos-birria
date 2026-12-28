@@ -92,6 +92,7 @@ function whatsappCarritoUrl(): string | undefined {
 // Modal de detalle y galería
 const productoDetalle = ref<PublicProducto | null>(null)
 const imagenActivaUrl = ref<string>('')
+const avisoPrivacidadAbierto = ref(false)
 
 function whatsappUrl(mensaje: string): string | undefined {
   return enlaceWhatsapp(contacto.value.bot, mensaje)
@@ -430,8 +431,59 @@ onMounted(async () => {
     </section>
 
     <footer class="border-t border-stone-900 py-6 text-center text-xs text-stone-500">
-      © {{ new Date().getFullYear() }} Birriería El Muñeco · Todos los derechos reservados.
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3 px-4">
+        <span>© {{ new Date().getFullYear() }} Birriería El Muñeco · Todos los derechos reservados.</span>
+        <span aria-hidden="true">·</span>
+        <button
+          type="button"
+          class="underline decoration-stone-700 underline-offset-4 hover:text-amber-300 transition cursor-pointer"
+          @click="avisoPrivacidadAbierto = true"
+        >
+          Aviso de Privacidad
+        </button>
+      </div>
     </footer>
+
+    <!-- Modal de Aviso de Privacidad -->
+    <div
+      v-if="avisoPrivacidadAbierto"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-aviso-privacidad"
+      @click.self="avisoPrivacidadAbierto = false"
+    >
+      <div class="w-full max-w-xl rounded-2xl border border-amber-500/40 bg-stone-950 p-6 shadow-2xl space-y-4 text-left">
+        <div class="flex items-start justify-between gap-4 border-b border-stone-800 pb-3">
+          <div>
+            <h3 id="titulo-aviso-privacidad" class="text-lg font-black text-amber-100">Aviso de Privacidad</h3>
+            <p class="text-xs text-stone-400">{{ negocioNombre }} · Cuautla, Morelos</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Cerrar aviso de privacidad"
+            class="inline-flex items-center gap-1 rounded-full bg-stone-900 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-stone-800 cursor-pointer"
+            @click="avisoPrivacidadAbierto = false"
+          >
+            <X class="h-3.5 w-3.5" />
+            <span>Cerrar</span>
+          </button>
+        </div>
+        <div class="space-y-3 text-xs leading-relaxed text-stone-300">
+          <p>
+            Los datos que compartas al realizar un pedido por WhatsApp o en sucursal (nombre, teléfono, dirección o ubicación de entrega y comprobantes de pago) se utilizan exclusivamente para procesar tu orden, calcular la tarifa de envío y notificarte el estado de tu pedido.
+          </p>
+          <p>
+            <strong class="text-amber-200">Asistente automatizado en WhatsApp:</strong> para comprender pedidos escritos en lenguaje natural, los mensajes de texto enviados al bot pueden procesarse de forma automatizada mediante un proveedor externo de inteligencia artificial con política de cero retención y sin entrenamiento de modelos con tus datos. En todo momento puedes solicitar atención humana directa.
+          </p>
+          <p>
+            No vendemos ni compartimos tu información con terceros ajenos a la operación del pedido. Para dudas o solicitud de eliminación de datos contáctanos en
+            <a v-if="contacto.correo" :href="`mailto:${contacto.correo}`" class="text-amber-300 underline">{{ contacto.correo }}</a>
+            <span v-else class="text-amber-300">nuestro correo de contacto oficial</span>.
+          </p>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal de Detalle y Galería de Producto -->
     <div

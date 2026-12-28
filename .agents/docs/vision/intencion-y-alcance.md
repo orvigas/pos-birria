@@ -52,3 +52,11 @@ Se acopla al núcleo de Fase 1 consumiendo `pos.outbox_events` (`pos.orden.cobra
 - **Mermas (`finanzas.mermas`):** Mermas de materia prima (`merma_insumos`) o de producto preparado (`merma_productos`, que descuenta ingredientes vía `recetas`).
 - **Gastos Fijos y Variables (`finanzas.gastos`):** Clasificación normalizada por categoría, tipo (*Fijo / Variable*) y periodicidad, con puente `gasto_caja_movimientos` cuando se pagan desde efectivo de caja.
 - **Reportes y KPIs (`TKT-F3-02`):** Dashboard financiero P&L exacto con `bcmath`, ventas por canal/método de pago, Top 10 productos y exportación CSV UTF-8 BOM.
+
+---
+
+## Evolución posterior (`v1.1.0` → `v1.12.0`)
+- Asistente de ayuda en el POS, impresión Bluetooth en Android, correo propio, alertas de fallos y reportes por correo.
+- Bot de WhatsApp: "86 Agotado", paso a una persona, estados de cocina, venta sugerida, sinónimos, extras y notas, y una capa de **IA opcional** para lo que no entiende (el flujo sin IA sigue siendo la base).
+- Fuera de alcance por decisión del negocio: alérgenos, lectura automática de comprobantes (OCR) y notas de voz.
+- La venta por kilo no se ofrece actualmente.

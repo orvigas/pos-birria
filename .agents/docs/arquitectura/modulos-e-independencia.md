@@ -7,10 +7,11 @@ Los módulos de `pos-birria` se organizan como un **Monolito Modular** con esque
 ```mermaid
 flowchart TD
     SEG["seguridad\n(Usuarios, Roles, PIN, Terminales, Web Push)"]
-    CAT["catalogo\n(Horarios, Menús, Categorías, Productos, Imágenes)"]
+    CAT["catalogo\n(Horarios, Menús, Categorías, Productos, Imágenes, Sinónimos, Venta sugerida)"]
     CFG["configuracion\n(Secciones y Parámetros Dinámicos)"]
     POS["pos\n(Turnos Caja, Órdenes, Pagos, Comprobantes, Cancelaciones, Outbox)"]
-    WA["whatsapp\n(Bot Meta Cloud API + DeliveryQuoteService)"]
+    WA["whatsapp\n(Bot Meta Cloud API, NLU, Handoff, DeliveryQuoteService)"]
+    SIS["sistema\n(Alertas de fallos críticos)"]
     AUD["auditoria\n(Logs inmutables + correlation_id)"]
 
     REC["recetas [Fase 2 — Activo]"]
