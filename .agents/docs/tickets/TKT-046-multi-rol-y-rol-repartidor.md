@@ -1,6 +1,6 @@
 # TKT-046: Multi-Rol por Usuario + Nuevo Rol `repartidor` + Vista Móvil Reparto + Web Push Segmentado
 
-- **Estado:** En QA
+- **Estado:** Documentado
 - **Fase:** Fase 1.5
 - **Módulos afectados:** seguridad | pos | auditoria | frontend
 - **Solicitado / Validado:** 2026-12-27
