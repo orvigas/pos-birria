@@ -3221,15 +3221,413 @@
       "ruta": "productos/seed/molotes-queso-oaxaca.jpg",
       "tamano_bytes": 66960,
       "texto_alternativo": "Molote relleno de quesillo Oaxaca fundido"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "f4b2cfff7b77e8116a70e95f47e4f57fb1ba3a72a543d79476aa9cb7562938f7",
+      "id": 17,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-01-taco-de-birria.webp",
+      "ruta": "productos/seed/menu-01-taco-de-birria.webp",
+      "tamano_bytes": 185168,
+      "texto_alternativo": "Taco tradicional de birria de res en tortilla dorada con cebolla y cilantro"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "c1fd37e7989d19829d753368a01303d3b4ed9babdd0fe71082bc43e6eb6cd99a",
+      "id": 18,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-02-quesabirria.webp",
+      "ruta": "productos/seed/menu-02-quesabirria.webp",
+      "tamano_bytes": 189410,
+      "texto_alternativo": "Quesabirria crujiente al comal con queso asadero fundido y birria de res"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "b53684fa9b7055afa17fef685791954567fb47bd1fa9890ab6a194dd5632fdd4",
+      "id": 19,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-03-orden-3-quesabirrias.webp",
+      "ruta": "productos/seed/menu-03-orden-3-quesabirrias.webp",
+      "tamano_bytes": 204730,
+      "texto_alternativo": "Orden de 3 quesabirrias con queso asadero fundido y consomé de cortesía"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "3658f2e689e8092b9737a6989324982b37dc76a66b18488b3231f6ee3c8d3148",
+      "id": 20,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-04-birria-chica.webp",
+      "ruta": "productos/seed/menu-04-birria-chica.webp",
+      "tamano_bytes": 197136,
+      "texto_alternativo": "Birria chica tradicional de res en caldo rojo con cebolla y cilantro"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "34738ed476d529fea478249243872a708030d9cfdd300ecc8ff74b2e1ef7a6c6",
+      "id": 21,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-05-birria-grande.webp",
+      "ruta": "productos/seed/menu-05-birria-grande.webp",
+      "tamano_bytes": 197472,
+      "texto_alternativo": "Birria grande tradicional de res en tazón de barro con tortillas y limón"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "285502f188504569e4786c6ea0dc798f0ba930a2525b08d9357b79341fe41609",
+      "id": 22,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-06-birriamen.webp",
+      "ruta": "productos/seed/menu-06-birriamen.webp",
+      "tamano_bytes": 202312,
+      "texto_alternativo": "Birriamen con fideos ramen en consomé de birria y carne de res deshebrada"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "a7799623378b7ba55cd0de4e199bb5f5cdb966b2ec4c613040937bc3b76966e2",
+      "id": 23,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-07-consome-sin-carne.webp",
+      "ruta": "productos/seed/menu-07-consome-sin-carne.webp",
+      "tamano_bytes": 195710,
+      "texto_alternativo": "Consomé caliente de birria sin carne con cebolla blanca y cilantro fresco"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "f3e944b76026ad8961a7eafa06adbe79728ad7cdaa997e75c566e44818b6c9b1",
+      "id": 24,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-08-festin-familiar.webp",
+      "ruta": "productos/seed/menu-08-festin-familiar.webp",
+      "tamano_bytes": 236880,
+      "texto_alternativo": "Festín Familiar: 6 quesabirrias, 2 consomés y 2 litros de agua fresca"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "dbe70d800a78ae2a1c1d3115f70836aa23df7072ce9fc77ef22253242324fdf3",
+      "id": 25,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-09-duo-birriero.webp",
+      "ruta": "productos/seed/menu-09-duo-birriero.webp",
+      "tamano_bytes": 259742,
+      "texto_alternativo": "Dúo Birriero: 2 órdenes de quesabirrias con consomé más 1 taco de birria"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "653e9774b9639d4a37e008619ed57dfd8d7e9838ae2b80ab3a5d40cb1aa02b4f",
+      "id": 26,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-10-molote-queso-oaxaca.webp",
+      "ruta": "productos/seed/menu-10-molote-queso-oaxaca.webp",
+      "tamano_bytes": 173556,
+      "texto_alternativo": "Molote artesanal dorado relleno de queso Oaxaca fundido"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "40837a95defa9c2dc3107226ec007b1f2f82694c06045f3abd186df9c115a1ca",
+      "id": 27,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-11-molote-champinones.webp",
+      "ruta": "productos/seed/menu-11-molote-champinones.webp",
+      "tamano_bytes": 192722,
+      "texto_alternativo": "Molote artesanal dorado relleno de champiñones guisados con epazote"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "e773715bc03d8f3bb7c7d2ad36ec6cdf1102082633cdb57fe2d583420ba0dfa6",
+      "id": 28,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-12-molote-setas.webp",
+      "ruta": "productos/seed/menu-12-molote-setas.webp",
+      "tamano_bytes": 195814,
+      "texto_alternativo": "Molote artesanal dorado relleno de setas guisadas a la mexicana"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "a8b1f9ae00400864ffd6cba53bf7d1a6511e809b9c9cce7fed952ab59521e74c",
+      "id": 29,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-13-molote-picadillo.webp",
+      "ruta": "productos/seed/menu-13-molote-picadillo.webp",
+      "tamano_bytes": 187050,
+      "texto_alternativo": "Molote artesanal dorado relleno de picadillo casero de res"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "b53b8505c08b014c59895be3e056ceb4ee9279c98ba5b76d21adffccfa619fd9",
+      "id": 30,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-14-molote-papas-con-chorizo.webp",
+      "ruta": "productos/seed/menu-14-molote-papas-con-chorizo.webp",
+      "tamano_bytes": 198546,
+      "texto_alternativo": "Molote artesanal dorado relleno de papas con chorizo"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "d1bddf6d6936446bedf159f615a6b4032a5ee5f46caf8f397c5ca4632a0f7f91",
+      "id": 31,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-15-molote-chicharron-prensado.webp",
+      "ruta": "productos/seed/menu-15-molote-chicharron-prensado.webp",
+      "tamano_bytes": 189578,
+      "texto_alternativo": "Molote artesanal dorado relleno de chicharrón prensado en salsa roja"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "e4ed5f2df02b67deb8defcc2509007e8700ffd036ff7ff64db3016f1b67c8a92",
+      "id": 32,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-16-molote-birria.webp",
+      "ruta": "productos/seed/menu-16-molote-birria.webp",
+      "tamano_bytes": 188440,
+      "texto_alternativo": "Molote artesanal dorado relleno de birria de res en adobo"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "1b71b4e9c24f6c73655d307c70f07002d189c5e4a990e256225d9df10b711b94",
+      "id": 33,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-17-molote-tinga-de-pollo.webp",
+      "ruta": "productos/seed/menu-17-molote-tinga-de-pollo.webp",
+      "tamano_bytes": 180778,
+      "texto_alternativo": "Molote artesanal dorado relleno de tinga de pollo al chipotle"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "bc01566756e9edf9e396c32f46eefb9541d1451f97f7925e57c072e8e1887eff",
+      "id": 34,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-18-molote-huitlacoche.webp",
+      "ruta": "productos/seed/menu-18-molote-huitlacoche.webp",
+      "tamano_bytes": 206976,
+      "texto_alternativo": "Molote artesanal dorado relleno de huitlacoche guisado con elote"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "52032005b09f16410c9cff389781c734faedcc77c497fe0d6ff2bb75df3c2560",
+      "id": 35,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-19-molote-combinado.webp",
+      "ruta": "productos/seed/menu-19-molote-combinado.webp",
+      "tamano_bytes": 226768,
+      "texto_alternativo": "Molote combinado artesanal relleno de guiso y queso Oaxaca fundido"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "8c354dd535dd293216bbc9c4f108ae6bf717db3d7a2cfb877eb3ad90d6a973ce",
+      "id": 36,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-20-antojo-entre-semana.webp",
+      "ruta": "productos/seed/menu-20-antojo-entre-semana.webp",
+      "tamano_bytes": 174512,
+      "texto_alternativo": "Antojo Entre Semana: 2 molotes artesanales más agua fresca de 1/2 litro"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "b6cf8b3bb16d4f5130507898814d537d0c5bd45ab7586de1b5921948ccb845c1",
+      "id": 37,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-21-tripleta-molotera.webp",
+      "ruta": "productos/seed/menu-21-tripleta-molotera.webp",
+      "tamano_bytes": 200846,
+      "texto_alternativo": "Tripleta Molotera: 3 molotes artesanales dorados a tu gusto"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "66b21e1b23e8006acd0f72abdf9b084e8802bf8d5a6ad38b49c4062bc23ee800",
+      "id": 38,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-22-agua-fresca-medio-litro.webp",
+      "ruta": "productos/seed/menu-22-agua-fresca-medio-litro.webp",
+      "tamano_bytes": 144938,
+      "texto_alternativo": "Agua fresca artesanal mexicana de 1/2 litro bien fría"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "08cde1791549868b73d9d9c7169dd556f08402a1cc00126771627a29845c8144",
+      "id": 39,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-23-agua-fresca-1-litro.webp",
+      "ruta": "productos/seed/menu-23-agua-fresca-1-litro.webp",
+      "tamano_bytes": 170364,
+      "texto_alternativo": "Agua fresca artesanal mexicana de 1 litro bien fría"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "31adfba715018950bd1d2bedfb61deb352a456644a586def19b112ec412580f9",
+      "id": 40,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-24-cafe-de-olla.webp",
+      "ruta": "productos/seed/menu-24-cafe-de-olla.webp",
+      "tamano_bytes": 169650,
+      "texto_alternativo": "Café de olla tradicional mexicano servido caliente en taza de barro"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "1455c796ad1703ef99e32579edddee524d671f4eaf356d3e1ac7e1b2c117800c",
+      "id": 41,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-25-refresco.webp",
+      "ruta": "productos/seed/menu-25-refresco.webp",
+      "tamano_bytes": 158492,
+      "texto_alternativo": "Refresco bien frío con hielo"
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "alto_px": 864,
+      "ancho_px": 1152,
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "disco": "public",
+      "eliminado_en": null,
+      "hash_sha256": "518bc3e8602708642a8e7f25a37ca106b0f268bc326a18852401ffa4e80fea79",
+      "id": 42,
+      "mime_type": "image/webp",
+      "nombre_original": "menu-26-agua-natural-medio-litro.webp",
+      "ruta": "productos/seed/menu-26-agua-natural-medio-litro.webp",
+      "tamano_bytes": 162834,
+      "texto_alternativo": "Agua purificada natural de 1/2 litro bien fría"
     }
   ],
   "catalogo.producto_imagenes": [
     {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 17,
+      "orden_display": 0,
+      "producto_id": 2
+    },
+    {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 7,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 2
     },
     {
@@ -3237,14 +3635,14 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 1,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 2
     },
     {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
       "es_principal": true,
-      "imagen_id": 8,
+      "imagen_id": 18,
       "orden_display": 0,
       "producto_id": 3
     },
@@ -3252,15 +3650,23 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 2,
+      "imagen_id": 8,
       "orden_display": 1,
       "producto_id": 3
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 2,
+      "orden_display": 2,
+      "producto_id": 3
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 19,
       "orden_display": 0,
       "producto_id": 4
     },
@@ -3268,8 +3674,16 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 8,
+      "imagen_id": 2,
       "orden_display": 1,
+      "producto_id": 4
+    },
+    {
+      "actualizado_en": "2026-12-17T03:39:26-06:00",
+      "creado_en": "2026-12-17T03:39:26-06:00",
+      "es_principal": false,
+      "imagen_id": 8,
+      "orden_display": 2,
       "producto_id": 4
     },
     {
@@ -3277,7 +3691,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 3,
-      "orden_display": 2,
+      "orden_display": 3,
       "producto_id": 4
     },
     {
@@ -3369,11 +3783,19 @@
       "producto_id": 9
     },
     {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 33,
+      "orden_display": 0,
+      "producto_id": 10
+    },
+    {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 13,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 10
     },
     {
@@ -3381,15 +3803,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 10
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 30,
+      "orden_display": 0,
+      "producto_id": 11
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 12,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 11
     },
     {
@@ -3397,15 +3827,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 11
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 26,
+      "orden_display": 0,
+      "producto_id": 12
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 16,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 12
     },
     {
@@ -3413,15 +3851,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 12
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 27,
+      "orden_display": 0,
+      "producto_id": 13
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 15,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 13
     },
     {
@@ -3429,15 +3875,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 13
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 31,
+      "orden_display": 0,
+      "producto_id": 16
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 14,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 16
     },
     {
@@ -3445,15 +3899,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 16
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 32,
+      "orden_display": 0,
+      "producto_id": 17
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 17
     },
     {
@@ -3461,15 +3923,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 1,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 17
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 35,
+      "orden_display": 0,
+      "producto_id": 18
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 18
     },
     {
@@ -3477,14 +3947,14 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 12,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 18
     },
     {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
       "es_principal": true,
-      "imagen_id": 5,
+      "imagen_id": 38,
       "orden_display": 0,
       "producto_id": 19
     },
@@ -3492,15 +3962,23 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 11,
+      "imagen_id": 5,
       "orden_display": 1,
       "producto_id": 19
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
+      "es_principal": false,
+      "imagen_id": 11,
+      "orden_display": 2,
+      "producto_id": 19
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
       "es_principal": true,
-      "imagen_id": 5,
+      "imagen_id": 39,
       "orden_display": 0,
       "producto_id": 20
     },
@@ -3508,31 +3986,55 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 11,
+      "imagen_id": 5,
       "orden_display": 1,
       "producto_id": 20
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 11,
+      "orden_display": 2,
+      "producto_id": 20
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 41,
       "orden_display": 0,
       "producto_id": 21
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
+      "es_principal": false,
+      "imagen_id": 11,
+      "orden_display": 1,
+      "producto_id": 21
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
       "es_principal": true,
-      "imagen_id": 4,
+      "imagen_id": 40,
       "orden_display": 0,
       "producto_id": 22
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
+      "es_principal": false,
+      "imagen_id": 4,
+      "orden_display": 1,
+      "producto_id": 22
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
       "es_principal": true,
-      "imagen_id": 3,
+      "imagen_id": 24,
       "orden_display": 0,
       "producto_id": 23
     },
@@ -3540,8 +4042,16 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 2,
+      "imagen_id": 3,
       "orden_display": 1,
+      "producto_id": 23
+    },
+    {
+      "actualizado_en": "2026-12-17T03:39:26-06:00",
+      "creado_en": "2026-12-17T03:39:26-06:00",
+      "es_principal": false,
+      "imagen_id": 2,
+      "orden_display": 2,
       "producto_id": 23
     },
     {
@@ -3549,15 +4059,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 1,
-      "orden_display": 2,
+      "orden_display": 3,
       "producto_id": 23
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 25,
+      "orden_display": 0,
+      "producto_id": 24
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 2,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 24
     },
     {
@@ -3565,7 +4083,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 3,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 24
     },
     {
@@ -3573,15 +4091,23 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 7,
-      "orden_display": 2,
+      "orden_display": 3,
       "producto_id": 24
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 36,
+      "orden_display": 0,
+      "producto_id": 25
     },
     {
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
-      "es_principal": true,
+      "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 0,
+      "orden_display": 1,
       "producto_id": 25
     },
     {
@@ -3589,14 +4115,14 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 5,
-      "orden_display": 1,
+      "orden_display": 2,
       "producto_id": 25
     },
     {
-      "actualizado_en": "2026-12-17T03:39:26-06:00",
-      "creado_en": "2026-12-17T03:39:26-06:00",
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
       "es_principal": true,
-      "imagen_id": 6,
+      "imagen_id": 37,
       "orden_display": 0,
       "producto_id": 26
     },
@@ -3604,7 +4130,7 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 12,
+      "imagen_id": 6,
       "orden_display": 1,
       "producto_id": 26
     },
@@ -3612,9 +4138,81 @@
       "actualizado_en": "2026-12-17T03:39:26-06:00",
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
-      "imagen_id": 13,
+      "imagen_id": 12,
       "orden_display": 2,
       "producto_id": 26
+    },
+    {
+      "actualizado_en": "2026-12-17T03:39:26-06:00",
+      "creado_en": "2026-12-17T03:39:26-06:00",
+      "es_principal": false,
+      "imagen_id": 13,
+      "orden_display": 3,
+      "producto_id": 26
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 21,
+      "orden_display": 0,
+      "producto_id": 28
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 20,
+      "orden_display": 0,
+      "producto_id": 29
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 22,
+      "orden_display": 0,
+      "producto_id": 30
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 23,
+      "orden_display": 0,
+      "producto_id": 31
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 29,
+      "orden_display": 0,
+      "producto_id": 32
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 28,
+      "orden_display": 0,
+      "producto_id": 33
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 34,
+      "orden_display": 0,
+      "producto_id": 34
+    },
+    {
+      "actualizado_en": "2026-12-28T15:07:55-06:00",
+      "creado_en": "2026-12-28T15:07:55-06:00",
+      "es_principal": true,
+      "imagen_id": 42,
+      "orden_display": 0,
+      "producto_id": 35
     }
   ],
   "catalogo.producto_sinonimos": [
