@@ -27,6 +27,7 @@ final readonly class TurnoCajaController
 {
     public function index(Request $request, CalcularResumenTurnoAction $calcularResumen): JsonResponse
     {
+        $this->assertCanViewCaja($request);
         $perPage = PaginationHelper::resolvePerPage($request);
 
         $query = TurnoCaja::query()
@@ -67,8 +68,9 @@ final readonly class TurnoCajaController
         return PaginationHelper::appendLinkHeader($response, $links);
     }
 
-    public function show(TurnoCaja $turno, CalcularResumenTurnoAction $calcularResumen): JsonResponse
+    public function show(Request $request, TurnoCaja $turno, CalcularResumenTurnoAction $calcularResumen): JsonResponse
     {
+        $this->assertCanViewCaja($request);
         $turno->load(['terminal', 'horario', 'usuarioApertura', 'usuarioCierre', 'movimientos']);
 
         return response()->json([
@@ -81,6 +83,7 @@ final readonly class TurnoCajaController
         ObtenerTurnoActivoAction $obtenerActivo,
         CalcularResumenTurnoAction $calcularResumen,
     ): JsonResponse {
+        $this->assertCanViewCaja($request);
         $terminalId = $request->header('X-Terminal-ID') ?? $request->query('terminal_id');
 
         if (! is_string($terminalId) || ! ctype_digit($terminalId)) {
@@ -200,5 +203,18 @@ final readonly class TurnoCajaController
         return response()->json([
             'data' => new TurnoCajaResource($cerrado, $calcularResumen->execute($cerrado)),
         ]);
+    }
+
+    private function assertCanViewCaja(Request $request): void
+    {
+        /** @var ?Usuario $usuario */
+        $usuario = $request->user();
+        if ($usuario === null || ! $usuario->hasAnyPermission(['pos.caja.abrir', 'pos.caja.cerrar', 'pos.caja.movimiento', 'pos.ordenes.crear'])) {
+            throw new DomainProblemException(
+                status: 403,
+                errorCode: 'PERMISO_DENEGADO',
+                detail: 'No tienes permiso para consultar la información de caja.',
+            );
+        }
     }
 }
