@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Envía los 3 manuales PDF más recientes desde admin@birriaelmuneco.com
+"""Envía los 4 manuales PDF más recientes desde admin@birriaelmuneco.com
 hacia orlando@birriaelmuneco.com y orvigas@gmail.com sin imprimir secretos."""
 
 import glob
@@ -36,7 +36,7 @@ def _semver_key(filepath: str) -> tuple[int, int, int]:
 
 def find_latest_pdfs() -> list[str]:
     pdfs = []
-    for role in ('Cajero', 'Gerente', 'Administrador'):
+    for role in ('Cajero', 'Repartidor', 'Gerente', 'Administrador'):
         matches = sorted(glob.glob(os.path.join(PDF_DIR, f'Manual-{role}-v*.pdf')), key=_semver_key)
         if not matches:
             raise FileNotFoundError(f'No se encontró Manual-{role}-v*.pdf en {PDF_DIR}')

@@ -16,7 +16,13 @@ const MANUALS = [
     md: 'manual-cajero.md',
     pdf: `Manual-Cajero-${VERSION}.pdf`,
     role: 'Rol: Cajero (cajero)',
-    subtitle: 'Operación diaria de caja, catálogo agrupado por menú, pedidos WhatsApp, comprobantes, modo offline e impresión térmica.',
+    subtitle: 'Operación diaria de caja, retiros como gasto, catálogo por menú, pedidos WhatsApp, comprobantes, modo offline e impresión térmica.',
+  },
+  {
+    md: 'manual-repartidor.md',
+    pdf: `Manual-Repartidor-${VERSION}.pdf`,
+    role: 'Rol: Repartidor (repartidor)',
+    subtitle: 'Asignación equitativa, estado En ruta, ETA dinámico, navegación en Maps y seguimiento GPS (PWA + Traccar Client).',
   },
   {
     md: 'manual-gerente.md',

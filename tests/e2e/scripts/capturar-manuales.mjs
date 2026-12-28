@@ -240,6 +240,49 @@ async function main() {
     await page.waitForTimeout(800)
     await shot(page, '02b-pos-caja-cierre.png')
 
+    // 13: Reparto tab (mocked order ready for delivery)
+    await page.route('**/api/v1/pos/reparto/ordenes*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              id: 502,
+              folio: 'BM-REP-01',
+              estado_operativo: 'lista',
+              total_mxn: '265.00',
+              creado_en: new Date().toISOString(),
+              items: [
+                { id: 1, nombre_snapshot: 'Orden de Quesabirrias', cantidad: 2, notas: 'Con cebolla y cilantro' },
+              ],
+              contacto_whatsapp: {
+                wa_id: '5217351234567',
+                nombre_perfil: 'Carlos Mendoza',
+                tipo_entrega: 'DOMICILIO',
+                direccion_entrega: 'Av. Reforma 142, Col. Centro, Cuautla',
+                referencias_domicilio: 'Portón café frente a la farmacia',
+                maps_url: 'https://maps.google.com/?q=18.812,-98.955',
+                distancia_km: '2.40',
+              },
+              reparto: {
+                sugerido_repartidor_id: null,
+                eta_min_minutos: 14,
+                eta_max_minutos: 20,
+              },
+            },
+          ],
+          mi_estado: { estado: 'DISPONIBLE', activas: 0 },
+        }),
+      })
+    })
+    const navReparto = page.locator('[data-tour="nav-reparto"], button:has-text("Reparto")').first()
+    if (await navReparto.isVisible()) {
+      await navReparto.click()
+      await page.waitForTimeout(800)
+      await shot(page, '13-pos-reparto.png')
+    }
+
     // 05: ComprobanteViewer modal mocked
     await page.route('**/api/v1/pos/ordenes?*', async (route) => {
       await route.fulfill({
