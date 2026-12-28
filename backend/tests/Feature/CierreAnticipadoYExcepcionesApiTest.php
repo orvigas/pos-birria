@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -46,6 +47,7 @@ class CierreAnticipadoYExcepcionesApiTest extends TestCase
 
         $this->travelTo(CarbonImmutable::create(2026, 6, 15, 11, 0, 0, 'America/Mexico_City'));
 
+        Storage::fake('public');
         $this->seed(DatabaseSeeder::class);
         config()->set('pos.sembrar_catalogo', true);
         $this->seed(DatabaseSeeder::class);
@@ -60,7 +62,7 @@ class CierreAnticipadoYExcepcionesApiTest extends TestCase
         $this->horario = Horario::query()->firstOrFail();
 
         ConfiguracionParametro::query()
-            ->where('clave', 'bot.minutos_corte_antes_cierre')
+            ->where('llave', 'bot.minutos_corte_antes_cierre')
             ->update(['valor' => '20']);
 
         config()->set('whatsapp.enabled', true);
@@ -325,5 +327,50 @@ class CierreAnticipadoYExcepcionesApiTest extends TestCase
         $ultimoAnticipado = end($this->mensajesEnviados);
         $this->assertNotFalse($ultimoAnticipado);
         $this->assertStringContainsString('¡Se acabó la birria por hoy!', (string) ($ultimoAnticipado['interactive']['body']['text'] ?? ''));
+    }
+
+    public function test_horario_especial_con_cruce_de_medianoche(): void
+    {
+        $bot = app(WhatsAppConversationService::class);
+        $wa = '5217352228888';
+
+        TurnoCaja::query()->create([
+            'terminal_id' => $this->terminal->id,
+            'usuario_apertura_id' => $this->cajero->id,
+            'horario_id' => $this->horario->id,
+            'fondo_inicial_mxn' => '500.00',
+            'estado' => EstadoTurnoCaja::Abierto,
+            'abierto_en' => now()->subHour(),
+        ]);
+
+        HorarioExcepcion::query()->create([
+            'fecha' => '2026-06-15',
+            'tipo' => 'horario_especial',
+            'hora_inicio' => '20:00:00',
+            'hora_fin' => '01:00:00',
+            'activo' => true,
+        ]);
+
+        HorarioExcepcion::query()->create([
+            'fecha' => '2026-06-16',
+            'tipo' => 'horario_especial',
+            'hora_inicio' => '20:00:00',
+            'hora_fin' => '01:00:00',
+            'activo' => true,
+        ]);
+
+        // 23:30 dentro de 20:00 - 01:00 (corte 00:40) -> acepta pedidos
+        $this->travelTo(CarbonImmutable::create(2026, 6, 15, 23, 30, 0, 'America/Mexico_City'));
+        $bot->handleIncomingMessage($wa, 'wamid.m1', 'hola', null, 'Cliente Medianoche');
+        $enVentana = end($this->mensajesEnviados);
+        $this->assertNotFalse($enVentana);
+        $this->assertStringContainsString('Elegir por lista', json_encode($enVentana['interactive']['action']['buttons'] ?? []));
+
+        // 00:45 ya pasó el corte (00:40) -> rechaza con aviso de horario especial
+        $this->travelTo(CarbonImmutable::create(2026, 6, 16, 0, 45, 0, 'America/Mexico_City'));
+        $bot->handleIncomingMessage($wa, 'wamid.m2', 'hola', null, 'Cliente Medianoche');
+        $enCorte = end($this->mensajesEnviados);
+        $this->assertNotFalse($enCorte);
+        $this->assertStringContainsString('horario especial', (string) ($enCorte['interactive']['body']['text'] ?? ''));
     }
 }

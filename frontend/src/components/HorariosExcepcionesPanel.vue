@@ -385,7 +385,7 @@ function formatDias(dias: number[]): string {
       </form>
 
       <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 overflow-x-auto">
-        <h3 class="mb-3 text-sm font-bold text-stone-200">Horarios Base (`catalogo.horarios`)</h3>
+        <h3 class="mb-3 text-sm font-bold text-stone-200">Horarios Base</h3>
         <table class="w-full text-left text-xs">
           <thead>
             <tr class="border-b border-stone-800 text-stone-400">

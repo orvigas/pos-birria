@@ -44,7 +44,13 @@ final readonly class ServicioEstadoService
                 ->exists();
 
             $turnoPosterior = TurnoCaja::query()
-                ->where('abierto_en', '>', $cierreAnticipado->creado_en)
+                ->where(function ($query) use ($cierreAnticipado): void {
+                    $query->where('abierto_en', '>', $cierreAnticipado->creado_en)
+                        ->orWhere(function ($subQuery) use ($cierreAnticipado): void {
+                            $subQuery->where('abierto_en', '>=', $cierreAnticipado->creado_en)
+                                ->where('id', '>', $cierreAnticipado->turno_caja_id);
+                        });
+                })
                 ->exists();
 
             if (! $turnoAbierto && ! $turnoPosterior) {
