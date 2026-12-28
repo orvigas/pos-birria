@@ -145,14 +145,23 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                         $sugerido ??= $this->asignarRepartidor->sugerirEquitativo($locked->turno_caja_id);
 
                         if ($sugerido === null) {
-                            throw new DomainProblemException(
-                                422,
-                                'SIN_REPARTIDORES_DISPONIBLES',
-                                'No hay repartidores disponibles para asignar este pedido.',
-                            );
-                        }
+                            $hayRepartidoresConfigurados = Usuario::query()
+                                ->activos()
+                                ->permission('pos.reparto.ver')
+                                ->exists();
 
-                        $targetRepartidorId = $sugerido->id;
+                            if ($hayRepartidoresConfigurados) {
+                                throw new DomainProblemException(
+                                    422,
+                                    'SIN_REPARTIDORES_DISPONIBLES',
+                                    'No hay repartidores disponibles para asignar este pedido.',
+                                );
+                            }
+
+                            $targetRepartidorId = $usuario->id;
+                        } else {
+                            $targetRepartidorId = $sugerido->id;
+                        }
                     }
                 } else {
                     $targetRepartidorId = $usuario->id;
