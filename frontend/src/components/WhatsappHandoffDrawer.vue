@@ -110,11 +110,12 @@ async function devolverAlBot(): Promise<void> {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs"
-    @click.self="emit('close')"
-  >
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs"
+      @click.self="emit('close')"
+    >
     <aside
       class="flex h-full w-full max-w-4xl flex-col border-l border-stone-800 bg-stone-950 text-stone-100 shadow-2xl"
       role="dialog"
@@ -465,5 +466,6 @@ async function devolverAlBot(): Promise<void> {
         </section>
       </div>
     </aside>
-  </div>
+    </div>
+  </Teleport>
 </template>
