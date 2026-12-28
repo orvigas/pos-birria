@@ -1,11 +1,11 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.12.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.13.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
 ## 1. Gestión de Usuarios, Roles y PIN (`Admin → Usuarios y PIN`)
-1. **Alta de usuario:** captura nombre, correo electrónico, contraseña inicial, rol (`cajero`, `gerente` o `administrador`) y estado activo/inactivo.
+1. **Alta de usuario y múltiples roles:** captura nombre, correo electrónico, contraseña inicial, estado activo/inactivo y selecciona **uno o varios roles** (`cajero`, `gerente`, `administrador`, `repartidor`). Por ejemplo, puedes combinar `cajero + repartidor` o `gerente + repartidor` para turnos con poco personal, o asignar únicamente `repartidor` para que el usuario entre directo a la vista móvil de entregas sin ver Caja ni Admin.
 2. **Asignación y rotación de PIN:** asigna un PIN numérico a gerentes y administradores para autorizar cancelaciones y movimientos de caja. El PIN siempre se guarda hasheado y nunca es visible en texto plano.
 3. **Principio de menor privilegio:** otorga `cajero` al personal de ventanilla, `gerente` a encargados de turno/inventario y reserva `administrador` para la dirección del negocio.
 4. **Cambio de rol o permisos:** tras modificar roles, indica al usuario cerrar sesión e iniciar nuevamente para refrescar sus permisos en el POS.
@@ -31,7 +31,8 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - La landing tarda hasta un minuto en mostrar un cambio; la PWA lo toma al volver a abrirse con conexión.
 - **Latitud y Longitud** del local: usadas por el servicio de envíos para calcular distancias desde la sucursal hasta el cliente.
 
-### Bot WhatsApp y Envíos a Domicilio
+### Bot WhatsApp, Envíos a Domicilio y Horarios / Excepciones (`Admin → Horarios y Excepciones`)
+- **Sub-pestaña `Horarios y Excepciones`:** administra los horarios base del negocio y registra **excepciones de calendario** por fecha (`cerrado` para asuetos/días sin operación, o `horario_especial` con hora de apertura y cierre distinta), con mensaje público opcional reflejado en el Bot de WhatsApp y la Landing Pública.
 - **Toggle `Ofrecer envíos a domicilio` (`bot.envios_activos`):** apágalo en cualquier momento si no hay repartidores disponibles; el bot ofrecerá únicamente recolección en sucursal y comer aquí.
 - **Tarifas por tramo (Cuautla, Morelos):** rango máximo 8 km en tramos de 2 km (`$20 / $35 / $50 / $70 MXN`).
 - **Control operativo del bot (`v1.10.0`):**

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatearDias, imagenFallbackProducto, type PublicProducto } from './catalog'
+import {
+  cargarCatalogoPublico,
+  formatearDias,
+  imagenFallbackProducto,
+  mensajeEstadoServicio,
+  servicioCerradoHoy,
+  type PublicEstadoServicio,
+  type PublicProducto,
+} from './catalog'
 
 describe('landing catalog helpers', () => {
   it('formatea días ISO ordenados en español', () => {
@@ -44,5 +52,56 @@ describe('landing catalog helpers', () => {
       },
     }
     expect(imagenFallbackProducto(withImg)).toBe('/media/productos/2026/12/custom.webp')
+  })
+
+  it('interpreta estado_servicio para cierre anticipado, día cerrado, horario especial y normal', () => {
+    const normal: PublicEstadoServicio = {
+      fecha: '2026-06-15',
+      tipo: 'normal',
+      acepta_pedidos: true,
+      motivo: null,
+      mensaje_publico: null,
+      hora_inicio: null,
+      hora_fin: null,
+    }
+    expect(servicioCerradoHoy(normal)).toBe(false)
+    expect(mensajeEstadoServicio(normal)).toBeNull()
+
+    const anticipado: PublicEstadoServicio = {
+      fecha: '2026-06-15',
+      tipo: 'cierre_anticipado',
+      acepta_pedidos: false,
+      motivo: 'sin_producto',
+      mensaje_publico: 'Se terminó la birria por hoy.',
+      hora_inicio: null,
+      hora_fin: null,
+    }
+    expect(servicioCerradoHoy(anticipado)).toBe(true)
+    expect(mensajeEstadoServicio(anticipado)).toBe('Se terminó la birria por hoy.')
+
+    const cerrado: PublicEstadoServicio = {
+      fecha: '2026-06-15',
+      tipo: 'cerrado',
+      acepta_pedidos: false,
+      motivo: 'festivo',
+      mensaje_publico: null,
+      hora_inicio: null,
+      hora_fin: null,
+    }
+    expect(servicioCerradoHoy(cerrado)).toBe(true)
+    expect(mensajeEstadoServicio(cerrado)).toContain('no tenemos servicio')
+
+    const especial: PublicEstadoServicio = {
+      fecha: '2026-06-15',
+      tipo: 'horario_especial',
+      acepta_pedidos: true,
+      motivo: 'evento',
+      mensaje_publico: null,
+      hora_inicio: '10:00',
+      hora_fin: '14:00',
+    }
+    expect(servicioCerradoHoy(especial)).toBe(false)
+    expect(mensajeEstadoServicio(especial)).toContain('10:00 a 14:00')
+    expect(typeof cargarCatalogoPublico).toBe('function')
   })
 })

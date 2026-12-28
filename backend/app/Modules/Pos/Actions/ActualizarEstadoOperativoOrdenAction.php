@@ -8,7 +8,9 @@ use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Configuracion\Services\ConfiguracionService;
+use App\Modules\Pos\Jobs\EnviarPushRepartoListoJob;
 use App\Modules\Pos\Models\Orden;
+use App\Modules\Pos\Models\OrdenReparto;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
@@ -24,12 +26,15 @@ final readonly class ActualizarEstadoOperativoOrdenAction
 
     public function execute(Usuario $usuario, Orden $orden, string $nuevoEstado): Orden
     {
-        if (! $usuario->can('pos.ordenes.crear')) {
+        $esOperadorCaja = $usuario->can('pos.ordenes.crear');
+        $esRepartidor = $usuario->can('pos.reparto.actualizar');
+
+        if (! $esOperadorCaja && ! $esRepartidor) {
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para actualizar el estado operativo de órdenes.');
         }
 
-        /** @var array{orden: Orden, wa_id: ?string, mensaje: ?string} $result */
-        $result = DB::transaction(function () use ($usuario, $orden, $nuevoEstado): array {
+        /** @var array{orden: Orden, wa_id: ?string, mensaje: ?string, es_domicilio: bool} $result */
+        $result = DB::transaction(function () use ($usuario, $orden, $nuevoEstado, $esOperadorCaja): array {
             /** @var Orden $locked */
             $locked = Orden::query()
                 ->whereKey($orden->id)
@@ -53,6 +58,22 @@ final readonly class ActualizarEstadoOperativoOrdenAction
             }
 
             $estadoAnterior = $locked->estado_operativo;
+
+            if (! $esOperadorCaja) {
+                $transicionRepartoPermitida = $esDomicilio && (
+                    ($estadoAnterior === Orden::OPERATIVO_LISTA && $nuevoEstado === Orden::OPERATIVO_EN_REPARTO)
+                    || ($estadoAnterior === Orden::OPERATIVO_EN_REPARTO && $nuevoEstado === Orden::OPERATIVO_ENTREGADA)
+                );
+
+                if (! $transicionRepartoPermitida) {
+                    throw new DomainProblemException(
+                        403,
+                        'PERMISO_DENEGADO',
+                        'Solo puedes tomar pedidos a domicilio listos para entrega o marcarlos como entregados.',
+                    );
+                }
+            }
+
             $permitidos = match ($estadoAnterior) {
                 Orden::OPERATIVO_EN_COCINA => [Orden::OPERATIVO_LISTA],
                 Orden::OPERATIVO_LISTA => $esDomicilio
@@ -68,6 +89,40 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                     'TRANSICION_OPERATIVA_INVALIDA',
                     "No se permite cambiar el estado operativo de '{$estadoAnterior}' a '{$nuevoEstado}'.",
                 );
+            }
+
+            if ($nuevoEstado === Orden::OPERATIVO_EN_REPARTO) {
+                /** @var ?OrdenReparto $repartoExistente */
+                $repartoExistente = OrdenReparto::query()
+                    ->where('orden_id', $locked->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($repartoExistente !== null && $repartoExistente->repartidor_usuario_id !== $usuario->id) {
+                    throw new DomainProblemException(
+                        409,
+                        'REPARTO_YA_ASIGNADO',
+                        'Este pedido ya fue tomado por otro repartidor.',
+                    );
+                }
+
+                if ($repartoExistente === null) {
+                    OrdenReparto::query()->create([
+                        'orden_id' => $locked->id,
+                        'repartidor_usuario_id' => $usuario->id,
+                        'tomado_en' => now(),
+                    ]);
+                }
+            } elseif ($nuevoEstado === Orden::OPERATIVO_ENTREGADA) {
+                /** @var ?OrdenReparto $repartoExistente */
+                $repartoExistente = OrdenReparto::query()
+                    ->where('orden_id', $locked->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($repartoExistente !== null && $repartoExistente->entregado_en === null) {
+                    $repartoExistente->update(['entregado_en' => now()]);
+                }
             }
 
             $locked->update(['estado_operativo' => $nuevoEstado]);
@@ -105,6 +160,7 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                 'cancelacion.motivo',
                 'contactoWhatsapp',
                 'comprobantesPago',
+                'reparto.repartidor',
             ]);
 
             $waId = $contacto?->wa_id;
@@ -122,10 +178,14 @@ final readonly class ActualizarEstadoOperativoOrdenAction
                 }
             }
 
-            return ['orden' => $locked, 'wa_id' => $waId, 'mensaje' => $mensaje];
+            return ['orden' => $locked, 'wa_id' => $waId, 'mensaje' => $mensaje, 'es_domicilio' => $esDomicilio];
         });
 
         PosAlertVersion::bump($result['orden']->turno_caja_id);
+
+        if ($nuevoEstado === Orden::OPERATIVO_LISTA && $result['es_domicilio']) {
+            EnviarPushRepartoListoJob::dispatch($result['orden']->id)->onQueue('push');
+        }
 
         if ($result['wa_id'] !== null && $result['mensaje'] !== null) {
             NotificarWhatsAppOrdenJob::dispatch($result['wa_id'], $result['mensaje'])->onQueue('whatsapp');

@@ -1,7 +1,7 @@
 import MiniSearch from 'minisearch'
 
-export type PosRol = 'cajero' | 'gerente' | 'administrador'
-export type PosTab = 'caja' | 'catalogo' | 'ordenes' | 'admin'
+export type PosRol = 'repartidor' | 'cajero' | 'gerente' | 'administrador'
+export type PosTab = 'caja' | 'catalogo' | 'ordenes' | 'reparto' | 'admin'
 
 export interface TourStep {
   element: string
@@ -14,16 +14,10 @@ export interface AssistantGuide {
   title: string
   summary: string
   tab: PosTab | 'general'
-  minRole: PosRol
+  roles: PosRol[]
   keywords: string[]
   steps: string[]
   tour?: TourStep[]
-}
-
-const ROLE_LEVEL: Record<PosRol, number> = {
-  cajero: 1,
-  gerente: 2,
-  administrador: 3,
 }
 
 export const ASSISTANT_GUIDES: AssistantGuide[] = [
@@ -32,7 +26,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Abrir turno de caja',
     summary: 'Inicia operaciones seleccionando horario vigente y fondo inicial.',
     tab: 'caja',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['apertura', 'turno', 'fondo', 'iniciar', 'horario', 'caja', 'efectivo'],
     steps: [
       'Ve a la pestaña Caja.',
@@ -58,7 +52,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Cerrar turno y arqueo',
     summary: 'Revisa pagos pendientes, cuenta efectivo y genera el corte.',
     tab: 'caja',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['cerrar', 'corte', 'arqueo', 'turno', 'sobrante', 'faltante', 'pendiente'],
     steps: [
       'Verifica en Caja si hay órdenes PENDIENTE_PAGO antes de cerrar.',
@@ -79,7 +73,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Tomar pedido y filtrar por menú',
     summary: 'Usa menús agrupados, categorías, combos y modificadores.',
     tab: 'catalogo',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['pedido', 'orden', 'venta', 'menu', 'menú', 'combo', 'modificador', 'bebida', 'agua', 'refresco', 'buscar', 'cobrar', 'mixto', 'consomé', 'cortesía', 'queso', 'extra'],
     steps: [
       'En Catálogo, el POS preselecciona el menú vigente del turno abierto.',
@@ -102,7 +96,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Validar comprobante de WhatsApp',
     summary: 'Usa zoom/rotación, revisa duplicados y confirma en la app bancaria.',
     tab: 'ordenes',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['whatsapp', 'comprobante', 'pago', 'transferencia', 'deposito', 'depósito', 'zoom', 'rotar', 'duplicado', 'validar', 'rechazar', 'eta', 'tiempo'],
     steps: [
       'Abre la pestaña Órdenes y ubica el pedido en estado PENDIENTE_PAGO.',
@@ -129,7 +123,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Imprimir tickets 58mm por Bluetooth en Android',
     summary: 'Usa el modo Auto (recomendado) para imprimir directo en BlueTooth Printer con logo y acentos, o RawBT como respaldo.',
     tab: 'ordenes',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: [
       'imprimir',
       'impresion',
@@ -169,7 +163,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Cancelar orden o ítem con PIN',
     summary: 'Solicita autorización de gerente o administrador para cancelar.',
     tab: 'ordenes',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['cancelar', 'cancelacion', 'cancelación', 'pin', 'supervisor', 'motivo', 'anular', 'reingresa', 'stock'],
     steps: [
       'En Órdenes, selecciona la orden o el producto a cancelar.',
@@ -183,7 +177,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Trabajar sin internet (Offline-First)',
     summary: 'Sigue cobrando e imprimiendo; la sincronización es automática.',
     tab: 'general',
-    minRole: 'cajero',
+    roles: ['repartidor', 'cajero', 'gerente', 'administrador'],
     keywords: ['offline', 'internet', 'red', 'conexion', 'conexión', 'sincronizar', 'pendiente', 'dexie', 'ticket'],
     steps: [
       'Si el indicador superior cambia a "Offline", no detengas la operación.',
@@ -204,7 +198,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Activar timbre y notificaciones Push',
     summary: 'Recibe alertas inmediatas de pedidos WhatsApp y comprobantes.',
     tab: 'general',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['alerta', 'alertas', 'sonido', 'timbre', 'push', 'notificacion', 'notificación', 'campana'],
     steps: [
       'Haz clic en el botón "Alertas" en la barra superior.',
@@ -224,7 +218,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Registrar compras e inventario',
     summary: 'Conversión automática SI (kg→g, L→ml) y promedio ponderado.',
     tab: 'admin',
-    minRole: 'gerente',
+    roles: ['gerente', 'administrador'],
     keywords: ['inventario', 'insumo', 'compra', 'stock', 'kardex', 'conversion', 'conversión', 'promedio', 'ponderado', 'kg', 'litro'],
     steps: [
       'Ve a Admin → Inventario.',
@@ -245,7 +239,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Configurar recetas y márgenes',
     summary: 'Vincula insumos a productos simples, empaques y modificadores.',
     tab: 'admin',
-    minRole: 'gerente',
+    roles: ['gerente', 'administrador'],
     keywords: ['receta', 'recetas', 'costo', 'margen', 'empaque', 'modificador', 'combo', 'ingrediente'],
     steps: [
       'Entra a Admin → Recetas.',
@@ -259,7 +253,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Registrar mermas y gastos',
     summary: 'Descuenta mermas del inventario y cuadra gastos pagados de caja.',
     tab: 'admin',
-    minRole: 'gerente',
+    roles: ['gerente', 'administrador'],
     keywords: ['merma', 'mermas', 'gasto', 'gastos', 'finanzas', 'fijo', 'variable', 'retiro', 'perdida', 'pérdida'],
     steps: [
       'Abre Admin → Finanzas.',
@@ -273,7 +267,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Consultar P&L, exportar CSV y enviar por correo',
     summary: 'Revisa utilidad real, Top 10 productos, descarga CSV o envíalos a tu correo.',
     tab: 'admin',
-    minRole: 'gerente',
+    roles: ['gerente', 'administrador'],
     keywords: ['reporte', 'reportes', 'utilidad', 'pl', 'p&l', 'ganancia', 'csv', 'excel', 'exportar', 'ventas', 'top', 'correo', 'email', 'enviar'],
     steps: [
       'Ve a Admin → Reportes.',
@@ -287,7 +281,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Configurar envíos, CLABE, retención y alertas críticas',
     summary: 'Administra parámetros dinámicos del bot, comprobantes y alertas por correo.',
     tab: 'admin',
-    minRole: 'administrador',
+    roles: ['administrador'],
     keywords: ['configuracion', 'configuración', 'clabe', 'banco', 'titular', 'envio', 'envíos', 'domicilio', 'toggle', 'rotacion', 'rotación', 'retencion', 'retención', '60', '30', 'dias', 'días', 'alertas', 'criticas', 'críticas', 'fallos', 'cooldown', 'notificaciones'],
     steps: [
       'Ve a Admin → Configuración.',
@@ -302,7 +296,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Cambiar teléfonos y correo de contacto',
     summary: 'Diferencia el teléfono del bot de órdenes del contacto del negocio.',
     tab: 'admin',
-    minRole: 'administrador',
+    roles: ['administrador'],
     keywords: ['contacto', 'telefono', 'teléfono', 'bot', 'whatsapp', 'correo', 'landing', 'ticket', 'negocio'],
     steps: [
       'Ve a Admin → Configuración → Datos del Negocio.',
@@ -317,7 +311,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Gestionar usuarios, roles y PIN',
     summary: 'Da de alta personal, asigna permisos y rota PINs de supervisor.',
     tab: 'admin',
-    minRole: 'administrador',
+    roles: ['administrador'],
     keywords: ['usuario', 'usuarios', 'rol', 'roles', 'permiso', 'permisos', 'pin', 'password', 'contraseña', 'alta'],
     steps: [
       'Abre Admin → Usuarios y PIN.',
@@ -331,7 +325,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Marcar o reactivar un producto como "86 Agotado"',
     summary: 'Oculta en 1 clic un platillo agotado en el POS, la Landing y el Bot de WhatsApp.',
     tab: 'catalogo',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['86', 'agotado', 'disponible', 'sin stock', 'acabo', 'acabó', 'ocultar', 'platillo', 'guiso'],
     steps: [
       'En la pestaña Catálogo, ubica la tarjeta del producto que se terminó.',
@@ -345,7 +339,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Configurar la venta sugerida del bot de WhatsApp',
     summary: 'Define qué complemento ofrece el bot al finalizar el pedido y revisa cuántos clientes lo aceptan.',
     tab: 'admin',
-    minRole: 'gerente',
+    roles: ['gerente', 'administrador'],
     keywords: ['upsell', 'venta sugerida', 'sugerencia', 'complemento', 'bebida', 'consome', 'consomé', 'conversion', 'whatsapp', 'bot', 'ofrecer'],
     steps: [
       'En Admin → Productos y Precios, baja al panel "Venta sugerida en WhatsApp".',
@@ -359,7 +353,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Probar y cambiar el modelo de IA del bot',
     summary: 'Cambia el modelo sin desplegar, pruébalo antes de guardarlo y enciende o apaga la IA.',
     tab: 'admin',
-    minRole: 'administrador',
+    roles: ['administrador'],
     keywords: ['ia', 'inteligencia artificial', 'modelo', 'openrouter', 'llave', 'token', 'probar', 'nlu', 'gemini', 'bot'],
     steps: [
       'En Admin → Configuración, busca el bloque del Bot de WhatsApp.',
@@ -373,7 +367,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     title: 'Atender chats de WhatsApp derivados a humano y avanzar estados',
     summary: 'Responde directamente desde el POS cuando un cliente pide hablar con una persona y actualiza el avance de cocina.',
     tab: 'ordenes',
-    minRole: 'cajero',
+    roles: ['cajero', 'gerente', 'administrador'],
     keywords: ['handoff', 'humano', 'chat', 'whatsapp', 'persona', 'queja', 'bandeja', 'devolver', 'bot', 'cocina', 'lista', 'reparto', 'entregada', 'comer aqui', 'referencias'],
     steps: [
       'Cuando un cliente pide hablar con una persona o reporta una queja, sonará alerta y aparecerá un contador en el botón de Chats WhatsApp en Órdenes.',
@@ -383,11 +377,33 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     ],
   },
   {
+    id: 'entregas-reparto',
+    title: 'Entregas a domicilio (Reparto y Maps)',
+    summary: 'Toma pedidos listos, abre la ubicación en Maps y marca la entrega.',
+    tab: 'reparto',
+    roles: ['repartidor', 'cajero', 'gerente', 'administrador'],
+    keywords: ['reparto', 'repartidor', 'domicilio', 'entrega', 'maps', 'ubicacion', 'ubicación', 'llamar', 'whatsapp', 'entregada'],
+    steps: [
+      'Entra a la pestaña Reparto para ver los pedidos a domicilio pagados del turno o del día.',
+      'Revisa los productos, notas, dirección y referencias del cliente.',
+      'Pulsa "Tomar y salir a entregar" para asignarte el pedido y avisar al cliente por WhatsApp.',
+      'Usa "Abrir en Maps", "Llamar" o "WhatsApp" si necesitas contactar al cliente en ruta.',
+      'Al entregar el pedido, pulsa "Marcar Entregada" para cerrar la entrega.',
+    ],
+    tour: [
+      {
+        element: '[data-tour="nav-reparto"]',
+        title: 'Pestaña Reparto',
+        description: 'Consulta aquí los pedidos a domicilio listos para salir y márcalos como entregados.',
+      },
+    ],
+  },
+  {
     id: 'correo-corporativo',
     title: 'Acceder al correo corporativo (@birriaelmuneco.com)',
     summary: 'Consulta tu buzón desde el webmail o configúralo en tu celular.',
     tab: 'general',
-    minRole: 'cajero',
+    roles: ['repartidor', 'cajero', 'gerente', 'administrador'],
     keywords: ['correo', 'email', 'mail', 'webmail', 'snappymail', 'imap', 'smtp', 'outlook', 'gmail', 'buzon', 'buzón', 'ordenes'],
     steps: [
       'Desde cualquier navegador entra a https://webmail.birriaelmuneco.com.',
@@ -398,15 +414,11 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
   },
 ]
 
-export function highestRole(roles: string[]): PosRol {
-  if (roles.includes('administrador')) return 'administrador'
-  if (roles.includes('gerente')) return 'gerente'
-  return 'cajero'
-}
-
 export function guidesForRole(roles: string[]): AssistantGuide[] {
-  const userLevel = ROLE_LEVEL[highestRole(roles)]
-  return ASSISTANT_GUIDES.filter((guide) => ROLE_LEVEL[guide.minRole] <= userLevel)
+  const effectiveRoles = roles.length > 0 ? roles : ['cajero']
+  return ASSISTANT_GUIDES.filter((guide) =>
+    guide.roles.some((allowedRole) => effectiveRoles.includes(allowedRole)),
+  )
 }
 
 export function contextualGuides(tab: PosTab, roles: string[]): AssistantGuide[] {

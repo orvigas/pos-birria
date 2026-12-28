@@ -7,6 +7,7 @@ namespace App\Modules\Pos\Jobs;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Services\WebPushSender;
 use App\Modules\Seguridad\Models\PushSubscription;
+use App\Modules\Seguridad\Models\Usuario;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -35,7 +36,18 @@ class EnviarPushOrdenNuevaJob implements ShouldQueue
             return;
         }
 
-        $subscriptions = PushSubscription::query()->get();
+        $userIds = Usuario::query()
+            ->activos()
+            ->permission('pos.ordenes.crear')
+            ->pluck('id');
+
+        if ($userIds->isEmpty()) {
+            return;
+        }
+
+        $subscriptions = PushSubscription::query()
+            ->whereIn('usuario_id', $userIds)
+            ->get();
         if ($subscriptions->isEmpty()) {
             return;
         }

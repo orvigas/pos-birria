@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -103,5 +104,11 @@ class TurnoCaja extends Model
     public function ordenes(): HasMany
     {
         return $this->hasMany(Orden::class, 'turno_caja_id');
+    }
+
+    /** @return HasOne<TurnoCierreAnticipado, $this> */
+    public function cierreAnticipado(): HasOne
+    {
+        return $this->hasOne(TurnoCierreAnticipado::class, 'turno_caja_id');
     }
 }

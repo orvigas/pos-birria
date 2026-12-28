@@ -20,15 +20,23 @@ final readonly class HorarioController
     public function index(Request $request): JsonResponse
     {
         $version = CatalogoCacheVersion::current();
-        $cacheKey = "catalogo:horarios:v:{$version}";
+        $incluirInactivos = $request->boolean('incluir_inactivos');
+        $cacheKey = $incluirInactivos
+            ? "catalogo:horarios:all:v:{$version}"
+            : "catalogo:horarios:v:{$version}";
 
         // Solo se cachea un array plano (serializable_classes => false en Laravel 13)
         /** @var list<array<string, mixed>> $items */
-        $items = Cache::remember($cacheKey, now()->addMinutes(10), static function () use ($request): array {
-            $horarios = Horario::query()
-                ->activos()
-                ->orderBy('nombre')
-                ->get(['id', 'nombre', 'hora_inicio', 'hora_fin', 'activo']);
+        $items = Cache::remember($cacheKey, now()->addMinutes(10), static function () use ($request, $incluirInactivos): array {
+            $query = Horario::query()
+                ->with('dias')
+                ->orderBy('nombre');
+
+            if (! $incluirInactivos) {
+                $query->activos();
+            }
+
+            $horarios = $query->get(['id', 'nombre', 'hora_inicio', 'hora_fin', 'activo']);
 
             /** @var list<array<string, mixed>> $resolved */
             $resolved = HorarioResource::collection($horarios)->resolve($request);
@@ -82,7 +90,7 @@ final readonly class HorarioController
 
         CatalogoCacheVersion::bump();
 
-        return response()->json(['data' => new HorarioResource($horario)], 201);
+        return response()->json(['data' => new HorarioResource($horario->load('dias'))], 201);
     }
 
     public function update(Request $request, Horario $horario): JsonResponse
@@ -126,7 +134,7 @@ final readonly class HorarioController
 
         CatalogoCacheVersion::bump();
 
-        return response()->json(['data' => new HorarioResource($horario->refresh())]);
+        return response()->json(['data' => new HorarioResource($horario->refresh()->load('dias'))]);
     }
 
     private function ensureCanManage(Request $request): void

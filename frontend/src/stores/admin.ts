@@ -64,12 +64,54 @@ export interface ConversionUpsell {
   tasa_pct: number
 }
 
+export interface AdminHorario {
+  id: number
+  nombre: string
+  hora_inicio: string
+  hora_fin: string
+  activo: boolean
+  dias: number[]
+}
+
+export interface AdminHorarioExcepcion {
+  id: number
+  fecha: string
+  tipo: 'cerrado' | 'horario_especial'
+  hora_inicio: string | null
+  hora_fin: string | null
+  motivo_interno: string | null
+  mensaje_publico: string | null
+  activo: boolean
+}
+
+export interface HorarioExcepcionPayload {
+  id?: number
+  fecha: string
+  tipo: 'cerrado' | 'horario_especial'
+  hora_inicio?: string | null
+  hora_fin?: string | null
+  motivo_interno?: string | null
+  mensaje_publico?: string | null
+  activo?: boolean
+}
+
+export interface HorarioPayload {
+  id?: number
+  nombre: string
+  hora_inicio: string
+  hora_fin: string
+  activo?: boolean
+  dias: number[]
+}
+
 export const useAdminStore = defineStore('admin', () => {
   const auth = useAuthStore()
   const catalogo = useCatalogoStore()
 
   const productos = ref<AdminProducto[]>([])
   const usuarios = ref<AdminUsuario[]>([])
+  const horarios = ref<AdminHorario[]>([])
+  const horarioExcepciones = ref<AdminHorarioExcepcion[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -162,7 +204,8 @@ export const useAdminStore = defineStore('admin', () => {
     email: string
     password?: string
     pin?: string
-    rol: 'administrador' | 'gerente' | 'cajero'
+    roles?: string[]
+    rol?: 'administrador' | 'gerente' | 'cajero' | 'repartidor'
   }): Promise<void> {
     if (!auth.token) return
     loading.value = true
@@ -170,11 +213,16 @@ export const useAdminStore = defineStore('admin', () => {
     try {
       const url = payload.id ? `/seguridad/usuarios/${payload.id}` : '/seguridad/usuarios'
       const method = payload.id ? 'PUT' : 'POST'
+      const roles = payload.roles?.length
+        ? payload.roles
+        : payload.rol
+          ? [payload.rol]
+          : ['cajero']
       await apiFetch(url, {
         method,
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
-        body: payload,
+        body: { ...payload, roles },
       })
       await cargarUsuarios()
     } catch (err) {
@@ -311,6 +359,99 @@ export const useAdminStore = defineStore('admin', () => {
     return mutarReglaUpsell(`/catalogo/reglas-upsell/${id}`, 'DELETE')
   }
 
+  async function cargarHorariosAdmin(): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: AdminHorario[] }>('/catalogo/horarios?incluir_inactivos=1', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      horarios.value = res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cargando horarios.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function guardarHorario({ id, ...body }: HorarioPayload): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(id ? `/catalogo/horarios/${id}` : '/catalogo/horarios', {
+        method: id ? 'PUT' : 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body,
+      })
+      await cargarHorariosAdmin()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo guardar el horario.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function cargarHorarioExcepciones(): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: AdminHorarioExcepcion[] }>('/catalogo/horarios/excepciones', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      horarioExcepciones.value = res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cargando excepciones de horario.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function guardarHorarioExcepcion({ id, ...body }: HorarioExcepcionPayload): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(id ? `/catalogo/horarios/excepciones/${id}` : '/catalogo/horarios/excepciones', {
+        method: id ? 'PATCH' : 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body,
+      })
+      await cargarHorarioExcepciones()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo guardar la excepción.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function eliminarHorarioExcepcion(id: number): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(`/catalogo/horarios/excepciones/${id}`, {
+        method: 'DELETE',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      await cargarHorarioExcepciones()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo eliminar la excepción.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     reglasUpsell,
     conversionUpsell,
@@ -319,6 +460,8 @@ export const useAdminStore = defineStore('admin', () => {
     eliminarReglaUpsell,
     productos,
     usuarios,
+    horarios,
+    horarioExcepciones,
     loading,
     error,
     cargarProductos,
@@ -330,5 +473,10 @@ export const useAdminStore = defineStore('admin', () => {
     cargarUsuarios,
     guardarUsuario,
     eliminarUsuario,
+    cargarHorariosAdmin,
+    guardarHorario,
+    cargarHorarioExcepciones,
+    guardarHorarioExcepcion,
+    eliminarHorarioExcepcion,
   }
 })

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Catalogo\Http\Resources;
 
 use App\Modules\Catalogo\Models\Horario;
+use App\Modules\Catalogo\Models\HorarioDia;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,6 +21,9 @@ class HorarioResource extends JsonResource
             'hora_inicio' => $this->hora_inicio,
             'hora_fin' => $this->hora_fin,
             'activo' => $this->activo,
+            'dias' => $this->relationLoaded('dias')
+                ? $this->dias->map(static fn (HorarioDia $d): int => $d->dia_semana)->sort()->values()->all()
+                : [],
         ];
     }
 }

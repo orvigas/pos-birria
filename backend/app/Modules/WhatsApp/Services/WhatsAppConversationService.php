@@ -17,6 +17,7 @@ use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\ProductoSinonimo;
+use App\Modules\Catalogo\Services\ServicioEstadoService;
 use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Pos\Actions\CrearOrdenAction;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
@@ -100,6 +101,7 @@ final readonly class WhatsAppConversationService
         private WhatsAppUpsellService $upsell,
         private WhatsAppIntentClassifier $intents,
         private OpenAiCompatibleNluResolver $nluIa,
+        private ServicioEstadoService $servicioEstado,
     ) {}
 
     /**
@@ -2247,6 +2249,14 @@ final readonly class WhatsAppConversationService
     private function formatHorariosMessage(): string
     {
         $negocio = $this->configuracion->getString('negocio.nombre', 'Birriería El Muñeco');
+        $estado = $this->servicioEstado->estadoHoy();
+        $avisoHoy = match ($estado['tipo']) {
+            'cierre_anticipado' => "⚠️ *Aviso de hoy:* {$estado['mensaje_publico']}\n\n",
+            'cerrado' => "🚫 *Hoy sin servicio:* {$estado['mensaje_publico']}\n\n",
+            'horario_especial' => "✨ *Horario especial hoy:* {$estado['hora_inicio']} – {$estado['hora_fin']}\n\n",
+            default => '',
+        };
+
         $horarios = Horario::query()
             ->where('activo', true)
             ->with('dias')
@@ -2254,10 +2264,10 @@ final readonly class WhatsAppConversationService
             ->get();
 
         if ($horarios->isEmpty()) {
-            return "🕐 *Horarios de {$negocio}*\nConsulta disponibilidad en sucursal.";
+            return $avisoHoy."🕐 *Horarios de {$negocio}*\nConsulta disponibilidad en sucursal.";
         }
 
-        $lines = ["🕐 *Horarios de servicio — {$negocio}*\n"];
+        $lines = [$avisoHoy."🕐 *Horarios de servicio — {$negocio}*\n"];
         foreach ($horarios as $h) {
             $dias = $h->dias
                 ->map(static fn (HorarioDia $d): string => self::DIAS_SEMANA[$d->dia_semana] ?? (string) $d->dia_semana)
@@ -2281,12 +2291,28 @@ final readonly class WhatsAppConversationService
 
     private function formatUnavailableForOrdersMessage(): string
     {
+        $estado = $this->servicioEstado->estadoHoy();
+        if ($estado['tipo'] === 'cierre_anticipado' || $estado['tipo'] === 'cerrado') {
+            $mensaje = $estado['mensaje_publico'] ?? ServicioEstadoService::MENSAJE_CIERRE_GENERICO;
+
+            return "{$mensaje}\n\n".$this->formatHorariosMessage();
+        }
+
         $openShift = $this->resolveOpenShift();
         if ($openShift === null) {
             return $this->formatClosedShiftMessage();
         }
 
         $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
+        if ($estado['tipo'] === 'horario_especial' && $estado['hora_fin'] !== null) {
+            $horaInicio = $estado['hora_inicio'] ?? '';
+            $horaFin = $estado['hora_fin'];
+
+            return "⏰ Hoy operamos con horario especial (*{$horaInicio} – {$horaFin}*). La recepción de pedidos por WhatsApp está disponible hasta {$minutosCorte} minutos antes del cierre.\n\n"
+                .$this->formatHorariosMessage()
+                ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
+        }
+
         $horaFin = $openShift->horario !== null ? substr((string) $openShift->horario->hora_fin, 0, 5) : '';
         $cierreInfo = $horaFin !== '' ? " (cierre {$horaFin})" : '';
 
@@ -2318,9 +2344,41 @@ final readonly class WhatsAppConversationService
 
     private function isWithinOrderWindow(): bool
     {
+        $estado = $this->servicioEstado->estadoHoy();
+        if ($estado['tipo'] === 'cierre_anticipado' || $estado['tipo'] === 'cerrado') {
+            return false;
+        }
+
         $openShift = $this->resolveOpenShift();
         if ($openShift === null) {
             return false;
+        }
+
+        $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
+        $now = CarbonImmutable::now(ServicioEstadoService::TZ);
+
+        if (
+            $estado['tipo'] === 'horario_especial'
+            && $estado['hora_inicio'] !== null
+            && $estado['hora_fin'] !== null
+        ) {
+            $horaInicioStr = $estado['hora_inicio'].':00';
+            $horaFinStr = $estado['hora_fin'].':00';
+            $inicio = $now->setTimeFromTimeString($horaInicioStr);
+            $fin = $now->setTimeFromTimeString($horaFinStr);
+
+            $cruzaMedianoche = $horaFinStr <= $horaInicioStr;
+            if ($cruzaMedianoche) {
+                if ($now->format('H:i:s') >= $horaInicioStr) {
+                    $fin = $fin->addDay();
+                } else {
+                    $inicio = $inicio->subDay();
+                }
+            }
+
+            $corte = $fin->subMinutes($minutosCorte);
+
+            return $now->gte($inicio) && $now->lt($corte);
         }
 
         $horario = $openShift->horario;
@@ -2328,11 +2386,9 @@ final readonly class WhatsAppConversationService
             return true;
         }
 
-        $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
         $horaInicioStr = (string) $horario->hora_inicio;
         $horaFinStr = (string) $horario->hora_fin;
 
-        $now = CarbonImmutable::now('America/Mexico_City');
         $fin = $now->setTimeFromTimeString($horaFinStr);
 
         $cruzaMedianoche = $horaFinStr <= $horaInicioStr;

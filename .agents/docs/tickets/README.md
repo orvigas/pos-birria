@@ -59,6 +59,9 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-042](./TKT-042-upselling-contextual.md) | Upselling / Cross-Selling Contextual en WhatsApp | Fase 1.5 | Publicado (`v1.11.0`) |
 | [TKT-043](./TKT-043-nlu-hibrido-gemini.md) | NLU Híbrido, Modificadores/Notas, Sinónimos e IA agnóstica | Fase 1.5 | Publicado (`v1.11.0`) |
 | [TKT-044](./TKT-044-consolidacion-migraciones-seeder.md) | Consolidación de migraciones y seeder; fin de la venta por kilo | Fase 1.5 | Publicado (`v1.12.0`) |
+| [TKT-045](./TKT-045-handoff-drawer-zindex.md) | Fix Superposición del Botón `? Ayuda` sobre Chat Handoff en PC | Fase 1.5 | Publicado (`v1.13.0`) |
+| [TKT-046](./TKT-046-multi-rol-y-rol-repartidor.md) | Multi-Rol por Usuario + Nuevo Rol `repartidor` + Vista Móvil Reparto + Web Push Segmentado | Fase 1.5 | Publicado (`v1.13.0`) |
+| [TKT-047](./TKT-047-cierre-anticipado-y-excepciones.md) | Cierre Anticipado de Turno + Calendar Overrides (Bot WhatsApp, POS y Landing) | Fase 1.5 | Publicado (`v1.13.0`) |
 
 ---
 

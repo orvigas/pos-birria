@@ -15,6 +15,7 @@ use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\ProductoImagen;
+use App\Modules\Catalogo\Services\ServicioEstadoService;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use App\Modules\Configuracion\Services\ConfiguracionService;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,7 @@ final readonly class CatalogoPublicoController
 {
     public function __construct(
         private ConfiguracionService $configuracion,
+        private ServicioEstadoService $servicioEstado,
     ) {}
 
     public function __invoke(Request $request): JsonResponse|Response
@@ -166,6 +168,7 @@ final readonly class CatalogoPublicoController
         });
 
         $payload['configuracion'] = $this->configuracion->publicMap();
+        $payload['estado_servicio'] = $this->servicioEstado->estadoHoy();
 
         $hash = substr(sha1((string) json_encode($payload, JSON_THROW_ON_ERROR)), 0, 16);
         $etag = "W/\"pub-v{$version}-{$hash}\"";

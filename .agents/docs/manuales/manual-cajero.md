@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.12.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.13.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -90,11 +90,16 @@
 
 ---
 
-## 7. Cierre de Turno (`Caja`)
+## 7. Cierre de Turno (`Caja`) y Entregas (`Reparto`)
 1. Antes de cerrar, revisa el aviso de **órdenes pendientes de pago** (`PENDIENTE_PAGO`).
 2. Captura el **conteo real de efectivo** (arqueo).
-3. Agrega notas si existe algún faltante o sobrante y presiona **Cerrar Turno**.
-4. Conserva el ticket de cierre para entrega de turno.
+3. **Finalizar turno anticipadamente (si cierras temprano o te quedaste sin producto):** activa el switch **"Finalizar turno anticipadamente (ya no habrá servicio hoy)"**, elige el motivo (*Sin producto*, *Cierre temprano* u *Otro*) y escribe un mensaje o deja el mensaje genérico. El Bot de WhatsApp y la Landing Pública informarán al instante que ya no hay servicio hoy, mientras los pedidos ya cobrados siguen activos para entregarse.
+4. Agrega notas si existe algún faltante o sobrante y presiona **Cerrar Turno**.
+5. Conserva el ticket de cierre para entrega de turno.
+
+### Pestaña `Reparto` (Cajero / Repartidor)
+- En la pestaña **Reparto** ves todos los pedidos `DOMICILIO` listos o en camino con el nombre del cliente, teléfono (`tel:` / `wa.me`), dirección, referencias, botón **Abrir en Maps** y lista de productos.
+- Pulsa **Tomar y salir a entregar** (asigna el pedido a tu usuario y notifica al cliente por WhatsApp) y, al entregar, pulsa **Marcar Entregada**.
 
 ![Turno abierto en Caja: movimientos de efectivo, aviso de pagos pendientes y arqueo de cierre](./imagenes/02b-pos-caja-cierre.png)
 
