@@ -21,19 +21,27 @@ import WhatsappHandoffDrawer from './WhatsappHandoffDrawer.vue'
 import { API_BASE_URL, buildHeaders } from '../services/api'
 import {
   conectarBluetooth,
+  conectarImpresoraUsb,
   desconectarBluetooth,
+  desconectarImpresoraUsb,
   extractMapsUrl,
   generarTicketPrueba,
   getBluetoothPrinterStatus,
+  getWebUsbPrinterStatus,
   imprimirTicket,
+  imprimirTicketHtml,
+  imprimirTicketPrueba,
   isAndroidDevice,
   isWebBluetoothSupported,
   isWebSerialSupported,
+  isWebUsbSupported,
   loadPrinterSettings,
   onBluetoothStatusChange,
   savePrinterSettings,
   type BluetoothPrinterStatus,
   type PrinterSettings,
+  type TicketOrden,
+  type WebUsbPrinterStatus,
 } from '../services/printer'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
@@ -61,18 +69,48 @@ const repartidorSeleccionadoId = ref<number | null>(null)
 const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
 const bleStatus = ref<BluetoothPrinterStatus>(getBluetoothPrinterStatus())
+const usbStatus = ref<WebUsbPrinterStatus>(getWebUsbPrinterStatus())
 const bleConnecting = ref(false)
+const usbConnecting = ref(false)
 const printerError = ref<string | null>(null)
+const lastFailedTicket = ref<TicketOrden | null>(null)
 const webSerialSupported = isWebSerialSupported()
+const webUsbSupported = isWebUsbSupported()
 const webBluetoothSupported = isWebBluetoothSupported()
 const androidDevice = isAndroidDevice()
+
+const bleModePreset = computed<string>({
+  get() {
+    if (printerSettings.value.bleWriteMode === 'without-response') return '20-no-resp'
+    if (printerSettings.value.bleWriteMode === 'with-response') return '64-with-resp'
+    return 'auto'
+  },
+  set(val: string) {
+    if (val === '20-no-resp') {
+      printerSettings.value.bleWriteMode = 'without-response'
+      printerSettings.value.bleChunkSize = 20
+    } else if (val === '64-with-resp') {
+      printerSettings.value.bleWriteMode = 'with-response'
+      printerSettings.value.bleChunkSize = 64
+    } else {
+      printerSettings.value.bleWriteMode = 'auto'
+      printerSettings.value.bleChunkSize = 64
+    }
+    updatePrinterSettings()
+  },
+})
 
 function refreshBleStatus(): void {
   bleStatus.value = getBluetoothPrinterStatus()
 }
 
+function refreshUsbStatus(): void {
+  usbStatus.value = getWebUsbPrinterStatus()
+}
+
 async function handleConectarBluetooth(): Promise<void> {
   printerError.value = null
+  lastFailedTicket.value = null
   mensaje.value = null
   bleConnecting.value = true
   try {
@@ -91,16 +129,57 @@ function handleDesconectarBluetooth(): void {
   desconectarBluetooth()
   refreshBleStatus()
   printerError.value = null
+  lastFailedTicket.value = null
   mensaje.value = 'Impresora Bluetooth desconectada.'
+}
+
+async function handleConectarUsb(includeAllDevices = false): Promise<void> {
+  printerError.value = null
+  lastFailedTicket.value = null
+  mensaje.value = null
+  usbConnecting.value = true
+  try {
+    usbStatus.value = await conectarImpresoraUsb({ includeAllDevices })
+    mensaje.value = `Impresora USB conectada: ${usbStatus.value.deviceName ?? 'USB'}.`
+  } catch (err) {
+    printerError.value =
+      err instanceof Error ? err.message : 'No se pudo conectar la impresora USB.'
+    refreshUsbStatus()
+  } finally {
+    usbConnecting.value = false
+  }
+}
+
+function handleDesconectarUsb(): void {
+  desconectarImpresoraUsb()
+  refreshUsbStatus()
+  printerError.value = null
+  lastFailedTicket.value = null
+  mensaje.value = 'Impresora USB desconectada.'
+}
+
+function imprimirFallbackHtml(): void {
+  if (!lastFailedTicket.value) return
+  const ok = imprimirTicketHtml(lastFailedTicket.value, printerSettings.value)
+  if (ok) {
+    printerError.value = null
+    lastFailedTicket.value = null
+    mensaje.value = 'Diálogo de impresión del navegador (HTML) abierto.'
+  } else {
+    printerError.value = 'El navegador bloqueó la ventana emergente de impresión.'
+  }
 }
 
 async function imprimirOrden(orden: OrdenDetalle): Promise<void> {
   printerError.value = null
+  lastFailedTicket.value = null
   const result = await imprimirTicket(orden, printerSettings.value)
   refreshBleStatus()
+  refreshUsbStatus()
   if (!result.ok) {
     mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir el ticket.'
+    if (result.methodUsed !== 'html') lastFailedTicket.value = orden
   } else if (result.fallbackUsed && result.message) {
     mensaje.value = null
     printerError.value = result.message
@@ -111,16 +190,19 @@ async function imprimirOrden(orden: OrdenDetalle): Promise<void> {
 
 async function imprimirPrueba(): Promise<void> {
   printerError.value = null
-  const result = await imprimirTicket(generarTicketPrueba(), printerSettings.value)
+  lastFailedTicket.value = null
+  const result = await imprimirTicketPrueba(printerSettings.value)
   refreshBleStatus()
+  refreshUsbStatus()
   if (!result.ok) {
     mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir el ticket de prueba.'
+    if (result.methodUsed !== 'html') lastFailedTicket.value = generarTicketPrueba()
   } else if (result.fallbackUsed && result.message) {
     mensaje.value = null
     printerError.value = result.message
   } else {
-    mensaje.value = result.message ?? 'Ticket de prueba enviado.'
+    mensaje.value = result.message ?? 'Ticket de prueba (solo texto) enviado.'
   }
 }
 
@@ -400,10 +482,21 @@ async function confirmarCobro(): Promise<void> {
 
 async function imprimirEscPos(orden: OrdenDetalle): Promise<void> {
   printerError.value = null
-  const result = await imprimirTicket(orden, { ...printerSettings.value, printMethod: 'webserial' })
+  lastFailedTicket.value = null
+  const configured = printerSettings.value.printMethod
+  const targetMethod =
+    configured === 'webusb' || configured === 'webserial' || configured === 'bluetooth'
+      ? configured
+      : webUsbSupported
+        ? 'webusb'
+        : 'webserial'
+  const result = await imprimirTicket(orden, { ...printerSettings.value, printMethod: targetMethod })
+  refreshBleStatus()
+  refreshUsbStatus()
   if (!result.ok || result.fallbackUsed) {
     mensaje.value = null
-    printerError.value = result.message ?? 'No se pudo imprimir por USB (WebSerial).'
+    printerError.value = result.message ?? 'No se pudo imprimir por ESC/POS.'
+    if (result.methodUsed !== 'html') lastFailedTicket.value = orden
   } else if (result.message) {
     mensaje.value = result.message
   }
@@ -516,10 +609,11 @@ async function sincronizarAhora(): Promise<void> {
             class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
             @change="updatePrinterSettings"
           >
-            <option value="auto">Auto (Bluetooth en Android / Navegador)</option>
+            <option value="auto">Auto (BLE conectado / Android / Navegador)</option>
             <option value="bluetooth">Bluetooth Directo (BLE)</option>
+            <option value="webusb">USB Directo (WebUSB — macOS / Linux / Android)</option>
+            <option value="webserial">USB / Bluetooth Classic SPP (WebSerial)</option>
             <option value="rawbt">Android Bluetooth / RawBT (SPP + BLE)</option>
-            <option value="webserial">USB Directo (WebSerial — Escritorio)</option>
             <option value="html">Diálogo del Navegador (HTML)</option>
           </select>
         </label>
@@ -549,6 +643,10 @@ async function sincronizarAhora(): Promise<void> {
         </label>
         <div class="flex flex-col justify-center gap-2 pt-3">
           <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input v-model="printerSettings.includeLogo" type="checkbox" @change="updatePrinterSettings" />
+            <span>Imprimir logo (GS v 0)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
             <input v-model="printerSettings.autoCut" type="checkbox" @change="updatePrinterSettings" />
             <span>Corte automático</span>
           </label>
@@ -557,6 +655,20 @@ async function sincronizarAhora(): Promise<void> {
             <span>Imprimir al cobrar</span>
           </label>
         </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="block space-y-1">
+          <span class="text-stone-400">Modo / Chunk BLE</span>
+          <select
+            v-model="bleModePreset"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
+          >
+            <option value="auto">Auto (64B con resp. / 20B sin resp.)</option>
+            <option value="20-no-resp">20B sin respuesta (máx. compatibilidad)</option>
+            <option value="64-with-resp">64B con respuesta (más rápido)</option>
+          </select>
+        </label>
       </div>
 
       <!-- Controles y guía contextual por método -->
@@ -574,12 +686,15 @@ async function sincronizarAhora(): Promise<void> {
               </strong>
             </span>
           </p>
+          <p v-if="bleStatus.connected" class="text-[11px] font-mono text-emerald-200/80 break-all">
+            SVC: {{ bleStatus.serviceUuid ?? '—' }} · CHAR: {{ bleStatus.characteristicUuid ?? '—' }} · Modo: {{ bleStatus.writeMode ?? '—' }}
+          </p>
           <p class="text-[11px] text-stone-400">
             <template v-if="!webBluetoothSupported">
               Este navegador no soporta Web Bluetooth. En Android usa Chrome o cambia a <strong>RawBT</strong>.
             </template>
             <template v-else>
-              Al imprimir en <strong>Auto</strong> (Android) o <strong>Bluetooth Directo (BLE)</strong>, Chrome abrirá el selector automáticamente y reconectará si la impresora entra en reposo. Si tu impresora es solo Classic SPP sin BLE, cambia a <strong>Android Bluetooth / RawBT</strong>.
+              Si la impresora BLE está conectada, el modo <strong>Auto</strong> la usará en macOS, Windows, Linux o Android. Si no imprime o saca basura, desactiva el logo y prueba <strong>20B sin respuesta</strong>.
             </template>
           </p>
         </div>
@@ -606,11 +721,62 @@ async function sincronizarAhora(): Promise<void> {
       </div>
 
       <div
+        v-else-if="printerSettings.printMethod === 'webusb'"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-950/70 p-3"
+      >
+        <div class="space-y-0.5">
+          <p class="font-semibold text-stone-100">
+            Estado WebUSB:
+            <strong :class="usbStatus.connected ? 'text-emerald-300' : 'text-amber-300'">
+              {{ usbStatus.connected ? `Conectada (${usbStatus.deviceName})` : 'Sin seleccionar' }}
+            </strong>
+          </p>
+          <p class="text-[11px] text-stone-400">
+            <template v-if="!webUsbSupported">
+              Este navegador no soporta WebUSB. Usa Chrome/Edge en macOS, Linux, Windows o Android.
+            </template>
+            <template v-else>
+              Recomendado para impresoras USB Printer Class (0x07). Si macOS/CUPS bloquea la interfaz, libera la impresora en el sistema o usa WebSerial/Bluetooth.
+            </template>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <template v-if="!usbStatus.connected">
+            <button
+              type="button"
+              :disabled="!webUsbSupported || usbConnecting"
+              class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 hover:bg-birria-guinda/90 cursor-pointer disabled:opacity-50"
+              @click="handleConectarUsb(false)"
+            >
+              <span>{{ usbConnecting ? 'Conectando...' : 'Conectar USB' }}</span>
+            </button>
+            <button
+              v-if="webUsbSupported"
+              type="button"
+              :disabled="usbConnecting"
+              class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer disabled:opacity-50"
+              @click="handleConectarUsb(true)"
+            >
+              Mostrar todos USB
+            </button>
+          </template>
+          <button
+            v-else
+            type="button"
+            class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
+            @click="handleDesconectarUsb"
+          >
+            Desconectar USB
+          </button>
+        </div>
+      </div>
+
+      <div
         v-else-if="printerSettings.printMethod === 'rawbt'"
         class="rounded-xl border border-stone-800 bg-stone-950/70 p-3 text-[11px] text-stone-300"
       >
         <strong class="text-birria-dorado">RawBT (Recomendado para impresoras Bluetooth 58mm Classic SPP / "BlueTooth Printer"):</strong>
-        Empareja tu impresora en Ajustes → Bluetooth de Android, selecciónala en la app <strong>RawBT</strong> y presiona <em>Ticket de prueba</em>.
+        Empareja tu impresora en Ajustes → Bluetooth de Android, selecciónala en la app <strong>RawBT</strong> y presiona <em>Ticket de prueba (solo texto)</em>.
         <span v-if="!androidDevice" class="text-amber-300"> (Este método está diseñado para Chrome en Android.)</span>
       </div>
 
@@ -618,7 +784,7 @@ async function sincronizarAhora(): Promise<void> {
         v-else-if="printerSettings.printMethod === 'webserial' && !webSerialSupported"
         class="rounded-xl border border-amber-800/60 bg-amber-950/40 p-3 text-[11px] text-amber-200"
       >
-        WebSerial solo está disponible en Chrome/Edge de escritorio por USB. En Android usa <strong>RawBT</strong> o <strong>Bluetooth Directo (BLE)</strong>.
+        WebSerial solo está disponible en Chrome/Edge de escritorio. En macOS/Linux/Android prueba <strong>WebUSB</strong>, <strong>Bluetooth (BLE)</strong> o <strong>RawBT</strong>.
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -628,15 +794,28 @@ async function sincronizarAhora(): Promise<void> {
           @click="imprimirPrueba"
         >
           <Printer class="h-3.5 w-3.5 shrink-0" />
-          <span>Ticket de prueba</span>
+          <span>Ticket de prueba (solo texto)</span>
         </button>
       </div>
     </div>
 
-    <p v-if="printerError" class="flex items-start gap-2 rounded-xl border border-amber-700/60 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-200">
-      <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-      <span>{{ printerError }}</span>
-    </p>
+    <div
+      v-if="printerError"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-700/60 bg-amber-950/50 px-4 py-2.5 text-xs text-amber-200"
+    >
+      <span class="flex items-start gap-2">
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <span>{{ printerError }}</span>
+      </span>
+      <button
+        v-if="lastFailedTicket"
+        type="button"
+        class="min-h-8 shrink-0 rounded-lg border border-amber-400/60 bg-amber-900/60 px-2.5 text-xs font-semibold text-amber-100 hover:bg-amber-800/70 cursor-pointer"
+        @click="imprimirFallbackHtml"
+      >
+        Imprimir por navegador (HTML)
+      </button>
+    </div>
 
     <p v-if="mensaje" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">
       {{ mensaje }}
@@ -859,7 +1038,7 @@ async function sincronizarAhora(): Promise<void> {
             Ticket {{ printerSettings.paperWidth }}
           </button>
           <button
-            v-if="webSerialSupported"
+            v-if="webUsbSupported || webSerialSupported"
             type="button"
             class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
             @click="imprimirEscPos(orden)"

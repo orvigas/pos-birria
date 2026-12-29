@@ -70,6 +70,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-053](./TKT-053-publicacion-programada-facebook.md) | Publicación Asistida y Programada de Promociones en Facebook + Historial + Fixes de UI/Landing | Fase 1.5 | En Desarrollo |
 | [TKT-054](./TKT-054-campanas-club-referidos-cupones.md) | Motor de Campañas Promocionales, Club Birriero, Referidos por WhatsApp y Cupones Digitales | Fase 1.5 | En Desarrollo |
 | [TKT-055](./TKT-055-menu-vigente-horarios-override-cache.md) | Menú Vigente Real, No-Overlap de Horarios, Override Manual de Menú e Invalidación de Caché en Vivo | Fase 1.5 | En Desarrollo |
+| [TKT-056](./TKT-056-impresion-termica-multiplataforma.md) | Impresión Térmica Multiplataforma (macOS / Windows / Linux / Android) | Fase 1 | En Desarrollo |
 
 ---
 
