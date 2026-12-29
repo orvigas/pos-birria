@@ -78,15 +78,16 @@
 
 ---
 
-## 6. Impresión Térmica (58mm / 80mm) y Bluetooth en Android
+## 6. Impresión Térmica (58mm / 80mm) y Detección Automática
 - Perfil predeterminado: **58mm** (papel angosto con avance de rasgado manual `ESC d 4`), con **logo monocromático oficial** (*Birriería El Muñeco*) y codificación española **CP850** (`á, é, í, ó, ú, ñ, ¿, ¡`). Perfil opcional: **80mm** (impresoras anchas con corte automático).
 - Métodos disponibles en el panel **Impresora** (botón **`58mm`** en la pestaña **Órdenes**):
-  1. **Auto (Bluetooth en Android / Navegador) — Predeterminado:** en Chrome Android imprime directo vía **Web Bluetooth (BLE)** sin apps externas; si la impresora aún no está vinculada abre el selector Bluetooth para elegir `"BlueTooth Printer"` y si se durmió la reconecta automáticamente antes de imprimir (en PC/Mac o navegadores sin BLE usa el diálogo del navegador).
+  1. **Auto (detecta BLE / USB / Serial / Navegador) — Predeterminado:** detecta automáticamente la impresora lista con esta prioridad: **BLE conectada en sesión → WebUSB autorizada → WebSerial autorizada → (móvil BLE) → Navegador HTML**. Una vez autorizas una impresora **USB** o **Serial** una sola vez en Chrome/Edge, el sistema la recuerda y la usa automáticamente tras recargar o reiniciar el equipo. Si un transporte directo falla, **no** hace fallback silencioso a HTML (evita caracteres basura en el papel) y muestra el botón explícito **Imprimir por navegador (HTML)**.
   2. **Bluetooth Directo (BLE):** fuerza impresión directa vía Web Bluetooth GATT en Android o Escritorio (con estado en vivo y botones **Conectar / Desconectar**).
-  3. **Android Bluetooth / RawBT (SPP):** respaldo opcional para impresoras Bluetooth Classic sin BLE mediante la app gratuita **RawBT**.
-  4. **USB Directo (WebSerial — Escritorio):** solo navegadores Chrome/Edge en PC/Mac.
-  5. **Diálogo del Navegador (HTML):** respaldo universal en cualquier dispositivo (también incluye el logo oficial del negocio).
-- Usa el botón **Ticket de prueba** en el panel de impresora para validar tu conexión antes de abrir turno. Si la impresión automática al cobrar falla (por ejemplo si se apagó o desconectó el Bluetooth), aparece un aviso con botón rápido **Reimprimir ticket** en **Catálogo**.
+  3. **USB Directo (WebUSB — macOS / Linux / Windows / Android):** para impresoras USB Printer Class (`0x07`). Usa el botón **Autorizar USB** (o **Mostrar todos USB** si no aparece). El puerto se libera limpiamente tras cada ticket, por lo que su estado se muestra como **Autorizada (lista)**.
+  4. **USB / Bluetooth Classic SPP (WebSerial — Escritorio):** para impresoras que exponen puerto serial (`/dev/cu.*`, `COMx` o `/dev/ttyUSB*`). Usa **Autorizar Serial** una sola vez.
+  5. **Android Bluetooth / RawBT (SPP + BLE):** respaldo opcional para impresoras Bluetooth Classic sin BLE mediante la app gratuita **RawBT**.
+  6. **Diálogo del Navegador (HTML):** respaldo universal en cualquier dispositivo (también incluye el logo oficial del negocio).
+- Usa el botón **Ticket de prueba (solo texto)** en el panel de impresora para validar tu conexión antes de abrir turno. Si la impresión automática al cobrar o al validar un pago falla, aparece el aviso con botón explícito **Imprimir por navegador (HTML)** en **Órdenes** (o **Reimprimir ticket** en **Catálogo**).
 
 ---
 

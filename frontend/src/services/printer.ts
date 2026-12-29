@@ -87,6 +87,35 @@ export interface WebUsbPrinterStatus {
   productId: number | null
 }
 
+export interface WebUsbAuthorizedStatus {
+  supported: boolean
+  authorized: boolean
+  deviceCount: number
+  deviceName: string | null
+}
+
+export interface WebSerialPrinterStatus {
+  supported: boolean
+  authorized: boolean
+  portCount: number
+}
+
+export interface LastPrinterHint {
+  lastMethod: 'webusb' | 'webserial' | 'bluetooth'
+  usbVendorId?: number
+  usbProductId?: number
+  usbProductName?: string
+  serialVendorId?: number
+  serialProductId?: number
+}
+
+export interface DetectedPrinter {
+  method: 'bluetooth' | 'webusb' | 'webserial' | 'html'
+  label: string
+  ready: boolean
+  usbName?: string
+}
+
 interface BleCharacteristicProperties {
   write?: boolean
   writeWithoutResponse?: boolean
@@ -138,11 +167,14 @@ interface WebSerialPort {
   open: (opts: { baudRate: number }) => Promise<void>
   writable: { getWriter: () => WebSerialWriter } | null
   close: () => Promise<void>
+  getInfo?: () => { usbVendorId?: number; usbProductId?: number }
 }
 
 interface WebSerialApi {
   getPorts?: () => Promise<WebSerialPort[]>
   requestPort: () => Promise<WebSerialPort>
+  addEventListener?: (type: 'connect' | 'disconnect', listener: (ev: Event) => void) => void
+  removeEventListener?: (type: 'connect' | 'disconnect', listener: (ev: Event) => void) => void
 }
 
 interface UsbEndpoint {
@@ -171,6 +203,7 @@ interface UsbDevice {
   vendorId?: number
   productId?: number
   productName?: string | null
+  opened?: boolean
   configuration?: UsbConfiguration | null
   open: () => Promise<void>
   close: () => Promise<void>
@@ -183,6 +216,8 @@ interface UsbDevice {
 interface WebUsbApi {
   getDevices?: () => Promise<UsbDevice[]>
   requestDevice: (options: { filters: Array<{ classCode?: number; vendorId?: number; productId?: number }> }) => Promise<UsbDevice>
+  addEventListener?: (type: 'connect' | 'disconnect', listener: (ev: Event & { device?: UsbDevice }) => void) => void
+  removeEventListener?: (type: 'connect' | 'disconnect', listener: (ev: Event & { device?: UsbDevice }) => void) => void
 }
 
 type NavigatorWithHardware = Navigator & {
@@ -235,6 +270,7 @@ const VALID_PRINT_METHODS: readonly PrintMethod[] = [
 ]
 const VALID_BLE_WRITE_MODES: readonly BleWriteMode[] = ['auto', 'without-response', 'with-response']
 const PRINTER_STORAGE_KEY = 'pos_birria_printer_settings_v1'
+const LAST_PRINTER_HINT_KEY = 'pos_birria_last_printer_hint_v1'
 const ESC = 0x1b
 const GS = 0x1d
 
@@ -373,6 +409,42 @@ export function loadPrinterSettings(): PrinterSettings {
 export function savePrinterSettings(settings: PrinterSettings): void {
   if (typeof localStorage === 'undefined') return
   localStorage.setItem(PRINTER_STORAGE_KEY, JSON.stringify({ ...settings, _v: 2 }))
+}
+
+function loadLastPrinterHint(): LastPrinterHint | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(LAST_PRINTER_HINT_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<LastPrinterHint>
+    if (
+      parsed.lastMethod !== 'webusb' &&
+      parsed.lastMethod !== 'webserial' &&
+      parsed.lastMethod !== 'bluetooth'
+    ) {
+      return null
+    }
+    return {
+      lastMethod: parsed.lastMethod,
+      usbVendorId: typeof parsed.usbVendorId === 'number' ? parsed.usbVendorId : undefined,
+      usbProductId: typeof parsed.usbProductId === 'number' ? parsed.usbProductId : undefined,
+      usbProductName: typeof parsed.usbProductName === 'string' ? parsed.usbProductName : undefined,
+      serialVendorId: typeof parsed.serialVendorId === 'number' ? parsed.serialVendorId : undefined,
+      serialProductId: typeof parsed.serialProductId === 'number' ? parsed.serialProductId : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+function saveLastPrinterHint(hint: LastPrinterHint): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const prev = loadLastPrinterHint()
+    localStorage.setItem(LAST_PRINTER_HINT_KEY, JSON.stringify({ ...(prev ?? {}), ...hint }))
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado / cuota)
+  }
 }
 
 export function escapeHtml(value: string): string {
@@ -773,6 +845,192 @@ export function getWebUsbPrinterStatus(): WebUsbPrinterStatus {
   }
 }
 
+export async function getWebUsbAuthorizedStatus(): Promise<WebUsbAuthorizedStatus> {
+  const supported = isWebUsbSupported()
+  if (!supported) {
+    return { supported: false, authorized: false, deviceCount: 0, deviceName: null }
+  }
+  const nav = navigator as NavigatorWithHardware
+  if (typeof nav.usb?.getDevices !== 'function') {
+    return { supported: true, authorized: false, deviceCount: 0, deviceName: null }
+  }
+  try {
+    const devices = await nav.usb.getDevices()
+    const best = pickBestUsbDevice(devices, loadLastPrinterHint())
+    return {
+      supported: true,
+      authorized: devices.length > 0,
+      deviceCount: devices.length,
+      deviceName: best ? (best.productName ?? 'Impresora USB') : null,
+    }
+  } catch {
+    return { supported: true, authorized: false, deviceCount: 0, deviceName: null }
+  }
+}
+
+export async function getWebSerialPrinterStatus(): Promise<WebSerialPrinterStatus> {
+  const supported = isWebSerialSupported()
+  if (!supported) {
+    return { supported: false, authorized: false, portCount: 0 }
+  }
+  const nav = navigator as NavigatorWithHardware
+  if (typeof nav.serial?.getPorts !== 'function') {
+    return { supported: true, authorized: false, portCount: 0 }
+  }
+  try {
+    const ports = await nav.serial.getPorts()
+    return { supported: true, authorized: ports.length > 0, portCount: ports.length }
+  } catch {
+    return { supported: true, authorized: false, portCount: 0 }
+  }
+}
+
+function pickBestUsbDevice(devices: UsbDevice[], hint: LastPrinterHint | null): UsbDevice | null {
+  if (devices.length === 0) return null
+  if (
+    hint &&
+    typeof hint.usbVendorId === 'number' &&
+    typeof hint.usbProductId === 'number'
+  ) {
+    const byHint = devices.find(
+      (d) => d.vendorId === hint.usbVendorId && d.productId === hint.usbProductId,
+    )
+    if (byHint) return byHint
+  }
+  const byPrinterClass = devices.find((d) =>
+    d.configuration?.interfaces?.some((iface) => {
+      const alts = iface.alternate
+        ? [iface.alternate, ...(iface.alternates ?? [])]
+        : (iface.alternates ?? [])
+      return alts.some((alt) => alt.interfaceClass === 7)
+    }),
+  )
+  if (byPrinterClass) return byPrinterClass
+  return devices.find((d) => findUsbOutEndpoint(d) !== null) ?? devices[0] ?? null
+}
+
+function pickBestSerialPort(ports: WebSerialPort[], hint: LastPrinterHint | null): WebSerialPort | null {
+  if (ports.length === 0) return null
+  if (
+    hint &&
+    typeof hint.serialVendorId === 'number' &&
+    typeof hint.serialProductId === 'number'
+  ) {
+    const byHint = ports.find((p) => {
+      const info = typeof p.getInfo === 'function' ? p.getInfo() : undefined
+      return (
+        info?.usbVendorId === hint.serialVendorId &&
+        info?.usbProductId === hint.serialProductId
+      )
+    })
+    if (byHint) return byHint
+  }
+  return ports[0] ?? null
+}
+
+export async function detectarImpresoraDisponible(): Promise<DetectedPrinter> {
+  if (connectedDevice?.gatt?.connected && connectedCharacteristic) {
+    const bleName = connectedDevice?.name ?? 'BLE'
+    return {
+      method: 'bluetooth',
+      label: `Auto: BLE conectada (${bleName})`,
+      ready: true,
+    }
+  }
+
+  if (typeof navigator !== 'undefined') {
+    const nav = navigator as NavigatorWithHardware
+    const hint = loadLastPrinterHint()
+
+    if (typeof nav.usb?.getDevices === 'function') {
+      try {
+        const devices = await nav.usb.getDevices()
+        const bestUsb = pickBestUsbDevice(devices, hint)
+        if (bestUsb) {
+          const usbName = bestUsb.productName ?? 'Impresora USB'
+          return {
+            method: 'webusb',
+            label: `Auto: USB lista (${usbName})`,
+            ready: true,
+            usbName,
+          }
+        }
+      } catch {
+        // Ignorar fallo de enumeración USB y seguir con la prioridad
+      }
+    }
+
+    if (typeof nav.serial?.getPorts === 'function') {
+      try {
+        const ports = await nav.serial.getPorts()
+        const bestPort = pickBestSerialPort(ports, hint)
+        if (bestPort) {
+          return {
+            method: 'webserial',
+            label: 'Auto: Serial lista',
+            ready: true,
+          }
+        }
+      } catch {
+        // Ignorar fallo de enumeración Serial y seguir con la prioridad
+      }
+    }
+  }
+
+  if (isMobileDevice() && isWebBluetoothSupported()) {
+    return {
+      method: 'bluetooth',
+      label: 'Auto: BLE disponible (sin conectar)',
+      ready: false,
+    }
+  }
+
+  return {
+    method: 'html',
+    label: 'Auto: Navegador HTML',
+    ready: true,
+  }
+}
+
+export function onPrinterDevicesChange(listener: () => void): () => void {
+  if (typeof navigator === 'undefined') return () => undefined
+  const nav = navigator as NavigatorWithHardware
+
+  const handleUsbConnect = (): void => {
+    listener()
+  }
+  const handleUsbDisconnect = (ev: Event & { device?: UsbDevice }): void => {
+    const disconnected = ev?.device
+    if (
+      connectedUsbDevice &&
+      disconnected &&
+      (disconnected === connectedUsbDevice ||
+        (typeof disconnected.vendorId === 'number' &&
+          typeof disconnected.productId === 'number' &&
+          disconnected.vendorId === connectedUsbDevice.vendorId &&
+          disconnected.productId === connectedUsbDevice.productId))
+    ) {
+      connectedUsbDevice = null
+    }
+    listener()
+  }
+  const handleSerialChange = (): void => {
+    listener()
+  }
+
+  nav.usb?.addEventListener?.('connect', handleUsbConnect)
+  nav.usb?.addEventListener?.('disconnect', handleUsbDisconnect)
+  nav.serial?.addEventListener?.('connect', handleSerialChange)
+  nav.serial?.addEventListener?.('disconnect', handleSerialChange)
+
+  return () => {
+    nav.usb?.removeEventListener?.('connect', handleUsbConnect)
+    nav.usb?.removeEventListener?.('disconnect', handleUsbDisconnect)
+    nav.serial?.removeEventListener?.('connect', handleSerialChange)
+    nav.serial?.removeEventListener?.('disconnect', handleSerialChange)
+  }
+}
+
 function clearCachedBluetoothConnection(): void {
   if (connectedDevice && disconnectListener && typeof connectedDevice.removeEventListener === 'function') {
     connectedDevice.removeEventListener('gattserverdisconnected', disconnectListener)
@@ -1129,6 +1387,7 @@ export async function imprimirWebBluetooth(
 
   try {
     await run
+    saveLastPrinterHint({ lastMethod: 'bluetooth' })
     return {
       ok: true,
       methodUsed: 'bluetooth',
@@ -1231,7 +1490,7 @@ export function desconectarImpresoraUsb(): void {
 export async function imprimirWebUsb(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
-  options?: { forceRequestDevice?: boolean; includeAllDevices?: boolean },
+  options?: { forceRequestDevice?: boolean; includeAllDevices?: boolean; allowPrompt?: boolean },
 ): Promise<PrintResult> {
   if (!isWebUsbSupported()) {
     return {
@@ -1242,15 +1501,37 @@ export async function imprimirWebUsb(
     }
   }
 
+  const allowPrompt = options?.allowPrompt ?? true
   const nav = navigator as NavigatorWithHardware
-  let device: UsbDevice | null = options?.forceRequestDevice ? null : connectedUsbDevice
+  const hint = loadLastPrinterHint()
+  let device: UsbDevice | null =
+    options?.forceRequestDevice || !allowPrompt ? null : connectedUsbDevice
 
   if (!device && !options?.forceRequestDevice && typeof nav.usb?.getDevices === 'function') {
     try {
       const devices = await nav.usb.getDevices()
-      device = devices.find((d) => findUsbOutEndpoint(d) !== null) ?? devices[0] ?? null
+      device = pickBestUsbDevice(devices, hint)
+      if (!allowPrompt && !device) {
+        connectedUsbDevice = null
+      }
     } catch {
       device = null
+      if (!allowPrompt) {
+        connectedUsbDevice = null
+      }
+    }
+  }
+
+  if (!device && !allowPrompt) {
+    if (connectedUsbDevice) {
+      device = connectedUsbDevice
+    } else {
+      return {
+        ok: false,
+        methodUsed: 'webusb',
+        fallbackUsed: false,
+        message: 'No hay ninguna impresora USB autorizada y lista.',
+      }
     }
   }
 
@@ -1292,7 +1573,9 @@ export async function imprimirWebUsb(
   let claimedInterface: number | null = null
 
   try {
-    await device.open()
+    if (!device.opened) {
+      await device.open()
+    }
     if (!device.configuration) {
       await device.selectConfiguration(1)
     }
@@ -1315,6 +1598,13 @@ export async function imprimirWebUsb(
       const chunk = bytes.slice(offset, offset + endpoint.packetSize)
       await device.transferOut(endpoint.endpointNumber, chunk)
     }
+
+    saveLastPrinterHint({
+      lastMethod: 'webusb',
+      usbVendorId: device.vendorId,
+      usbProductId: device.productId,
+      usbProductName: device.productName ?? undefined,
+    })
 
     return {
       ok: true,
@@ -1359,9 +1649,10 @@ export async function imprimirWebUsb(
 export async function imprimirWebSerial(
   orden: TicketOrden,
   overrideSettings?: Partial<PrinterSettings>,
-  options?: { forceRequestPort?: boolean },
+  options?: { forceRequestPort?: boolean; allowPrompt?: boolean },
 ): Promise<PrintResult> {
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
+  const allowPrompt = options?.allowPrompt ?? true
   const nav = navigator as NavigatorWithHardware
   if (!nav.serial || typeof nav.serial.requestPort !== 'function') {
     return {
@@ -1372,13 +1663,23 @@ export async function imprimirWebSerial(
     }
   }
 
+  const hint = loadLastPrinterHint()
   let port: WebSerialPort | null = null
   if (!options?.forceRequestPort && typeof nav.serial.getPorts === 'function') {
     try {
       const ports = await nav.serial.getPorts()
-      port = ports[0] ?? null
+      port = pickBestSerialPort(ports, hint)
     } catch {
       port = null
+    }
+  }
+
+  if (!port && !allowPrompt) {
+    return {
+      ok: false,
+      methodUsed: 'webserial',
+      fallbackUsed: false,
+      message: 'No hay ningún puerto serial autorizado y listo.',
     }
   }
 
@@ -1437,6 +1738,13 @@ export async function imprimirWebSerial(
         // Lock ya liberado
       }
     }
+
+    const info = typeof port.getInfo === 'function' ? port.getInfo() : undefined
+    saveLastPrinterHint({
+      lastMethod: 'webserial',
+      serialVendorId: info?.usbVendorId,
+      serialProductId: info?.usbProductId,
+    })
 
     return {
       ok: true,
@@ -1614,9 +1922,15 @@ export async function imprimirTicket(
   const settings: PrinterSettings = { ...loadPrinterSettings(), ...overrideSettings }
 
   if (settings.printMethod === 'auto') {
-    const bleAlreadyConnected = Boolean(connectedDevice?.gatt?.connected && connectedCharacteristic)
-    if (bleAlreadyConnected || (isMobileDevice() && isWebBluetoothSupported())) {
+    const detected = await detectarImpresoraDisponible()
+    if (detected.method === 'bluetooth') {
       return imprimirWebBluetooth(orden, settings, { chunkDelayMs: options?.bleChunkDelayMs })
+    }
+    if (detected.method === 'webusb') {
+      return imprimirWebUsb(orden, settings, { allowPrompt: false })
+    }
+    if (detected.method === 'webserial') {
+      return imprimirWebSerial(orden, settings, { allowPrompt: false })
     }
     const htmlOk = imprimirTicketHtml(orden, settings)
     return {
