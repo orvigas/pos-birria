@@ -51,6 +51,7 @@ class MarketingCuponesApiTest extends TestCase
     {
         parent::setUp();
 
+        config()->set('pos.sembrar_catalogo', true);
         $this->seed(DatabaseSeeder::class);
 
         $this->admin = Usuario::factory()->create([
