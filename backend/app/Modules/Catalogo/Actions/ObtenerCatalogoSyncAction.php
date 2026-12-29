@@ -14,12 +14,17 @@ use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Services\ResolverMenuVigenteService;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 
 final readonly class ObtenerCatalogoSyncAction
 {
+    public function __construct(
+        private ResolverMenuVigenteService $menuVigente,
+    ) {}
+
     /** @return array<string, mixed> */
     public function execute(?CarbonInterface $since = null): array
     {
@@ -30,11 +35,44 @@ final readonly class ObtenerCatalogoSyncAction
 
             /** @var array<string, mixed> $snapshot */
             $snapshot = Cache::remember($cacheKey, now()->addMinutes(10), fn (): array => $this->buildPayload($version, null));
-
-            return $snapshot;
+        } else {
+            $snapshot = $this->buildPayload($version, $since);
         }
 
-        return $this->buildPayload($version, $since);
+        $resuelto = $this->menuVigente->resolver();
+        $horarioVigenteId = $resuelto['horario_id'];
+
+        $snapshot['catalogo_version'] = $version;
+        $snapshot['menu_vigente_ids'] = $resuelto['menu_ids'];
+        $snapshot['horario_vigente_id'] = $horarioVigenteId;
+        $snapshot['override_activo'] = $resuelto['override'] !== null;
+
+        if (isset($snapshot['horarios']) && is_array($snapshot['horarios'])) {
+            /** @var list<array<string, mixed>> $horarios */
+            $horarios = [];
+            foreach ($snapshot['horarios'] as $h) {
+                if (! is_array($h)) {
+                    continue;
+                }
+                $hId = is_numeric($h['id'] ?? null) ? (int) $h['id'] : 0;
+                $h['es_vigente_ahora'] = $horarioVigenteId !== null && $hId === $horarioVigenteId;
+                $horarios[] = $h;
+            }
+
+            usort($horarios, static function (array $a, array $b): int {
+                $aVig = (bool) ($a['es_vigente_ahora'] ?? false) ? 0 : 1;
+                $bVig = (bool) ($b['es_vigente_ahora'] ?? false) ? 0 : 1;
+                if ($aVig !== $bVig) {
+                    return $aVig <=> $bVig;
+                }
+
+                return strcmp((string) ($a['nombre'] ?? ''), (string) ($b['nombre'] ?? ''));
+            });
+
+            $snapshot['horarios'] = $horarios;
+        }
+
+        return $snapshot;
     }
 
     /** @return array<string, mixed> */

@@ -69,6 +69,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-052](./TKT-052-facebook-feed-meta-publicacion.md) | Integración con Facebook / Meta Graph API v26.0, Publicación desde POS y Redes Sociales en Landing | Fase 1.5 | Publicado (`v1.18.0`) |
 | [TKT-053](./TKT-053-publicacion-programada-facebook.md) | Publicación Asistida y Programada de Promociones en Facebook + Historial + Fixes de UI/Landing | Fase 1.5 | En Desarrollo |
 | [TKT-054](./TKT-054-campanas-club-referidos-cupones.md) | Motor de Campañas Promocionales, Club Birriero, Referidos por WhatsApp y Cupones Digitales | Fase 1.5 | En Desarrollo |
+| [TKT-055](./TKT-055-menu-vigente-horarios-override-cache.md) | Menú Vigente Real, No-Overlap de Horarios, Override Manual de Menú e Invalidación de Caché en Vivo | Fase 1.5 | En Desarrollo |
 
 ---
 

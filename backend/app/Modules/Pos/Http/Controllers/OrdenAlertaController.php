@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Pos\Http\Controllers;
 
+use App\Modules\Catalogo\Services\ResolverMenuVigenteService;
+use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenComprobantePago;
@@ -19,6 +21,10 @@ use Illuminate\Http\Response;
 
 final readonly class OrdenAlertaController
 {
+    public function __construct(
+        private ResolverMenuVigenteService $menuVigente,
+    ) {}
+
     public function __invoke(Request $request): JsonResponse|Response
     {
         /** @var Usuario $usuario */
@@ -38,9 +44,14 @@ final readonly class OrdenAlertaController
         /** @var ?TurnoCaja $turno */
         $turno = $turnoQuery->orderByDesc('id')->first();
         $handoffVersion = PosAlertVersion::currentHandoff();
+        $catalogoVersion = CatalogoCacheVersion::current();
+        $resueltoMenu = $this->menuVigente->resolver();
+        $menuVigenteIds = $resueltoMenu['menu_ids'];
+        $menuKey = implode(',', $menuVigenteIds);
+        $turnoHorarioId = $turno?->horario_id;
 
         if ($turno === null) {
-            $etag = "W/\"wa-none-h{$handoffVersion}\"";
+            $etag = "W/\"wa-none-h{$handoffVersion}-c{$catalogoVersion}-m{$menuKey}-th0\"";
             $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
             if ($this->etagMatches($request, $etag)) {
                 return response('', 304)->withHeaders($headers);
@@ -51,6 +62,9 @@ final readonly class OrdenAlertaController
             return response()->json([
                 'data' => [
                     'turno_caja_id' => null,
+                    'turno_horario_id' => null,
+                    'catalogo_version' => $catalogoVersion,
+                    'menu_vigente_ids' => $menuVigenteIds,
                     'pendientes_whatsapp' => 0,
                     'pendientes_pago_whatsapp' => 0,
                     'esperando_comprobante_whatsapp' => 0,
@@ -64,7 +78,7 @@ final readonly class OrdenAlertaController
         }
 
         $version = PosAlertVersion::current($turno->id);
-        $etag = "W/\"wa-t{$turno->id}-v{$version}-h{$handoffVersion}\"";
+        $etag = "W/\"wa-t{$turno->id}-v{$version}-h{$handoffVersion}-c{$catalogoVersion}-m{$menuKey}-th{$turnoHorarioId}\"";
         $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
 
         if ($this->etagMatches($request, $etag)) {
@@ -114,6 +128,9 @@ final readonly class OrdenAlertaController
         return response()->json([
             'data' => [
                 'turno_caja_id' => $turno->id,
+                'turno_horario_id' => $turnoHorarioId,
+                'catalogo_version' => $catalogoVersion,
+                'menu_vigente_ids' => $menuVigenteIds,
                 'pendientes_whatsapp' => $totalPendientes,
                 'pendientes_pago_whatsapp' => $pendientesPago,
                 'esperando_comprobante_whatsapp' => $esperandoComprobante,

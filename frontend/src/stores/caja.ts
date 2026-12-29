@@ -9,6 +9,9 @@ export interface HorarioItem {
   nombre: string
   hora_inicio: string
   hora_fin: string
+  dias?: number[]
+  menu_ids?: number[]
+  es_vigente_ahora?: boolean
 }
 
 export interface CajaMovimientoItem {

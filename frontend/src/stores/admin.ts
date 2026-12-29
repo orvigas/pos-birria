@@ -71,6 +71,22 @@ export interface AdminHorario {
   hora_fin: string
   activo: boolean
   dias: number[]
+  menu_ids?: number[]
+  es_vigente_ahora?: boolean
+}
+
+export interface MenuOverrideEstado {
+  modo: 'auto' | 'manual'
+  menu_vigente_ids: number[]
+  horario_vigente_id: number | null
+  override: {
+    modo: 'manual'
+    menu_id: number
+    expira_en: string | null
+    usuario_id: number | null
+    actualizado_en: string
+  } | null
+  catalogo_version: number
 }
 
 export interface AdminHorarioExcepcion {
@@ -102,6 +118,7 @@ export interface HorarioPayload {
   hora_fin: string
   activo?: boolean
   dias: number[]
+  menu_ids?: number[]
 }
 
 export const useAdminStore = defineStore('admin', () => {
@@ -112,6 +129,7 @@ export const useAdminStore = defineStore('admin', () => {
   const usuarios = ref<AdminUsuario[]>([])
   const horarios = ref<AdminHorario[]>([])
   const horarioExcepciones = ref<AdminHorarioExcepcion[]>([])
+  const menuOverride = ref<MenuOverrideEstado | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -457,6 +475,76 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
+  async function cargarMenuOverride(): Promise<void> {
+    if (!auth.token) return
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: MenuOverrideEstado }>('/admin/catalogo/menu-override', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      menuOverride.value = res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error consultando el menú vigente.'
+    }
+  }
+
+  async function guardarMenuOverride(payload: {
+    modo: 'auto' | 'manual'
+    menu_id?: number | null
+    expira_en?: string | null
+  }): Promise<MenuOverrideEstado | null> {
+    if (!auth.token) return null
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: MenuOverrideEstado }>('/admin/catalogo/menu-override', {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: payload,
+      })
+      menuOverride.value = res.data
+      await catalogo.sincronizarCatalogo()
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo actualizar el override de menú.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function invalidarCacheCatalogo(): Promise<{
+    catalogo_version: number
+    menu_vigente_ids: number[]
+    override: MenuOverrideEstado['override']
+  } | null> {
+    if (!auth.token) return null
+    loading.value = true
+    error.value = null
+    try {
+      const res = await apiFetch<{
+        data: {
+          catalogo_version: number
+          menu_vigente_ids: number[]
+          override: MenuOverrideEstado['override']
+        }
+      }>('/admin/catalogo/cache/invalidar', {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      await Promise.all([cargarMenuOverride(), catalogo.sincronizarCatalogo()])
+      return res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo invalidar la caché.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     reglasUpsell,
     conversionUpsell,
@@ -467,6 +555,7 @@ export const useAdminStore = defineStore('admin', () => {
     usuarios,
     horarios,
     horarioExcepciones,
+    menuOverride,
     loading,
     error,
     cargarProductos,
@@ -483,5 +572,8 @@ export const useAdminStore = defineStore('admin', () => {
     cargarHorarioExcepciones,
     guardarHorarioExcepcion,
     eliminarHorarioExcepcion,
+    cargarMenuOverride,
+    guardarMenuOverride,
+    invalidarCacheCatalogo,
   }
 })
