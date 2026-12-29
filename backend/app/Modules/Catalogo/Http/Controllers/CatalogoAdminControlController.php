@@ -55,8 +55,8 @@ final readonly class CatalogoAdminControlController
         if ($validated['modo'] === 'auto') {
             $this->menuVigente->limpiarOverride($usuario?->id);
         } else {
-            $expiraEn = isset($validated['expira_en']) && is_string($validated['expira_en']) && $validated['expira_en'] !== ''
-                ? CarbonImmutable::parse($validated['expira_en'])->setTimezone(ResolverMenuVigenteService::TZ)
+            $expiraEn = isset($validated['expira_en']) && $validated['expira_en'] !== ''
+                ? CarbonImmutable::parse((string) $validated['expira_en'])->setTimezone(ResolverMenuVigenteService::TZ)
                 : null;
 
             $this->menuVigente->establecerOverride(

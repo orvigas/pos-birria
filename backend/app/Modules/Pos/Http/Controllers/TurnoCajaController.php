@@ -248,12 +248,12 @@ final readonly class TurnoCajaController
         $turno->update(['horario_id' => $horarioNuevoId]);
         $turno->load(['terminal', 'horario', 'movimientos']);
 
-        /** @var ?Usuario $usuario */
+        /** @var Usuario $usuario */
         $usuario = $request->user();
         $ctx = $auditContext->resolve();
         AuditLog::query()->create([
             'correlation_id' => $ctx['correlation_id'],
-            'usuario_id' => $usuario?->id ?? $ctx['usuario_id'],
+            'usuario_id' => $usuario->id,
             'rol_snapshot' => $ctx['rol_snapshot'],
             'terminal_id' => $turno->terminal_id,
             'modulo' => 'pos',

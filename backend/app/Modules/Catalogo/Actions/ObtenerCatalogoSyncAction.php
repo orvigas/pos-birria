@@ -69,7 +69,7 @@ final readonly class ObtenerCatalogoSyncAction
                 return strcmp((string) ($a['nombre'] ?? ''), (string) ($b['nombre'] ?? ''));
             });
 
-            $snapshot['horarios'] = array_values($horarios);
+            $snapshot['horarios'] = $horarios;
         }
 
         return $snapshot;

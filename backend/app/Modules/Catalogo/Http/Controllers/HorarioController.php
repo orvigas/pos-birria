@@ -62,8 +62,8 @@ final readonly class HorarioController
         }
 
         usort($horariosConVigencia, static function (array $a, array $b): int {
-            $aVig = (bool) ($a['es_vigente_ahora'] ?? false) ? 0 : 1;
-            $bVig = (bool) ($b['es_vigente_ahora'] ?? false) ? 0 : 1;
+            $aVig = (bool) $a['es_vigente_ahora'] ? 0 : 1;
+            $bVig = (bool) $b['es_vigente_ahora'] ? 0 : 1;
             if ($aVig !== $bVig) {
                 return $aVig <=> $bVig;
             }
@@ -71,7 +71,7 @@ final readonly class HorarioController
             return strcmp((string) ($a['nombre'] ?? ''), (string) ($b['nombre'] ?? ''));
         });
 
-        $payload = ['data' => array_values($horariosConVigencia)];
+        $payload = ['data' => $horariosConVigencia];
         $hash = substr(sha1((string) json_encode($payload)), 0, 16);
         $etag = "v{$version}-{$hash}";
 
