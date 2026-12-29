@@ -140,20 +140,25 @@ export const useAdminStore = defineStore('admin', () => {
     precio_base_mxn: string
     categoria_ids?: number[]
     menu_ids?: number[]
-  }): Promise<void> {
-    if (!auth.token) return
+  }): Promise<AdminProducto | null> {
+    if (!auth.token) return null
     loading.value = true
     error.value = null
     try {
       const url = payload.id ? `/catalogo/productos/${payload.id}` : '/catalogo/productos'
       const method = payload.id ? 'PUT' : 'POST'
-      await apiFetch(url, {
+      const res = await apiFetch<{ data?: AdminProducto }>(url, {
         method,
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
         body: payload,
       })
       await Promise.all([cargarProductos(), catalogo.sincronizarCatalogo()])
+      const savedId = res?.data?.id ?? payload.id
+      if (savedId) {
+        return productos.value.find((p) => p.id === savedId) ?? res?.data ?? null
+      }
+      return res?.data ?? null
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error guardando producto.'
       throw err

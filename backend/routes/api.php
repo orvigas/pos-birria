@@ -226,6 +226,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('admin/facebook')->middleware('can:catalogo.gestionar')->name('api.v1.admin.facebook.')->group(function (): void {
             Route::get('/estado', [FacebookAdminController::class, 'estado'])->name('estado');
+            Route::get('/publicaciones', [FacebookAdminController::class, 'publicaciones'])->name('publicaciones');
             Route::post('/publicar', [FacebookAdminController::class, 'publicar'])->name('publicar');
         });
 

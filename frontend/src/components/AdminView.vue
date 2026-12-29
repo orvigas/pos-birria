@@ -60,8 +60,11 @@ function abrirPublicarFacebook(p: AdminProducto | null = null): void {
   facebookModalAbierto.value = true
 }
 
-function onPublicadoFacebook(): void {
-  aviso.value = 'Publicación enviada a la página de Facebook.'
+function onPublicadoFacebook(resultado?: { estado?: string }): void {
+  aviso.value =
+    resultado?.estado === 'programada'
+      ? 'Publicación programada en la página de Facebook.'
+      : 'Publicación enviada a la página de Facebook.'
 }
 
 const ROLES_DISPONIBLES: Array<{ value: string; label: string }> = [
@@ -109,10 +112,11 @@ function limpiarProducto(): void {
   prodMenuIds.value = []
 }
 
-async function submitProducto(): Promise<void> {
+async function submitProducto(abrirFacebookDespues = false): Promise<void> {
   if (!prodNombre.value.trim() || !prodPrecio.value) return
   try {
-    await admin.guardarProducto({
+    const eraEdicion = prodId.value !== undefined
+    const guardado = await admin.guardarProducto({
       id: prodId.value,
       sku: prodSku.value.trim() || null,
       nombre: prodNombre.value.trim(),
@@ -121,8 +125,11 @@ async function submitProducto(): Promise<void> {
       ...(prodCatId.value ? { categoria_ids: [prodCatId.value] } : {}),
       ...(prodMenuIds.value.length > 0 ? { menu_ids: prodMenuIds.value } : {}),
     })
-    aviso.value = prodId.value ? 'Producto actualizado y caché sincronizada.' : 'Producto creado y caché sincronizada.'
+    aviso.value = eraEdicion ? 'Producto actualizado y caché sincronizada.' : 'Producto creado y caché sincronizada.'
     limpiarProducto()
+    if (abrirFacebookDespues && guardado) {
+      abrirPublicarFacebook(guardado)
+    }
   } catch {
     // Error en admin.error
   }
@@ -307,7 +314,7 @@ async function submitUsuario(): Promise<void> {
 
     <!-- Sub-vista Productos -->
     <div v-if="subTab === 'productos'" class="grid gap-4 lg:grid-cols-3">
-      <form class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3" @submit.prevent="submitProducto">
+      <form class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3" @submit.prevent="submitProducto(false)">
         <h3 class="text-sm font-bold text-birria-dorado">{{ prodId ? 'Editar Producto' : 'Nuevo Producto' }}</h3>
         <input v-model="prodNombre" name="prod_nombre" required placeholder="Nombre del producto" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
         <textarea v-model="prodDescripcion" name="prod_descripcion" rows="2" placeholder="Descripción para menú público (opcional)" class="w-full rounded-xl border border-stone-700 bg-stone-950 p-3 text-sm text-stone-100" />
@@ -324,12 +331,25 @@ async function submitUsuario(): Promise<void> {
             {{ m.nombre }}
           </label>
         </div>
-        <div class="flex gap-2">
-          <button type="submit" :disabled="admin.loading" class="min-h-11 flex-1 rounded-xl bg-birria-guinda text-xs font-bold text-amber-100 cursor-pointer">
-            {{ prodId ? 'Actualizar' : 'Crear Producto' }}
-          </button>
-          <button v-if="prodId" type="button" class="min-h-11 rounded-xl border border-stone-700 px-3 text-xs text-stone-300 cursor-pointer" @click="limpiarProducto">
-            Cancelar
+        <div class="flex flex-col gap-2">
+          <div class="flex gap-2">
+            <button type="submit" :disabled="admin.loading" class="min-h-11 flex-1 rounded-xl bg-birria-guinda text-xs font-bold text-amber-100 cursor-pointer">
+              {{ prodId ? 'Actualizar' : 'Crear Producto' }}
+            </button>
+            <button v-if="prodId" type="button" class="min-h-11 rounded-xl border border-stone-700 px-3 text-xs text-stone-300 cursor-pointer" @click="limpiarProducto">
+              Cancelar
+            </button>
+          </div>
+          <button
+            v-if="auth.hasPermission('catalogo.gestionar')"
+            type="button"
+            :disabled="admin.loading || !prodNombre.trim() || !prodPrecio"
+            data-testid="btn-guardar-y-publicar-facebook"
+            class="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-sky-500/50 bg-sky-950/60 px-3 text-xs font-bold text-sky-200 hover:bg-sky-900/70 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            @click="submitProducto(true)"
+          >
+            <Share2 class="h-3.5 w-3.5 shrink-0" />
+            <span>Guardar y Publicar en Facebook</span>
           </button>
         </div>
       </form>
@@ -419,16 +439,7 @@ async function submitUsuario(): Promise<void> {
 
       <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3 overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-stone-100">Catálogo Activo</h3>
-          <button
-            v-if="auth.hasPermission('catalogo.gestionar')"
-            type="button"
-            class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-500/50 bg-sky-950/60 px-3 text-xs font-bold text-sky-200 hover:bg-sky-900/70 cursor-pointer"
-            @click="abrirPublicarFacebook(null)"
-          >
-            <Share2 class="h-3.5 w-3.5 shrink-0" />
-            <span>Publicar en Facebook</span>
-          </button>
+          <h3 class="text-sm font-bold text-stone-100">Usuarios Registrados</h3>
         </div>
         <table class="w-full text-left text-xs">
           <thead class="border-b border-stone-800 text-stone-400">

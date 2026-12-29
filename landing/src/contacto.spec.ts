@@ -65,6 +65,27 @@ describe('contacto de la landing desde Configuración', () => {
     expect(contacto.instagramUrl).toBeNull()
   })
 
+  it('construye facebookReviewsUrl con sk=reviews para URLs profile.php', () => {
+    const conId = leerContacto({
+      'negocio.facebook_url': 'https://www.facebook.com/profile.php?id=61597090954763',
+    })
+    expect(conId.facebookReviewsUrl).toBe(
+      'https://www.facebook.com/profile.php?id=61597090954763&sk=reviews',
+    )
+
+    const sinQuery = leerContacto({
+      'negocio.facebook_url': 'https://www.facebook.com/profile.php',
+    })
+    expect(sinQuery.facebookReviewsUrl).toBe(
+      'https://www.facebook.com/profile.php?sk=reviews',
+    )
+
+    const corta = leerContacto({
+      'negocio.facebook_url': 'https://www.facebook.com/birriaelmuneco',
+    })
+    expect(corta.facebookReviewsUrl).toBe('https://www.facebook.com/birriaelmuneco/reviews')
+  })
+
   it('deja solo dígitos en los enlaces aunque se capturen con formato', () => {
     const contacto = leerContacto({
       'negocio.telefono_bot': '+52 735-278-2306',

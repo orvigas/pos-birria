@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  DISCLAIMER_META,
   armarMensajeProducto,
   esUrlHttpsValida,
   obtenerEstadoFacebook,
+  obtenerPublicacionesFacebook,
   publicarEnFacebook,
   resolverImagenAbsolutaHttps,
+  validarVentanaProgramacion,
 } from './facebook'
 
 describe('facebook service', () => {
@@ -118,5 +121,78 @@ describe('facebook service', () => {
       mensaje: 'Solo texto',
       imagen_url: null,
     })
+  })
+
+  it('valida la ventana de programación (+10 min a +30 días) y envía campos opcionales', async () => {
+    const base = new Date('2026-12-29T12:00:00Z')
+    expect(validarVentanaProgramacion('invalida', base)).toContain('válida')
+    expect(validarVentanaProgramacion('2026-12-29T12:05:00Z', base)).toContain('10 minutos y 30 días')
+    expect(validarVentanaProgramacion('2027-02-01T12:00:00Z', base)).toContain('10 minutos y 30 días')
+    expect(validarVentanaProgramacion('2026-12-29T14:00:00Z', base)).toBeNull()
+    expect(DISCLAIMER_META).toContain('Facebook/Meta')
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              id: '555_1',
+              permalink_url: 'https://www.facebook.com/555_1',
+              con_imagen: false,
+              estado: 'programada',
+              programado_para: '2026-12-29T14:00:00Z',
+              publicacion_id: 10,
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 10,
+                producto_id: 24,
+                producto_nombre: 'Dúo Birriero',
+                usuario_id: 1,
+                usuario_nombre: 'Admin',
+                mensaje: 'Promo',
+                imagen_url: null,
+                estado: 'programada',
+                programado_para: '2026-12-29T14:00:00Z',
+                fb_post_id: '555_1',
+                permalink_url: 'https://www.facebook.com/555_1',
+                con_imagen: false,
+                error_mensaje: null,
+                publicado_en: null,
+                created_at: '2026-12-29T12:00:00Z',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+
+    await publicarEnFacebook('tok-1', {
+      mensaje: 'Promo programada',
+      producto_id: 24,
+      programar_para: '2026-12-29T14:00:00Z',
+      encolar: true,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] ?? []
+    expect(JSON.parse(String(init?.body))).toEqual({
+      mensaje: 'Promo programada',
+      imagen_url: null,
+      producto_id: 24,
+      programar_para: '2026-12-29T14:00:00Z',
+      encolar: true,
+    })
+
+    const historial = await obtenerPublicacionesFacebook('tok-1')
+    expect(historial).toHaveLength(1)
+    expect(historial[0]?.estado).toBe('programada')
   })
 })
