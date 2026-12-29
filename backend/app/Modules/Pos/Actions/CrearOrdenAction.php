@@ -369,7 +369,6 @@ final readonly class CrearOrdenAction
             $cuponCodigo = isset($data['cupon_codigo']) ? trim($data['cupon_codigo']) : '';
             $cuponReservado = null;
 
-            /** @var numeric-string $descuento */
             if ($cuponCodigo !== '') {
                 $validacionCupon = $this->cuponService->validarParaOrden(
                     codigo: $cuponCodigo,
@@ -405,6 +404,7 @@ final readonly class CrearOrdenAction
                 // El descuento de cupón siempre se calcula en el servidor.
                 $descuento = $precioRegalo;
             } else {
+                /** @var numeric-string $descuento */
                 $descuento = isset($data['descuento_mxn']) && $data['descuento_mxn'] !== ''
                     ? bcadd((string) $data['descuento_mxn'], '0', 2)
                     : '0.00';
