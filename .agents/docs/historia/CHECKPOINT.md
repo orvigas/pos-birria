@@ -1,7 +1,7 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2026-12-28
-- **En producción (`main`):** `v1.20.0` (en `develop` preparando `v1.21.0` con `TKT-056` impresión térmica multiplataforma)
+- **En producción (`main`):** `v1.21.0` (en `develop` preparando `v1.22.0` con `TKT-057` autodetección de impresora térmica)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 

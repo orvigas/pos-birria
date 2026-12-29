@@ -155,9 +155,10 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
     ],
     steps: [
       'Ve a la pestaña Órdenes y toca el botón de impresora (58mm/80mm) arriba a la derecha.',
-      'En Bluetooth (BLE), el modo "Auto" usa la impresora conectada en cualquier plataforma (macOS, Windows, Linux o Android). Si no imprime o saca caracteres raros, desactiva "Imprimir logo (GS v 0)" y cambia "Modo / Chunk BLE" a "20B sin respuesta".',
-      'Por cable USB en macOS/Linux/Android usa "USB Directo (WebUSB)". Si macOS/CUPS bloquea la interfaz (SecurityError/NetworkError), libera la impresora en el sistema o prueba WebSerial / Bluetooth.',
-      'Si tu impresora USB o Bluetooth Classic expone un puerto serial (/dev/cu.*, COMx o /dev/ttyUSB*), usa "USB / Bluetooth Classic SPP (WebSerial)". No hará fallback silencioso a HTML para evitar metros de caracteres basura.',
+      'El modo "Auto (detecta BLE / USB / Serial / Navegador)" revisa en orden: 1) Bluetooth BLE conectado en sesión, 2) WebUSB autorizada, 3) WebSerial autorizada, 4) móvil BLE y 5) Navegador HTML. Una vez autorizada una impresora USB o Serial una sola vez, se detecta automáticamente tras recargar.',
+      'En Bluetooth (BLE), si no imprime o saca caracteres raros, desactiva "Imprimir logo (GS v 0)" y cambia "Modo / Chunk BLE" a "20B sin respuesta".',
+      'Por cable USB en macOS/Linux/Android usa "Autorizar USB" (WebUSB). Si macOS/CUPS bloquea la interfaz (SecurityError/NetworkError), libera la impresora en el sistema o prueba WebSerial / Bluetooth.',
+      'Si tu impresora USB o Bluetooth Classic expone un puerto serial (/dev/cu.*, COMx o /dev/ttyUSB*), usa "Autorizar Serial" (WebSerial). El modo Auto nunca hace fallback silencioso a HTML para evitar metros de caracteres basura.',
       'En Android con impresoras Classic SPP sin BLE, usa "Android Bluetooth / RawBT (SPP + BLE)".',
       'Presiona "Ticket de prueba (solo texto)" para diagnosticar tu conexión antes de activar "Imprimir al cobrar". Si falla un método directo, usa el botón explícito "Imprimir por navegador (HTML)".',
     ],
