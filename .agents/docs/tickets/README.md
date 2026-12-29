@@ -67,6 +67,8 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-050](./TKT-050-consolidacion-molotes-promos-landing.md) | Consolidación de Migraciones, Catálogo de Molotes, Promociones y Logo en Landing | Fase 1.5 | Publicado (`v1.16.0`) |
 | [TKT-051](./TKT-051-upsell-combos-rentabilidad.md) | Rentabilidad en Combo #25 y Reglas de Upselling para Combos sin Bebida | Fase 1.5 | Publicado (`v1.17.0`) |
 | [TKT-052](./TKT-052-facebook-feed-meta-publicacion.md) | Integración con Facebook / Meta Graph API v26.0, Publicación desde POS y Redes Sociales en Landing | Fase 1.5 | Publicado (`v1.18.0`) |
+| [TKT-053](./TKT-053-publicacion-programada-facebook.md) | Publicación Asistida y Programada de Promociones en Facebook + Historial + Fixes de UI/Landing | Fase 1.5 | En Desarrollo |
+| [TKT-054](./TKT-054-campanas-club-referidos-cupones.md) | Motor de Campañas Promocionales, Club Birriero, Referidos por WhatsApp y Cupones Digitales | Fase 1.5 | En Desarrollo |
 
 ---
 

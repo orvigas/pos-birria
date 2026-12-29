@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { posDb, type PendingSaleRecord } from '../db/dexie'
 import { apiFetch, apiFetchConditional } from '../services/api'
+import { validarCuponPos, type CuponValidado } from '../services/marketing'
 import type { TicketOrden } from '../services/printer'
 import { useAuthStore } from './auth'
 
@@ -170,6 +171,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   const mesaId = ref<number | null>(null)
   const referenciaCliente = ref('')
   const descuentoMxn = ref('0.00')
+  const cuponCodigo = ref('')
+  const cuponAplicado = ref<CuponValidado | null>(null)
+  const cuponError = ref<string | null>(null)
+  const validandoCupon = ref(false)
   const notas = ref('')
 
   const ordenes = ref<OrdenDetalle[]>([])
@@ -243,6 +248,20 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     } else {
       target.cantidad = nueva
     }
+
+    if (carrito.value.length === 0) {
+      quitarCupon()
+      return
+    }
+
+    if (cuponAplicado.value !== null) {
+      const minimoCentavos = pesosACentavos(cuponAplicado.value.consumo_minimo_mxn)
+      if (totalesCarrito.value.subtotalCentavos < minimoCentavos) {
+        const minTexto = cuponAplicado.value.consumo_minimo_mxn
+        quitarCupon()
+        cuponError.value = `El subtotal bajó del mínimo de $${minTexto} MXN. Cupón removido.`
+      }
+    }
   }
 
   function limpiarCarrito(): void {
@@ -250,7 +269,49 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     mesaId.value = null
     referenciaCliente.value = ''
     descuentoMxn.value = '0.00'
+    cuponCodigo.value = ''
+    cuponAplicado.value = null
+    cuponError.value = null
     notas.value = ''
+  }
+
+  function quitarCupon(): void {
+    cuponCodigo.value = ''
+    cuponAplicado.value = null
+    cuponError.value = null
+  }
+
+  async function aplicarCupon(codigoRaw: string): Promise<CuponValidado> {
+    if (!navigator.onLine) {
+      const msg = 'Los cupones requieren conexión a internet.'
+      cuponError.value = msg
+      throw new Error(msg)
+    }
+    if (!auth.token) {
+      throw new Error('Sesión no iniciada.')
+    }
+    const codigo = codigoRaw.trim().toUpperCase()
+    if (!codigo) {
+      const msg = 'Ingresa un código de cupón.'
+      cuponError.value = msg
+      throw new Error(msg)
+    }
+
+    validandoCupon.value = true
+    cuponError.value = null
+    try {
+      const subtotal = centavosAPesos(totalesCarrito.value.subtotalCentavos)
+      const validado = await validarCuponPos(auth.token, codigo, subtotal, auth.terminal?.id ?? null)
+      cuponCodigo.value = validado.codigo
+      cuponAplicado.value = validado
+      return validado
+    } catch (err) {
+      cuponAplicado.value = null
+      cuponError.value = err instanceof Error ? err.message : 'No se pudo validar el cupón.'
+      throw err
+    } finally {
+      validandoCupon.value = false
+    }
   }
 
   async function enviarOrden(pagos?: PagoInput[]): Promise<{ encoladaOffline: boolean; orden: OrdenDetalle | null }> {
@@ -268,6 +329,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       mesa_id: canalActual.value?.requiere_mesa ? mesaId.value : null,
       referencia_cliente: referenciaCliente.value.trim() || null,
       descuento_mxn: centavosAPesos(totalesCarrito.value.descuentoCentavos),
+      ...(cuponAplicado.value ? { cupon_codigo: cuponAplicado.value.codigo } : {}),
       notas: notas.value.trim() || null,
       items: carrito.value.map((i) => ({
         producto_id: i.producto_id,
@@ -284,6 +346,9 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
     try {
       if (!navigator.onLine) {
+        if (cuponAplicado.value) {
+          throw new Error('Los cupones requieren conexión a internet. Quita el cupón para guardar offline.')
+        }
         throw new TypeError('Offline')
       }
       const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
@@ -298,8 +363,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       limpiarCarrito()
       return { encoladaOffline: false, orden: res.data }
     } catch (err) {
-      // Si es fallo de red / offline, encolar en Dexie pending_sales
-      if (err instanceof TypeError || !navigator.onLine) {
+    // Si es fallo de red / offline, encolar en Dexie pending_sales (solo sin cupón)
+      if (!cuponAplicado.value && (err instanceof TypeError || !navigator.onLine)) {
         const record: PendingSaleRecord = {
           clientUuid,
           payload,
@@ -512,6 +577,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     mesaId,
     referenciaCliente,
     descuentoMxn,
+    cuponCodigo,
+    cuponAplicado,
+    cuponError,
+    validandoCupon,
     notas,
     ordenes,
     pendientes,
@@ -527,6 +596,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     agregarAlCarrito,
     actualizarCantidad,
     limpiarCarrito,
+    aplicarCupon,
+    quitarCupon,
     enviarOrden,
     sincronizarPendientes,
     cargarOrdenes,

@@ -13,7 +13,9 @@ import {
   Search,
   SearchX,
   ShoppingBag,
+  Ticket,
   Trash2,
+  X,
 } from '@lucide/vue'
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
 import { useAuthStore } from '../stores/auth'
@@ -48,6 +50,22 @@ const pagoMixto = ref(false)
 const pagoMetodo2 = ref<number | null>(null)
 const pagoMonto2 = ref('')
 const pagoRef2 = ref('')
+const cuponInput = ref('')
+
+async function onAplicarCupon(): Promise<void> {
+  if (!system.isOnline || !cuponInput.value.trim()) return
+  try {
+    await ordenes.aplicarCupon(cuponInput.value)
+    cuponInput.value = ''
+  } catch {
+    // Error expuesto en ordenes.cuponError
+  }
+}
+
+function onQuitarCupon(): void {
+  cuponInput.value = ''
+  ordenes.quitarCupon()
+}
 
 onMounted(async () => {
   await Promise.all([catalogo.hidratarDesdeDexie(), ordenes.hidratarCatalogosPos()])
@@ -530,6 +548,61 @@ async function reimprimirUltimoTicket(): Promise<void> {
       </div>
 
       <div class="space-y-3 border-t border-stone-800 pt-3">
+        <!-- Cupón promocional (Exclusivamente ONLINE) -->
+        <div class="space-y-1.5 rounded-xl border border-stone-800 bg-stone-950/70 p-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 font-semibold text-stone-300">
+              <Ticket class="h-3.5 w-3.5 text-birria-dorado shrink-0" />
+              <span>Cupón promocional</span>
+            </span>
+            <span v-if="!system.isOnline" class="text-[10px] font-semibold text-amber-400">Solo online</span>
+          </div>
+
+          <div v-if="ordenes.cuponAplicado" class="flex items-center justify-between gap-2 rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-2.5 py-2">
+            <div class="min-w-0">
+              <p class="font-bold text-emerald-300">{{ ordenes.cuponAplicado.codigo }}</p>
+              <p class="truncate text-[11px] text-emerald-200/90">
+                Regalo: {{ ordenes.cuponAplicado.producto_regalo_nombre }} (−${{ ordenes.cuponAplicado.descuento_mxn }})
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Quitar cupón"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-800 text-emerald-300 hover:bg-emerald-900/50 cursor-pointer"
+              @click="onQuitarCupon"
+            >
+              <X class="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <template v-else>
+            <div class="flex gap-1.5">
+              <input
+                v-model="cuponInput"
+                type="text"
+                :disabled="!system.isOnline || ordenes.validandoCupon || ordenes.carrito.length === 0"
+                placeholder="Ej. CLUB-XXXX"
+                class="min-h-9 min-w-0 flex-1 rounded-lg border border-stone-700 bg-stone-900 px-2.5 text-xs uppercase text-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+                @keyup.enter="onAplicarCupon"
+              />
+              <button
+                type="button"
+                :disabled="!system.isOnline || ordenes.validandoCupon || !cuponInput.trim() || ordenes.carrito.length === 0"
+                class="min-h-9 rounded-lg border border-birria-ambar/70 bg-birria-guinda px-3 text-xs font-bold text-amber-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                @click="onAplicarCupon"
+              >
+                {{ ordenes.validandoCupon ? '...' : 'Aplicar' }}
+              </button>
+            </div>
+            <p v-if="!system.isOnline" class="text-[11px] text-amber-400/90">
+              Los cupones requieren conexión a internet.
+            </p>
+            <p v-else-if="ordenes.cuponError" class="text-[11px] text-red-400">
+              {{ ordenes.cuponError }}
+            </p>
+          </template>
+        </div>
+
         <div class="flex items-center justify-between text-base font-extrabold">
           <span>Total</span>
           <span class="tabular-nums text-birria-dorado">${{ totalTexto }} MXN</span>

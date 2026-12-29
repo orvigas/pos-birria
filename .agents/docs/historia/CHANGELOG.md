@@ -2,6 +2,23 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.19.0] - 2026-12-28
+
+### Added
+- (`TKT-053`) **Publicación asistida y programada en Facebook (`Meta Graph API v26.0`):**
+  - Migración aditiva `meta.publicaciones_facebook`, modelo `PublicacionFacebook`, `PublicarFacebookJob` en cola Redis (falla rápida en `422` vía `InteractsWithQueue`, reintentos solo para errores transitorios) y soporte de programación (+10 min a +30 días) con flujo oficial de 2 pasos para fotos (`temporary=true` → `attached_media` + `scheduled_publish_time` + `unpublished_content_type=SCHEDULED`).
+  - Endpoint `GET /api/v1/admin/facebook/publicaciones` para historial reciente.
+  - Botón **Guardar y Publicar en Facebook** en `AdminView.vue`, selector de fecha/hora programada, botón **Insertar disclaimer Meta** e historial colapsable en `PublicarFacebookModal.vue`.
+- (`TKT-054`) **Motor de Campañas Promocionales, Club Birriero, Referidos por WhatsApp y Cupones Digitales:**
+  - Esquema 5FN aditivo `marketing` (`campanas_promocionales`, `clientes_club`, `cupones`) con sembrado inicial idempotente (`Agua Fresca 1/2 L #19` o `Café de Olla #22` gratis, compra mínima `$100` entre semana / `$135` fin de semana).
+  - Ciclo de vida transaccional de 3 fases (`emitido → reservado → canjeado`) con bloqueo `SELECT ... FOR UPDATE`, cálculo server-side de `descuento_mxn` en `CrearOrdenAction`, confirmación en `RegistrarPagosOrdenAction`/`ValidarPagoOrdenAction` (incluye premio a referente con tope mensual) y liberación automática en `RechazarPagoOrdenAction`, `CancelarOrdenAction`, `ExpirarOrdenesWhatsappCommand` y comando `CANCELAR` de WhatsApp.
+  - Comandos ultracompactos (1 mensaje) en WhatsApp: `CLUB`, `REFERIDO` y `MIS CUPONES`.
+  - Finanzas (`GenerarResumenFinancieroAction`): expone `ventas_brutas_mxn` y `descuentos_mxn`.
+  - POS PWA: canje de cupón **exclusivamente online** en `CatalogoView.vue` / `ordenes.ts` (con limpieza automática si el carrito baja del consumo mínimo o se vacía) y nuevo panel `CampanasAdminPanel.vue` en `Admin`.
+
+### Fixed
+- (`TKT-053`) Eliminado encabezado duplicado `"Catálogo Activo"` en el tab `usuarios` de `AdminView.vue` y corregida generación de `facebookReviewsUrl` en `landing/src/contacto.ts` (`&sk=reviews` para URLs `profile.php?id=...`).
+
 ## [1.18.1] - 2026-12-28
 
 ### Changed

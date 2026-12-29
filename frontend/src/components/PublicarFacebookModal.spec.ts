@@ -110,4 +110,102 @@ describe('PublicarFacebookModal', () => {
     expect(link.exists()).toBe(true)
     expect(wrapper.emitted('publicado')).toHaveLength(1)
   })
+
+  it('inserta disclaimer Meta, programa publicación y muestra historial colapsable', async () => {
+    const futuro = new Date(Date.now() + 3 * 60 * 60 * 1000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const fechaLocal = `${futuro.getFullYear()}-${pad(futuro.getMonth() + 1)}-${pad(futuro.getDate())}T${pad(futuro.getHours())}:${pad(futuro.getMinutes())}`
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: { configurado: true, facebook_url: 'https://www.facebook.com/birriaelmuneco' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              id: '555_prog',
+              permalink_url: 'https://www.facebook.com/555_prog',
+              con_imagen: false,
+              estado: 'programada',
+              programado_para: futuro.toISOString(),
+              publicacion_id: 7,
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 7,
+                producto_id: 24,
+                producto_nombre: 'Dúo Birriero',
+                usuario_id: 1,
+                usuario_nombre: 'Admin',
+                mensaje: 'Dinámica del fin de semana',
+                imagen_url: null,
+                estado: 'programada',
+                programado_para: futuro.toISOString(),
+                fb_post_id: '555_prog',
+                permalink_url: 'https://www.facebook.com/555_prog',
+                con_imagen: false,
+                error_mensaje: null,
+                publicado_en: null,
+                created_at: new Date().toISOString(),
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+
+    const wrapper = mount(PublicarFacebookModal, {
+      props: {
+        abierto: true,
+        productos: [PRODUCTO_EJEMPLO],
+      },
+      global: {
+        stubs: { Teleport: true },
+      },
+    })
+
+    await flushPromises()
+
+    await wrapper.find('[data-testid="btn-insertar-disclaimer-meta"]').trigger('click')
+    // Segunda vez no debe duplicarlo
+    await wrapper.find('[data-testid="btn-insertar-disclaimer-meta"]').trigger('click')
+    const txt = (wrapper.find('#fb-mensaje').element as HTMLTextAreaElement).value
+    expect(txt.match(/Facebook\/Meta/g)).toHaveLength(1)
+
+    await wrapper.find('#fb-programar-toggle').setValue(true)
+    expect(wrapper.text()).toContain('Selecciona la fecha y hora')
+    expect((wrapper.find('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(true)
+
+    await wrapper.find('#fb-programar-fecha').setValue(fechaLocal)
+    expect(wrapper.find('button[type="submit"]').text()).toContain('Programar en Facebook')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Publicación programada correctamente en Facebook')
+
+    const [, init] = fetchMock.mock.calls[1] ?? []
+    const payloadEnviado = JSON.parse(String(init?.body)) as Record<string, unknown>
+    expect(typeof payloadEnviado.programar_para).toBe('string')
+
+    await wrapper.find('[data-testid="btn-toggle-historial-fb"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Dinámica del fin de semana')
+    expect(wrapper.text()).toContain('programada')
+  })
 })

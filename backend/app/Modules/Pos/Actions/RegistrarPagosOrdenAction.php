@@ -7,6 +7,7 @@ namespace App\Modules\Pos\Actions;
 use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
+use App\Modules\Marketing\Services\CuponService;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\MetodoPago;
 use App\Modules\Pos\Models\Orden;
@@ -21,6 +22,7 @@ final readonly class RegistrarPagosOrdenAction
 {
     public function __construct(
         private AuditContextResolver $contextResolver,
+        private CuponService $cuponService,
     ) {}
 
     /**
@@ -137,6 +139,8 @@ final readonly class RegistrarPagosOrdenAction
             'estado_id' => $estadoCobrada->id,
             'cobrado_en' => now(),
         ]);
+
+        $this->cuponService->confirmarCanjePorOrden($lockedOrden->id);
 
         $ctx = $this->contextResolver->resolve();
         $lockedOrden->load(['items.componentes', 'items.modificadores', 'pagos.metodoPago', 'estado', 'canalVenta', 'mesa', 'usuario']);

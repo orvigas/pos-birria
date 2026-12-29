@@ -57,8 +57,95 @@ class DatabaseSeeder extends Seeder
 
         $this->sembrarParametrosReparto();
         $this->sembrarParametrosRedesSociales();
+        $this->sembrarCampanasIniciales();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    private function sembrarCampanasIniciales(): void
+    {
+        if (! DB::getSchemaBuilder()->hasTable('marketing.campanas_promocionales')) {
+            return;
+        }
+
+        $hasAgua = DB::table('catalogo.productos')->where('id', 19)->exists();
+        $hasCafe = DB::table('catalogo.productos')->where('id', 22)->exists();
+
+        if (! $hasAgua && ! $hasCafe) {
+            return;
+        }
+
+        $now = now()->format('Y-m-d H:i:sP');
+        $campanas = [];
+
+        if ($hasAgua) {
+            $campanas[] = [
+                'codigo' => 'club-bienvenida-agua',
+                'nombre' => 'Club Birriero — Agua Fresca 1/2 L',
+                'tipo' => 'BIENVENIDA_CLUB',
+                'descripcion' => 'Regalo de bienvenida al unirse al Club Birriero vía WhatsApp (1 por número de por vida).',
+                'producto_regalo_id' => 19,
+                'consumo_minimo_entre_semana_mxn' => '100.00',
+                'consumo_minimo_fin_semana_mxn' => '135.00',
+                'vigencia_dias_cupon' => 10,
+                'tope_canjes' => null,
+                'tope_mensual_por_cliente' => 1,
+                'activo' => true,
+            ];
+            $campanas[] = [
+                'codigo' => 'referido-amigo-agua',
+                'nombre' => 'Referido Amigo — Agua Fresca 1/2 L',
+                'tipo' => 'REFERIDO_AMIGO',
+                'descripcion' => 'Regalo para amigo nuevo invitado mediante código MUNECO-XXXX.',
+                'producto_regalo_id' => 19,
+                'consumo_minimo_entre_semana_mxn' => '100.00',
+                'consumo_minimo_fin_semana_mxn' => '135.00',
+                'vigencia_dias_cupon' => 14,
+                'tope_canjes' => null,
+                'tope_mensual_por_cliente' => 1,
+                'activo' => true,
+            ];
+            $campanas[] = [
+                'codigo' => 'referido-premio-agua',
+                'nombre' => 'Premio Referente — Agua Fresca 1/2 L',
+                'tipo' => 'REFERIDO_PREMIO',
+                'descripcion' => 'Premio para quien refiere cuando el amigo nuevo paga su pedido (tope 5/mes).',
+                'producto_regalo_id' => 19,
+                'consumo_minimo_entre_semana_mxn' => '100.00',
+                'consumo_minimo_fin_semana_mxn' => '135.00',
+                'vigencia_dias_cupon' => 14,
+                'tope_canjes' => null,
+                'tope_mensual_por_cliente' => 5,
+                'activo' => true,
+            ];
+        }
+
+        if ($hasCafe) {
+            $campanas[] = [
+                'codigo' => 'dinamica-facebook-cafe',
+                'nombre' => 'Dinámica Facebook — Café de Olla',
+                'tipo' => 'DINAMICA_FACEBOOK',
+                'descripcion' => 'Cupón manual de un solo uso para ganadores de dinámicas en Facebook.',
+                'producto_regalo_id' => 22,
+                'consumo_minimo_entre_semana_mxn' => '0.00',
+                'consumo_minimo_fin_semana_mxn' => '0.00',
+                'vigencia_dias_cupon' => 14,
+                'tope_canjes' => null,
+                'tope_mensual_por_cliente' => null,
+                'activo' => true,
+            ];
+        }
+
+        foreach ($campanas as $campana) {
+            if (! DB::table('marketing.campanas_promocionales')->where('codigo', $campana['codigo'])->exists()) {
+                DB::table('marketing.campanas_promocionales')->insert([
+                    ...$campana,
+                    'canjes_realizados' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
     }
 
     private function sembrarParametrosRedesSociales(): void

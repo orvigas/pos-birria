@@ -19,6 +19,7 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\ProductoSinonimo;
 use App\Modules\Catalogo\Services\ServicioEstadoService;
 use App\Modules\Configuracion\Services\ConfiguracionService;
+use App\Modules\Marketing\Services\CuponService;
 use App\Modules\Pos\Actions\CrearOrdenAction;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
@@ -102,6 +103,7 @@ final readonly class WhatsAppConversationService
         private WhatsAppIntentClassifier $intents,
         private OpenAiCompatibleNluResolver $nluIa,
         private ServicioEstadoService $servicioEstado,
+        private CuponService $cuponService,
     ) {}
 
     /**
@@ -247,6 +249,24 @@ final readonly class WhatsAppConversationService
             $session['failed_attempts'] = 0;
             $this->sessions->save($from, $session);
             $this->client->sendText($from, $this->formatHorariosMessage());
+
+            return;
+        }
+
+        if ($lowerText === 'club') {
+            $this->handleClubCommand($from, $contactName);
+
+            return;
+        }
+
+        if ($lowerText === 'referido') {
+            $this->handleReferidoCommand($from, $contactName);
+
+            return;
+        }
+
+        if (in_array($lowerText, ['mis cupones', 'cupones'], true)) {
+            $this->handleMisCuponesCommand($from);
 
             return;
         }
@@ -1332,6 +1352,8 @@ final readonly class WhatsAppConversationService
                 'expira_en' => null,
             ]);
 
+            $this->cuponService->liberarPorOrden($locked->id);
+
             $ctx = $this->contextResolver->resolve();
             AuditLog::query()->create([
                 'correlation_id' => $ctx['correlation_id'],
@@ -2252,6 +2274,96 @@ final readonly class WhatsAppConversationService
         }
 
         return (string) $producto->precio_base_mxn;
+    }
+
+    private function handleClubCommand(string $from, string $contactName): void
+    {
+        $resultado = $this->cuponService->emitirCuponClub($from, $contactName !== '' ? $contactName : null);
+        $cupon = $resultado['cupon'];
+        $campana = $resultado['campana'];
+
+        if ($cupon === null || $campana === null) {
+            $this->client->sendText($from, 'Por el momento el *Club Birriero* no tiene promociones de bienvenida activas. Escribe *HOLA* para ver nuestro menú.');
+
+            return;
+        }
+
+        $productoNombre = $cupon->productoRegalo->nombre;
+        $minSemana = number_format((float) $campana->consumo_minimo_entre_semana_mxn, 2, '.', '');
+        $minFin = number_format((float) $campana->consumo_minimo_fin_semana_mxn, 2, '.', '');
+        $expira = $cupon->expira_en !== null
+            ? $cupon->expira_en->timezone('America/Mexico_City')->format('d/m/Y')
+            : 'sin vencimiento';
+
+        if ($resultado['ya_existia']) {
+            $estadoTexto = match ($cupon->estado) {
+                'emitido' => "disponible hasta el *{$expira}*",
+                'reservado' => 'reservado en una orden activa',
+                'canjeado' => 'ya canjeado',
+                default => $cupon->estado,
+            };
+            $this->client->sendText(
+                $from,
+                "🎉 Ya eres parte del *Club Birriero*.\n"
+                ."Tu cupón de bienvenida es *{$cupon->codigo}* ({$productoNombre}), {$estadoTexto}.\n"
+                ."Consumo mínimo: *\${$minSemana}* lun–vie / *\${$minFin}* sáb–dom.\n"
+                .'Muéstralo en caja al pagar. Para invitar amigos escribe *REFERIDO*.',
+            );
+
+            return;
+        }
+
+        $this->client->sendText(
+            $from,
+            "🎉 *¡Bienvenido al Club Birriero!*\n"
+            ."Cupón: *{$cupon->codigo}*\n"
+            ."Regalo: *{$productoNombre}*\n"
+            ."Compra mínima: *\${$minSemana}* lun–vie / *\${$minFin}* sáb–dom\n"
+            ."Vigencia: hasta el *{$expira}* (1 solo uso).\n"
+            .'Muéstralo en caja al pagar. Para ganar más regalos escribe *REFERIDO*.',
+        );
+    }
+
+    private function handleReferidoCommand(string $from, string $contactName): void
+    {
+        $cliente = $this->cuponService->obtenerOCrearCodigoReferido($from, $contactName !== '' ? $contactName : null);
+        $numeroBot = preg_replace('/\D+/', '', $this->configuracion->getString('bot.telefono_publico', $this->configuracion->getString('negocio.telefono', ''))) ?? '';
+        $textoInvitacion = rawurlencode("¡Prueba Birriería El Muñeco! Usa mi código {$cliente->codigo_referido} y pregunta por la promo de referidos:");
+        $enlace = $numeroBot !== ''
+            ? "https://wa.me/{$numeroBot}?text={$textoInvitacion}"
+            : "Código: {$cliente->codigo_referido}";
+
+        $this->client->sendText(
+            $from,
+            "🤝 *Programa Referidos Birriería El Muñeco*\n"
+            ."Tu código personal: *{$cliente->codigo_referido}*\n"
+            ."Compártelo con amigos nuevos; cuando hagan su primer pedido con consumo mínimo y lo paguen, ¡ambos ganan!\n"
+            ."Reenvía este enlace:\n{$enlace}",
+        );
+    }
+
+    private function handleMisCuponesCommand(string $from): void
+    {
+        $cupones = $this->cuponService->listarCuponesCliente($from);
+        if ($cupones->isEmpty()) {
+            $this->client->sendText(
+                $from,
+                "Aún no tienes cupones activos.\nEscribe *CLUB* para obtener tu regalo de bienvenida o *REFERIDO* para compartir tu código.",
+            );
+
+            return;
+        }
+
+        $lineas = ["🎟️ *Tus cupones activos:*"];
+        foreach ($cupones as $cupon) {
+            $expira = $cupon->expira_en !== null
+                ? $cupon->expira_en->timezone('America/Mexico_City')->format('d/m/Y')
+                : 'sin venc.';
+            $lineas[] = "• *{$cupon->codigo}* — {$cupon->productoRegalo->nombre} ({$cupon->estado}, vence {$expira})";
+        }
+        $lineas[] = 'Muéstralos en caja al pagar.';
+
+        $this->client->sendText($from, implode("\n", $lineas));
     }
 
     private function formatHorariosMessage(): string
