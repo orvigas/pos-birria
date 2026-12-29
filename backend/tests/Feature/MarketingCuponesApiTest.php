@@ -148,7 +148,7 @@ class MarketingCuponesApiTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 12, 30, 12, 0, 0, 'America/Mexico_City'));
         $this->getJson("/api/v1/pos/cupones/{$cupon->codigo}?subtotal_mxn=99.00")
             ->assertStatus(422)
-            ->assertJsonPath('code', 'CONSUMO_MINIMO_NO_ALCANZADO');
+            ->assertJsonPath('error_code', 'CONSUMO_MINIMO_NO_ALCANZADO');
 
         $this->getJson("/api/v1/pos/cupones/{$cupon->codigo}?subtotal_mxn=100.00")
             ->assertOk()
@@ -159,7 +159,7 @@ class MarketingCuponesApiTest extends TestCase
         Carbon::setTestNow(Carbon::create(2027, 1, 2, 12, 0, 0, 'America/Mexico_City'));
         $this->getJson("/api/v1/pos/cupones/{$cupon->codigo}?subtotal_mxn=120.00")
             ->assertStatus(422)
-            ->assertJsonPath('code', 'CONSUMO_MINIMO_NO_ALCANZADO');
+            ->assertJsonPath('error_code', 'CONSUMO_MINIMO_NO_ALCANZADO');
 
         $this->getJson("/api/v1/pos/cupones/{$cupon->codigo}?subtotal_mxn=135.00")
             ->assertOk()
@@ -233,7 +233,7 @@ class MarketingCuponesApiTest extends TestCase
                     ['producto_id' => $this->platillo->id, 'cantidad' => $cantidad],
                 ],
             ])->assertStatus(409)
-            ->assertJsonPath('code', 'CUPON_RESERVADO');
+            ->assertJsonPath('error_code', 'CUPON_RESERVADO');
 
         // 3. Cancelar orden libera el cupón (reservado -> emitido)
         $motivo = MotivoCancelacion::query()->firstOrFail();
@@ -334,14 +334,14 @@ class MarketingCuponesApiTest extends TestCase
         Sanctum::actingAs($this->cajero);
         $this->getJson("/api/v1/pos/cupones/{$cupon->codigo}?subtotal_mxn=100.00")
             ->assertStatus(409)
-            ->assertJsonPath('code', 'CUPON_EXPIRADO');
+            ->assertJsonPath('error_code', 'CUPON_EXPIRADO');
 
         $cupon->update(['expira_en' => Carbon::now('America/Mexico_City')->addDays(5)]);
         $campana->update(['activo' => false]);
 
         $this->getJson("/api/v1/pos/cupones/{$cupon->codigo}?subtotal_mxn=100.00")
             ->assertStatus(409)
-            ->assertJsonPath('code', 'CAMPANA_INACTIVA');
+            ->assertJsonPath('error_code', 'CAMPANA_INACTIVA');
     }
 
     public function test_expirar_orden_pendiente_pago_libera_cupon_reservado(): void
