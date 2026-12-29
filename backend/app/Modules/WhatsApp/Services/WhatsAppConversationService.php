@@ -2248,19 +2248,32 @@ final readonly class WhatsAppConversationService
                     ->with(['categorias:id,nombre,orden_display', 'modificadores' => static fn ($m) => $m->where('activo', true)]),
             ]);
 
-        $resuelto = $this->menuVigente->resolver();
-        if ($resuelto['menu_ids'] !== []) {
-            $vigentes = $baseQuery()->whereIn('id', $resuelto['menu_ids'])->get();
-            if ($vigentes->isNotEmpty()) {
-                return $vigentes;
+        // 1. Override manual activo
+        $override = $this->menuVigente->obtenerOverride();
+        if ($override !== null) {
+            $overrideMenus = $baseQuery()->where('id', $override['menu_id'])->get();
+            if ($overrideMenus->isNotEmpty()) {
+                return $overrideMenus;
             }
         }
 
-        // Decisión A2: fuera de ventana, mostrar próximo menú disponible con aviso de horario
-        if ($resuelto['proximo_menu_ids'] !== []) {
-            $proximos = $baseQuery()->whereIn('id', $resuelto['proximo_menu_ids'])->get();
-            if ($proximos->isNotEmpty()) {
-                return $proximos;
+        // 2. Turno abierto con horario asignado
+        $openShift = $this->resolveOpenShift();
+        if ($openShift !== null && $openShift->horario_id > 0) {
+            $shiftMenus = $baseQuery()
+                ->whereHas('horarios', static fn ($q) => $q->where('catalogo.horarios.id', $openShift->horario_id))
+                ->get();
+            if ($shiftMenus->isNotEmpty()) {
+                return $shiftMenus;
+            }
+        }
+
+        // 3. Fallback sin turno abierto (o sin menús vinculados al turno): reloj automático
+        $vigentes = $this->menuVigente->menusVigentes();
+        if ($vigentes->isNotEmpty()) {
+            $loaded = $baseQuery()->whereIn('id', $vigentes->pluck('id')->all())->get();
+            if ($loaded->isNotEmpty()) {
+                return $loaded;
             }
         }
 
@@ -2439,17 +2452,20 @@ final readonly class WhatsAppConversationService
                 ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
         }
 
-        $resuelto = $this->menuVigente->resolver();
-        $horarioVigente = $resuelto['horario'];
+        $horarioVigente = $openShift->horario;
         if ($horarioVigente === null) {
-            $proximo = $resuelto['proximo_horario'];
-            $proximoInfo = $proximo !== null
-                ? " Nuestro próximo servicio es *{$proximo->nombre}* (".substr((string) $proximo->hora_inicio, 0, 5).' – '.substr((string) $proximo->hora_fin, 0, 5).').'
-                : '';
+            $resuelto = $this->menuVigente->resolver();
+            $horarioVigente = $resuelto['horario'];
+            if ($horarioVigente === null) {
+                $proximo = $resuelto['proximo_horario'];
+                $proximoInfo = $proximo !== null
+                    ? " Nuestro próximo servicio es *{$proximo->nombre}* (".substr((string) $proximo->hora_inicio, 0, 5).' – '.substr((string) $proximo->hora_fin, 0, 5).').'
+                    : '';
 
-            return "⏰ Por el momento estamos fuera de nuestro horario de atención para recibir pedidos por WhatsApp.{$proximoInfo}\n\n"
-                .$this->formatHorariosMessage()
-                ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
+                return "⏰ Por el momento estamos fuera de nuestro horario de atención para recibir pedidos por WhatsApp.{$proximoInfo}\n\n"
+                    .$this->formatHorariosMessage()
+                    ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
+            }
         }
 
         $horaFin = substr((string) $horarioVigente->hora_fin, 0, 5);
@@ -2493,8 +2509,14 @@ final readonly class WhatsAppConversationService
             return false;
         }
 
-        $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
         $now = CarbonImmutable::now(ServicioEstadoService::TZ);
+
+        // 1. Override manual activo: permitir atender salvo cierre anticipado/cerrado ya validado
+        if ($this->menuVigente->obtenerOverride($now) !== null) {
+            return true;
+        }
+
+        $minutosCorte = max(0, $this->configuracion->getInt('bot.minutos_corte_antes_cierre', 20));
 
         if (
             $estado['tipo'] === 'horario_especial'
@@ -2520,8 +2542,8 @@ final readonly class WhatsAppConversationService
             return $now->gte($inicio) && $now->lt($corte);
         }
 
-        $resuelto = $this->menuVigente->resolver($now);
-        $horario = $resuelto['horario'];
+        // 2. Turno abierto con horario asignado → 3. Fallback reloj automático
+        $horario = $openShift->horario ?? $this->menuVigente->resolver($now)['horario'];
         if ($horario === null) {
             return false;
         }

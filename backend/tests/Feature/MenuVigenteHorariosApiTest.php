@@ -131,10 +131,10 @@ class MenuVigenteHorariosApiTest extends TestCase
         $this->assertSame([$this->menuMolotes->id], $resAuto['menu_ids']);
     }
 
-    public function test_whatsapp_bot_usa_menu_vigente_real_aunque_turno_tenga_horario_equivocado(): void
+    public function test_whatsapp_bot_respeta_prioridad_override_luego_horario_turno_luego_reloj(): void
     {
-        // Abrir turno en martes con horario de FIN DE SEMANA (error operativo histórico del Turno #3)
-        TurnoCaja::query()->create([
+        // Abrir turno en martes con horario de FIN DE SEMANA (Birria)
+        $turno = TurnoCaja::query()->create([
             'terminal_id' => $this->terminal->id,
             'usuario_apertura_id' => $this->cajero->id,
             'horario_id' => $this->horarioFinDeSemana->id,
@@ -144,11 +144,40 @@ class MenuVigenteHorariosApiTest extends TestCase
         ]);
 
         $service = app(WhatsAppConversationService::class);
+
+        // Sin override: el bot respeta estrictamente el horario_id del turno abierto (Birria)
         $service->handleIncomingMessage('5215512345678', 'wamid.menu.1', 'menu', null, 'Cliente');
 
-        $payload = json_encode($this->mensajesEnviados);
-        $this->assertIsString($payload);
-        $this->assertStringContainsString('Molote', $payload);
+        $payloadTurno = json_encode($this->mensajesEnviados);
+        $this->assertIsString($payloadTurno);
+        $this->assertStringContainsString('Taco de Birria', $payloadTurno);
+        $this->assertStringNotContainsString('Molote de Tinga', $payloadTurno);
+
+        // Corregir el turno a Entre Semana (Molotes) vía PATCH /caja/turnos/{turno}/horario
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/v1/caja/turnos/{$turno->id}/horario", [
+            'horario_id' => $this->horarioEntreSemana->id,
+        ])->assertOk();
+
+        $this->mensajesEnviados = [];
+        $service->handleIncomingMessage('5215512345679', 'wamid.menu.2', 'menu', null, 'Cliente');
+
+        $payloadCorregido = json_encode($this->mensajesEnviados);
+        $this->assertIsString($payloadCorregido);
+        $this->assertStringContainsString('Molote de Tinga', $payloadCorregido);
+        $this->assertStringNotContainsString('Taco de Birria', $payloadCorregido);
+
+        // Override manual a Birria prevalece sobre el horario_id del turno abierto (Molotes)
+        $resolver = app(ResolverMenuVigenteService::class);
+        $resolver->establecerOverride($this->menuBirria->id, now()->addHours(2), $this->admin->id);
+
+        $this->mensajesEnviados = [];
+        $service->handleIncomingMessage('5215512345680', 'wamid.menu.3', 'menu', null, 'Cliente');
+
+        $payloadOverride = json_encode($this->mensajesEnviados);
+        $this->assertIsString($payloadOverride);
+        $this->assertStringContainsString('Taco de Birria', $payloadOverride);
+        $this->assertStringNotContainsString('Molote de Tinga', $payloadOverride);
     }
 
     public function test_horario_controller_rechaza_overlap_permite_contiguos_y_sincroniza_menu_ids(): void
