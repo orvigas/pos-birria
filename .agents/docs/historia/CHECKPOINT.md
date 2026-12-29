@@ -1,19 +1,19 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2026-12-28
-- **En producción (`main`):** `v1.16.1` (en `develop` preparando `v1.17.0` con `TKT-051`)
+- **En producción (`main`):** `v1.18.1` (`TKT-052` Facebook Graph API `v26.0` activo en vivo + feed al final antes del footer + íconos sociales + `quesabirria.webp?v=2` + 26 fotos comerciales del menú)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
 ## Producción (VPS `179.236.68.95`)
 - **Contenedores:** `pos-api`, `pos-worker`, `pos-frontend`, `pos-landing`, `pos-db`, `pos-redis`, `pos-mail`, `pos-webmail` y el Traefik compartido.
-- **Catálogo:** menú de molotes (martes a viernes) y de birria (sábado y domingo), 8:30–15:00. Productos por kilo desactivados.
-- **Bot:** envíos y venta sugerida activos; IA activa (`google/gemini-3.5-flash-lite`, límite $3/mes, llave vence 2027-12-23).
-- **Usuarios activos:** 1 administrador, 1 gerente y 3 cajeros.
+- **Catálogo:** menú de molotes (martes a viernes) y de birria (sábado y domingo), 8:30–15:00. Productos por kilo desactivados. Quesabirria con **queso asadero**, 26 fotos comerciales importadas y `combo #25` con `+$8` en Refresco (`TKT-051`).
+- **Bot & Meta:** envíos, venta sugerida e IA activos (`google/gemini-3.5-flash-lite`, límite $3/mes, llave vence 2027-12-23). **Facebook Graph API `v26.0`** (`META_FACEBOOK_PAGE_ID=1524143984111772`) activo en vivo con Page Access Token permanente (feed cacheado en Redis 20 min + publicación desde POS).
+- **Usuarios activos:** 1 administrador, 1 gerente y 3 cajeros (manuales PDF `v1.18.0` enviados por correo).
 - **Crons:** `schedule:run` cada minuto, certificado de correo `04:15` y `pos-birria-backup.timer` `03:00`.
-- **Datos operativos:** se borraron las órdenes de prueba el 2026-12-23; la numeración empieza en 1. Copias previas en `/opt/pos-birria/backups/`.
-- **Respaldos offsite:** bucket R2 `restaurante-respaldos` (diario, semanal y mensual; con bloqueo de retención), aviso por Healthchecks (el chequeo que usaba `restaurante`). Quedan archivos antiguos de `restaurante` que caducan solos.
-- **Credenciales:** `CREDENCIALES-PRODUCCION.txt` (local, ignorado por Git; nunca imprimir su contenido).
+- **Datos operativos:** preservados sin eliminación (`Expand → Backfill → Contract` + guardia CI). Copias previas en `/opt/pos-birria/backups/`.
+- **Respaldos offsite:** bucket R2 `restaurante-respaldos` (diario, semanal y mensual; con bloqueo de retención), aviso por Healthchecks.
+- **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).

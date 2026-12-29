@@ -2,6 +2,17 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.18.1] - 2026-12-28
+
+### Changed
+- **Landing Pública (`landing/src/App.vue`):**
+  - Eliminado el enlace de texto `Facebook` del menú de navegación principal y agregados íconos SVG de **Facebook** e **Instagram** (visibles cuando están configurados con `https://`) en `<header>`, `#ubicacion` y `<footer>`.
+  - Movida la sección del feed nativo **En Facebook (`#facebook`)** al final de la página, justo antes del `<footer>`.
+  - Corregido el encabezado responsivo (`<nav>` desde `lg:flex` con `whitespace-nowrap`) para evitar wrapping y overflow en `375px` y `768px`.
+
+### Fixed
+- **Landing Pública (`landing/src/App.vue`):** eliminado import sin usar `Globe`, normalizadas utilidades canónicas de Tailwind v4 (`bg-linear-to-b`, `text-birria-crema`, `lg:w-96`) y resuelto el conflicto CSS (`cssConflict`) de doble `drop-shadow` en el logo del hero mediante `filter-[drop-shadow(...)_drop-shadow(...)]`.
+
 ## [1.18.0] - 2026-12-28
 
 ### Added
