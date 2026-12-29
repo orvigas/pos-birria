@@ -168,6 +168,123 @@ describe('useOrdenesStore actions', () => {
     auth.token = null
     await expect(store.actualizarEstadoOperativo(99, 'lista')).rejects.toThrow('Sesión no iniciada.')
   })
+
+  it('aplica y quita cupones solo cuando está online y bloquea envío offline con cupón', async () => {
+    const auth = useAuthStore()
+    auth.token = 'tok-cupon'
+    auth.terminal = { id: 1, codigo: 'T1', nombre: 'Caja 1', activa: true }
+    const store = useOrdenesStore()
+    store.canalVentaId = 1
+    store.agregarAlCarrito({
+      producto_id: 1,
+      nombre: 'Orden Quesabirrias',
+      menu_id: 1,
+      cantidad: 2,
+      precio_unitario_mxn: '100.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+
+    // Offline bloquea aplicar cupón
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    await expect(store.aplicarCupon('CLUB-1234')).rejects.toThrow('conexión')
+    expect(store.cuponError).toContain('conexión')
+
+    // Online valida y aplica cupón
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            codigo: 'CLUB-1234',
+            estado: 'emitido',
+            campana_id: 1,
+            campana_nombre: 'Club Birriero',
+            campana_tipo: 'BIENVENIDA_CLUB',
+            producto_regalo_id: 19,
+            producto_regalo_nombre: 'Agua Fresca 1/2 L',
+            descuento_mxn: '25.00',
+            consumo_minimo_mxn: '100.00',
+            expira_en: null,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    const validado = await store.aplicarCupon('club-1234')
+    expect(validado.codigo).toBe('CLUB-1234')
+    expect(store.cuponAplicado?.codigo).toBe('CLUB-1234')
+
+    // Si pierde conexión con cupón aplicado, no encola offline
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    await expect(store.enviarOrden()).rejects.toThrow('conexión')
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+
+    store.quitarCupon()
+    expect(store.cuponAplicado).toBeNull()
+    expect(store.cuponCodigo).toBe('')
+  })
+
+  it('remueve cupón automáticamente cuando el carrito se vacía o baja del consumo mínimo', async () => {
+    const auth = useAuthStore()
+    auth.token = 'tok-123'
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              data: {
+                codigo: 'CLUB-MIN1',
+                estado: 'emitido',
+                campana_id: 1,
+                campana_nombre: 'Club Birriero',
+                campana_tipo: 'BIENVENIDA_CLUB',
+                producto_regalo_id: 19,
+                producto_regalo_nombre: 'Agua Fresca 1/2 L',
+                descuento_mxn: '25.00',
+                consumo_minimo_mxn: '100.00',
+                expira_en: null,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    )
+
+    const store = useOrdenesStore()
+    store.agregarAlCarrito({
+      producto_id: 1,
+      nombre: 'Orden',
+      menu_id: 1,
+      cantidad: 2,
+      precio_unitario_mxn: '60.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+
+    await store.aplicarCupon('CLUB-MIN1')
+    expect(store.cuponAplicado?.codigo).toBe('CLUB-MIN1')
+
+    // Baja de $120 a $60 (< $100 mínimo)
+    const uid = store.carrito[0]!.uid
+    store.actualizarCantidad(uid, -1)
+    expect(store.cuponAplicado).toBeNull()
+    expect(store.cuponError).toContain('$100.00')
+
+    // Al volver a aplicar y vaciar el carrito, se limpia sin error
+    store.actualizarCantidad(uid, 1)
+    await store.aplicarCupon('CLUB-MIN1')
+    expect(store.cuponAplicado?.codigo).toBe('CLUB-MIN1')
+    store.actualizarCantidad(uid, -2)
+    expect(store.cuponAplicado).toBeNull()
+    expect(store.cuponError).toBeNull()
+  })
 })
 
 describe('ordenes store & thermal printer helpers', () => {

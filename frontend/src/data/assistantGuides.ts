@@ -426,6 +426,20 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
       'Si olvidaste tu contraseña de correo, solicítala al Administrador (Orlando).',
     ],
   },
+  {
+    id: 'campanas-cupones-club',
+    title: 'Campañas, Club Birriero y cupones',
+    summary: 'Canjea cupones online en caja, programa posts de Facebook y gestiona referidos.',
+    tab: 'admin',
+    roles: ['cajero', 'gerente', 'administrador'],
+    keywords: ['cupon', 'cupón', 'club', 'birriero', 'referido', 'campaña', 'facebook', 'programar', 'gratis', 'descuento', 'dinamica', 'dinámica'],
+    steps: [
+      'En Catálogo (solo con conexión a internet), ingresa el código del cupón (ej. CLUB-XXXX) y pulsa Aplicar para validar compra mínima y producto regalo.',
+      'El descuento se calcula automáticamente en el servidor; si la orden se cancela o expira, el cupón vuelve a quedar disponible.',
+      'En Admin → Campañas puedes activar/pausar campañas, ajustar consumos mínimos (entre semana vs fin de semana) y emitir cupones manuales para ganadores de dinámicas en Facebook.',
+      'En Admin → Productos y Precios puedes usar "Guardar y Publicar en Facebook" y programar la fecha/hora (+10 min a +30 días) con el disclaimer legal de Meta.',
+    ],
+  },
 ]
 
 export function guidesForRole(roles: string[]): AssistantGuide[] {

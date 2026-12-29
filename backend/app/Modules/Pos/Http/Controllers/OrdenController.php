@@ -85,6 +85,7 @@ class OrdenController
          *     mesa_id?: ?int,
          *     referencia_cliente?: ?string,
          *     descuento_mxn?: ?string,
+         *     cupon_codigo?: ?string,
          *     notas?: ?string,
          *     items: list<array{
          *         producto_id: int,

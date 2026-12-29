@@ -7,6 +7,7 @@ namespace App\Modules\Pos\Actions;
 use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
+use App\Modules\Marketing\Services\CuponService;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\MotivoCancelacion;
@@ -24,6 +25,7 @@ final readonly class CancelarOrdenAction
     public function __construct(
         private VerificarPinAutorizacionAction $verificarPin,
         private AuditContextResolver $contextResolver,
+        private CuponService $cuponService,
     ) {}
 
     public function execute(
@@ -78,6 +80,8 @@ final readonly class CancelarOrdenAction
                 'estado_operativo' => Orden::OPERATIVO_CANCELADA,
                 'expira_en' => null,
             ]);
+
+            $this->cuponService->liberarPorOrden($lockedOrden->id);
 
             $ctx = $this->contextResolver->resolve();
 
