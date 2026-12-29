@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Catalogo\Models\Horario;
+use App\Modules\Catalogo\Models\HorarioDia;
 use App\Modules\Configuracion\Models\ConfiguracionParametro;
 use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
@@ -462,6 +463,12 @@ class WhatsAppTkt040Test extends TestCase
             'hora_fin' => $horaFin,
             'activo' => true,
         ]);
+        foreach (range(1, 7) as $diaSemana) {
+            HorarioDia::query()->create([
+                'horario_id' => $horario->id,
+                'dia_semana' => $diaSemana,
+            ]);
+        }
 
         $turno = TurnoCaja::query()->create([
             'terminal_id' => $terminal->id,

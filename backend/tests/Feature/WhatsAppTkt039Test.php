@@ -9,6 +9,7 @@ use App\Modules\Catalogo\Enums\TipoProducto;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\ComboGrupo;
 use App\Modules\Catalogo\Models\Horario;
+use App\Modules\Catalogo\Models\HorarioDia;
 use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
@@ -641,6 +642,12 @@ class WhatsAppTkt039Test extends TestCase
             'hora_fin' => $horaFin,
             'activo' => true,
         ]);
+        foreach (range(1, 7) as $diaSemana) {
+            HorarioDia::query()->create([
+                'horario_id' => $horario->id,
+                'dia_semana' => $diaSemana,
+            ]);
+        }
         $terminal = Terminal::query()->where('codigo', 'CAJA-01')->firstOrFail();
         $cajero = Usuario::factory()->create();
         $cajero->assignRole('cajero');
