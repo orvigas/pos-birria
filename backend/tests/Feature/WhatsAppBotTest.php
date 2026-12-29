@@ -322,6 +322,12 @@ class WhatsAppBotTest extends TestCase
             'hora_fin' => '16:00:00',
             'activo' => true,
         ]);
+        foreach (range(1, 7) as $diaSemana) {
+            HorarioDia::query()->create([
+                'horario_id' => $horario->id,
+                'dia_semana' => $diaSemana,
+            ]);
+        }
         $terminal = Terminal::query()->where('codigo', 'CAJA-01')->firstOrFail();
         $cajero = Usuario::factory()->create();
         $cajero->assignRole('cajero');
