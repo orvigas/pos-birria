@@ -4,6 +4,7 @@ import {
   formatearDias,
   imagenFallbackProducto,
   mensajeEstadoServicio,
+  resolverMenuInicialId,
   servicioCerradoHoy,
   type PublicEstadoServicio,
   type PublicProducto,
@@ -103,5 +104,16 @@ describe('landing catalog helpers', () => {
     expect(servicioCerradoHoy(especial)).toBe(false)
     expect(mensajeEstadoServicio(especial)).toContain('10:00 a 14:00')
     expect(typeof cargarCatalogoPublico).toBe('function')
+  })
+
+  it('selecciona el menú vigente según menu_vigente_ids con fallback al primer menú', () => {
+    const menus = [
+      { id: 1, nombre: 'Birria', descripcion: null, orden_display: 1, horarios: [], productos: [] },
+      { id: 2, nombre: 'Molotes', descripcion: null, orden_display: 2, horarios: [], productos: [] },
+    ]
+    expect(resolverMenuInicialId({ menus, promociones: [], menu_vigente_ids: [2] })).toBe(2)
+    expect(resolverMenuInicialId({ menus, promociones: [], menu_vigente_ids: [99] })).toBe(1)
+    expect(resolverMenuInicialId({ menus, promociones: [], menu_vigente_ids: [] })).toBe(1)
+    expect(resolverMenuInicialId({ menus: [], promociones: [], menu_vigente_ids: [2] })).toBeNull()
   })
 })

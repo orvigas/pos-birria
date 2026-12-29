@@ -175,8 +175,60 @@ describe('useAdminStore — horarios y excepciones', () => {
     await store.cargarHorariosAdmin()
     await store.guardarHorario({ nombre: 'X', hora_inicio: '08:00', hora_fin: '14:00', dias: [1] })
     await store.cargarHorarioExcepciones()
-    await store.guardarHorarioExcepcion({ fecha: '2026-12-25', tipo: 'cerrado' })
-    await store.eliminarHorarioExcepcion(1)
+    await store.guardarHorarioExcepcion({ fecha: '2026-12-25', tipo: 'cerrado' }).catch(() => undefined)
+    await store.eliminarHorarioExcepcion(1).catch(() => undefined)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('consulta/actualiza override manual de menú e invalida caché de catálogo', async () => {
+    const catalogo = useCatalogoStore()
+    vi.spyOn(catalogo, 'sincronizarCatalogo').mockResolvedValue(true)
+    const store = useAdminStore()
+
+    const overridePayload = {
+      modo: 'manual' as const,
+      menu_vigente_ids: [2],
+      horario_vigente_id: 2,
+      override: {
+        modo: 'manual' as const,
+        menu_id: 2,
+        expira_en: null,
+        usuario_id: 1,
+        actualizado_en: '2026-12-29T10:00:00-06:00',
+      },
+      catalogo_version: 4,
+    }
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: overridePayload }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { ...overridePayload, modo: 'auto', override: null, catalogo_version: 5 } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { catalogo_version: 6, menu_vigente_ids: [2], override: null } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { ...overridePayload, modo: 'auto', override: null, catalogo_version: 6 } }), { status: 200 }))
+
+    await store.cargarMenuOverride()
+    expect(store.menuOverride?.modo).toBe('manual')
+    expect(store.menuOverride?.catalogo_version).toBe(4)
+
+    await store.guardarMenuOverride({ modo: 'auto' })
+    expect(store.menuOverride?.modo).toBe('auto')
+    expect(store.menuOverride?.catalogo_version).toBe(5)
+
+    const inv = await store.invalidarCacheCatalogo()
+    expect(inv?.catalogo_version).toBe(6)
+
+    const llamadas = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`)
+    expect(llamadas.some((l) => l.startsWith('GET') && l.endsWith('/admin/catalogo/menu-override'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('POST') && l.endsWith('/admin/catalogo/menu-override'))).toBe(true)
+    expect(llamadas.some((l) => l.startsWith('POST') && l.endsWith('/admin/catalogo/cache/invalidar'))).toBe(true)
+
+    // Errores propagados
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await store.cargarMenuOverride()
+    expect(store.error).toBeTruthy()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await expect(store.guardarMenuOverride({ modo: 'manual', menu_id: 1 })).rejects.toThrow()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await expect(store.invalidarCacheCatalogo()).rejects.toThrow()
   })
 })

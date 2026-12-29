@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Pos\Http\Controllers;
 
+use App\Modules\Auditoria\Enums\EstadoAuditLog;
+use App\Modules\Auditoria\Models\AuditLog;
+use App\Modules\Auditoria\Support\AuditContextResolver;
+use App\Modules\Catalogo\Models\Horario;
+use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use App\Modules\Finanzas\Models\GastoCategoria;
 use App\Modules\Finanzas\Models\GastoTipo;
 use App\Modules\Finanzas\Models\Periodicidad;
@@ -12,6 +17,7 @@ use App\Modules\Pos\Actions\CalcularResumenTurnoAction;
 use App\Modules\Pos\Actions\CerrarTurnoCajaAction;
 use App\Modules\Pos\Actions\ObtenerTurnoActivoAction;
 use App\Modules\Pos\Actions\RegistrarMovimientoCajaAction;
+use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Enums\TipoCajaMovimiento;
 use App\Modules\Pos\Http\Requests\AbrirTurnoCajaRequest;
 use App\Modules\Pos\Http\Requests\CerrarTurnoCajaRequest;
@@ -25,6 +31,7 @@ use App\Support\Exceptions\DomainProblemException;
 use App\Support\Http\PaginationHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 final readonly class TurnoCajaController
 {
@@ -209,6 +216,67 @@ final readonly class TurnoCajaController
 
         return response()->json([
             'data' => new TurnoCajaResource($cerrado, $calcularResumen->execute($cerrado)),
+        ]);
+    }
+
+    public function actualizarHorario(
+        Request $request,
+        TurnoCaja $turno,
+        CalcularResumenTurnoAction $calcularResumen,
+        AuditContextResolver $auditContext,
+    ): JsonResponse {
+        if ($turno->estado !== EstadoTurnoCaja::Abierto) {
+            throw new DomainProblemException(
+                status: 409,
+                errorCode: 'TURNO_NO_ABIERTO',
+                detail: 'Solo se puede corregir el horario de un turno abierto.',
+            );
+        }
+
+        /** @var array{horario_id: int} $validated */
+        $validated = $request->validate([
+            'horario_id' => [
+                'required',
+                'integer',
+                Rule::exists(Horario::class, 'id')->whereNull('eliminado_en')->where('activo', true),
+            ],
+        ]);
+
+        $horarioAnteriorId = $turno->horario_id;
+        $horarioNuevoId = (int) $validated['horario_id'];
+
+        $turno->update(['horario_id' => $horarioNuevoId]);
+        $turno->load(['terminal', 'horario', 'movimientos']);
+
+        /** @var ?Usuario $usuario */
+        $usuario = $request->user();
+        $ctx = $auditContext->resolve();
+        AuditLog::query()->create([
+            'correlation_id' => $ctx['correlation_id'],
+            'usuario_id' => $usuario?->id ?? $ctx['usuario_id'],
+            'rol_snapshot' => $ctx['rol_snapshot'],
+            'terminal_id' => $turno->terminal_id,
+            'modulo' => 'pos',
+            'accion' => 'turno_horario_corregido',
+            'paso' => 'horario_correccion',
+            'estado' => EstadoAuditLog::Info,
+            'entidad' => 'pos.turnos_caja',
+            'entidad_id' => (string) $turno->id,
+            'valores_anteriores' => ['horario_id' => $horarioAnteriorId],
+            'valores_nuevos' => ['horario_id' => $horarioNuevoId],
+            'payload' => [
+                'turno_caja_id' => $turno->id,
+                'horario_anterior_id' => $horarioAnteriorId,
+                'horario_nuevo_id' => $horarioNuevoId,
+            ],
+            'ip_address' => $ctx['ip_address'],
+            'user_agent' => $ctx['user_agent'],
+        ]);
+
+        CatalogoCacheVersion::bump();
+
+        return response()->json([
+            'data' => new TurnoCajaResource($turno, $calcularResumen->execute($turno)),
         ]);
     }
 

@@ -56,8 +56,19 @@ export interface PublicEstadoServicio {
 export interface PublicCatalogoData {
   menus: PublicMenu[]
   promociones: PublicProducto[]
+  catalogo_version?: number
+  menu_vigente_ids?: number[]
+  override_activo?: boolean
   configuracion?: Record<string, string>
   estado_servicio?: PublicEstadoServicio
+}
+
+export function resolverMenuInicialId(data: PublicCatalogoData): number | null {
+  if (data.menu_vigente_ids && data.menu_vigente_ids.length > 0) {
+    const vigente = data.menus.find((m) => data.menu_vigente_ids?.includes(m.id))
+    if (vigente) return vigente.id
+  }
+  return data.menus[0]?.id ?? null
 }
 
 export function servicioCerradoHoy(estado?: PublicEstadoServicio): boolean {

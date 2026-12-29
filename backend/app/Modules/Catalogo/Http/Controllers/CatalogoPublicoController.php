@@ -15,6 +15,7 @@ use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\ProductoImagen;
+use App\Modules\Catalogo\Services\ResolverMenuVigenteService;
 use App\Modules\Catalogo\Services\ServicioEstadoService;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
 use App\Modules\Configuracion\Services\ConfiguracionService;
@@ -28,6 +29,7 @@ final readonly class CatalogoPublicoController
     public function __construct(
         private ConfiguracionService $configuracion,
         private ServicioEstadoService $servicioEstado,
+        private ResolverMenuVigenteService $menuVigente,
     ) {}
 
     public function __invoke(Request $request): JsonResponse|Response
@@ -167,6 +169,10 @@ final readonly class CatalogoPublicoController
             ];
         });
 
+        $resuelto = $this->menuVigente->resolver();
+        $payload['catalogo_version'] = $version;
+        $payload['menu_vigente_ids'] = $resuelto['menu_ids'];
+        $payload['override_activo'] = $resuelto['override'] !== null;
         $payload['configuracion'] = $this->configuracion->publicMap();
         $payload['estado_servicio'] = $this->servicioEstado->estadoHoy();
 
@@ -174,7 +180,7 @@ final readonly class CatalogoPublicoController
         $etag = "W/\"pub-v{$version}-{$hash}\"";
         $headers = [
             'ETag' => $etag,
-            'Cache-Control' => 'public, max-age=60, stale-while-revalidate=300',
+            'Cache-Control' => 'public, max-age=15, stale-while-revalidate=30',
             'Vary' => 'Accept',
         ];
 

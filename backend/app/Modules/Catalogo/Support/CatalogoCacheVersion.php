@@ -24,11 +24,7 @@ final readonly class CatalogoCacheVersion
 
     public static function bump(): int
     {
-        if (! Cache::has(self::KEY)) {
-            Cache::forever(self::KEY, 2);
-
-            return 2;
-        }
+        Cache::add(self::KEY, 1);
 
         $next = Cache::increment(self::KEY);
 

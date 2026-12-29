@@ -12,6 +12,9 @@ export interface AlertaOrdenResumen {
 export interface AlertasOrdenesPayload {
   data: {
     turno_caja_id: number | null
+    turno_horario_id?: number | null
+    catalogo_version?: number
+    menu_vigente_ids?: number[]
     pendientes_whatsapp: number
     pendientes_pago_whatsapp?: number
     esperando_comprobante_whatsapp?: number
