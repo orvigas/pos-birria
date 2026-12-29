@@ -14,7 +14,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property string $nombre
+ * @property string $hora_inicio
+ * @property string $hora_fin
+ * @property bool $activo
+ * @property Carbon|null $creado_en
+ * @property Carbon|null $actualizado_en
+ * @property Carbon|null $eliminado_en
+ */
 #[UseFactory(HorarioFactory::class)]
 class Horario extends Model
 {
