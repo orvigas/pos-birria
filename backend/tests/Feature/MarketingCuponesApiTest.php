@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Finanzas\Actions\GenerarResumenFinancieroAction;
 use App\Modules\Marketing\Models\CampanaPromocional;
@@ -61,10 +62,12 @@ class MarketingCuponesApiTest extends TestCase
         $this->cajero->assignRole('cajero');
 
         $this->terminal = Terminal::query()->firstOrFail();
+        $horario = Horario::query()->firstOrFail();
 
         $this->turno = TurnoCaja::query()->create([
             'terminal_id' => $this->terminal->id,
             'usuario_apertura_id' => $this->cajero->id,
+            'horario_id' => $horario->id,
             'fondo_inicial_mxn' => '500.00',
             'estado' => EstadoTurnoCaja::Abierto,
             'abierto_en' => now(),
