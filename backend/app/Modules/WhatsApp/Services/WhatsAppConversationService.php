@@ -2354,7 +2354,7 @@ final readonly class WhatsAppConversationService
             return;
         }
 
-        $lineas = ["🎟️ *Tus cupones activos:*"];
+        $lineas = ['🎟️ *Tus cupones activos:*'];
         foreach ($cupones as $cupon) {
             $expira = $cupon->expira_en !== null
                 ? $cupon->expira_en->timezone('America/Mexico_City')->format('d/m/Y')
