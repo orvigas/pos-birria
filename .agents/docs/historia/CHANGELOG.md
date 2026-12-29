@@ -2,6 +2,17 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.21.0] - 2026-12-29
+
+### Added
+- (`TKT-056`) **Impresión térmica multiplataforma (macOS / Windows / Linux / Android):**
+  - **Nuevo transporte WebUSB (`webusb`):** filtro primario USB Printer Class (`0x07`) + botón secundario **"Mostrar todos USB"** (`filters: []`), reutilización con `navigator.usb.getDevices()`, `transferOut()` en chunks seguros y diagnóstico claro ante bloqueo de CUPS/SO (`SecurityError`/`NetworkError`).
+  - **Controles de diagnóstico en `OrdenesView.vue`:** toggle **"Imprimir logo (GS v 0)"** (`includeLogo`), selector **"Modo / Chunk BLE"** (`auto`, `20B sin respuesta`, `64B con respuesta`), diagnóstico BLE en vivo (UUID servicio/característica + modo de escritura) y botón **"Ticket de prueba (solo texto)"**.
+
+### Fixed
+- (`TKT-056`) **Bluetooth en macOS:** modo `auto` ahora usa la impresora BLE conectada en cualquier plataforma (no solo móvil), con ranking de UUIDs de servicios/características de impresoras térmicas (`2af1`, `49535343-8841-...`, `bef8d6c9-...`, `ffe1`, `ff02`) y respeto de `bleWriteMode`/`bleChunkSize` persistidos desde el momento de la conexión.
+- (`TKT-056`) **USB / Serial y metros de papel con caracteres basura:** `imprimirWebSerial()` envía en chunks de `64 B`, libera `writer.releaseLock()` en `try/finally` y **elimina el fallback silencioso a HTML** (mostrando error claro + botón explícito `"Imprimir por navegador (HTML)"`). Eliminado el doble `ESC @` en `generarEscPosTicketConLogo()`, corregido `@page` inválido (`58mm auto`) en `imprimirTicketHtml()`, espera de carga de logo antes de `win.print()` y soporte de `includeLogo: false` también en HTML.
+
 ## [1.20.0] - 2026-12-29
 
 ### Added

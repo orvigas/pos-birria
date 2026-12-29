@@ -14,6 +14,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin Horario */
 class HorarioResource extends JsonResource
 {
+    public function __construct(mixed $resource)
+    {
+        parent::__construct($resource);
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
