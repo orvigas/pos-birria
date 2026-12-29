@@ -9,7 +9,6 @@ import {
   Clock,
   ExternalLink,
   Flame,
-  Globe,
   Images,
   Mail,
   MessageCircle,
@@ -149,46 +148,74 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-[#2b0505] via-[#1a0505] to-stone-950 text-[#fff8f0]">
+  <div class="min-h-screen bg-linear-to-b from-[#2b0505] via-[#1a0505] to-stone-950 text-birria-crema">
     <!-- Header fijo -->
     <header class="sticky top-0 z-40 border-b border-amber-500/20 bg-[#1a0505]/90 backdrop-blur">
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <a href="#inicio" class="flex items-center gap-3">
-          <img src="/img/logo-birria.webp" alt="Birriería El Muñeco" class="h-11 w-auto object-contain drop-shadow" />
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-4">
+        <a href="#inicio" class="flex shrink-0 items-center gap-2 sm:gap-3">
+          <img src="/img/logo-birria.webp" alt="Birriería El Muñeco" class="h-10 w-auto shrink-0 object-contain drop-shadow sm:h-11" />
           <div>
-            <p class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Tradición al comal</p>
-            <p class="text-sm font-extrabold text-amber-50">Birriería El Muñeco</p>
+            <p class="whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-amber-400 sm:text-[11px]">Tradición al comal</p>
+            <p class="whitespace-nowrap text-xs font-extrabold text-amber-50 sm:text-sm">Birriería El Muñeco</p>
           </div>
         </a>
 
-        <nav class="hidden items-center gap-6 text-xs font-semibold text-amber-100/90 md:flex">
+        <nav class="hidden items-center gap-6 whitespace-nowrap text-xs font-semibold text-amber-100/90 lg:flex">
           <a href="#menus" class="hover:text-amber-300">Menús</a>
           <a v-if="catalogo.promociones.length" href="#promociones" class="hover:text-amber-300">Promociones</a>
           <a href="#ritual" class="hover:text-amber-300">Nuestra Birria</a>
-          <a v-if="facebookPosts.length" href="#facebook" class="hover:text-amber-300">Facebook</a>
           <a href="#ubicacion" class="hover:text-amber-300">Ubicación</a>
         </nav>
 
-        <button
-          v-if="contacto.bot && pedidosCerradosHoy"
-          type="button"
-          disabled
-          title="Sin servicio disponible por hoy"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-stone-700 px-4 py-2 text-xs font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
-        >
-          <MessageCircle class="h-4 w-4 shrink-0" />
-          <span>Pedir por WhatsApp</span>
-        </button>
-        <a
-          v-else-if="contacto.bot"
-          :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido.')"
-          target="_blank"
-          rel="noopener"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition"
-        >
-          <MessageCircle class="h-4 w-4 shrink-0" />
-          <span>Pedir por WhatsApp</span>
-        </a>
+        <div class="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <a
+            v-if="contacto.facebookUrl"
+            :href="contacto.facebookUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Facebook de Birriería El Muñeco"
+            title="Facebook"
+            class="hidden h-9 w-9 items-center justify-center rounded-xl border border-amber-500/25 bg-stone-900/70 text-amber-200 transition hover:border-amber-400/60 hover:text-amber-300 sm:inline-flex"
+          >
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+            </svg>
+          </a>
+          <a
+            v-if="contacto.instagramUrl"
+            :href="contacto.instagramUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Instagram de Birriería El Muñeco"
+            title="Instagram"
+            class="hidden h-9 w-9 items-center justify-center rounded-xl border border-amber-500/25 bg-stone-900/70 text-amber-200 transition hover:border-amber-400/60 hover:text-amber-300 sm:inline-flex"
+          >
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
+            </svg>
+          </a>
+
+          <button
+            v-if="contacto.bot && pedidosCerradosHoy"
+            type="button"
+            disabled
+            title="Sin servicio disponible por hoy"
+            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-stone-700 px-3 py-2 text-xs font-extrabold text-stone-300 opacity-60 cursor-not-allowed sm:px-4"
+          >
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Pedir por WhatsApp</span>
+          </button>
+          <a
+            v-else-if="contacto.bot"
+            :href="whatsappUrl('Hola Birriería El Muñeco, quiero hacer un pedido.')"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#25D366] px-3 py-2 text-xs font-extrabold text-stone-950 hover:brightness-110 transition sm:px-4"
+          >
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Pedir por WhatsApp</span>
+          </a>
+        </div>
       </div>
     </header>
 
@@ -288,7 +315,7 @@ onMounted(async () => {
               <img
                 src="/img/logo-birria-flotante.webp"
                 alt="Birriería El Muñeco"
-                class="w-64 sm:w-80 lg:w-[24rem] mx-auto h-auto object-contain transition-transform duration-500 hover:scale-[1.02] drop-shadow-[0_22px_28px_rgba(0,0,0,0.75)] drop-shadow-[0_0_24px_rgba(245,158,11,0.22)]"
+                class="w-64 sm:w-80 lg:w-96 mx-auto h-auto object-contain transition-transform duration-500 hover:scale-[1.02] filter-[drop-shadow(0_22px_28px_rgba(0,0,0,0.75))_drop-shadow(0_0_24px_rgba(245,158,11,0.22))]"
               />
             </div>
           </div>
@@ -462,6 +489,89 @@ onMounted(async () => {
       </div>
     </section>
 
+    <!-- Ubicación y Contacto -->
+    <section id="ubicacion" class="border-t border-amber-500/20 bg-stone-950/90">
+      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:grid-cols-2 items-center">
+        <div class="space-y-4">
+          <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Visítanos o pide para llevar</p>
+          <h2 class="text-3xl font-black text-amber-50">Ubicación y Pedidos</h2>
+          <p class="text-sm text-stone-300">
+            Haz tu pedido anticipado por WhatsApp para recoger sin filas o ven a disfrutar en el local.
+          </p>
+          <div class="space-y-2 text-sm">
+            <p v-if="contacto.telefonoHref" class="flex items-center gap-2">
+              <Phone class="h-4 w-4 shrink-0 text-amber-300" />
+              <span><strong class="text-amber-300">Teléfono:</strong> <a :href="contacto.telefonoHref" class="underline">{{ contacto.telefonoVisible }}</a></span>
+            </p>
+            <p v-if="contacto.whatsappNegocio" class="flex items-center gap-2">
+              <MessageCircle class="h-4 w-4 shrink-0 text-amber-300" />
+              <span><strong class="text-amber-300">WhatsApp del negocio:</strong> <a :href="enlaceWhatsapp(contacto.whatsappNegocio)" target="_blank" rel="noopener" class="underline">Escríbenos</a></span>
+            </p>
+            <p v-if="contacto.correo" class="flex items-center gap-2">
+              <Mail class="h-4 w-4 shrink-0 text-amber-300" />
+              <span><strong class="text-amber-300">Correo:</strong> <a :href="`mailto:${contacto.correo}`" class="underline">{{ contacto.correo }}</a></span>
+            </p>
+            <div v-if="contacto.facebookUrl || contacto.instagramUrl" class="flex flex-wrap items-center gap-2.5 pt-2">
+              <a
+                v-if="contacto.facebookUrl"
+                :href="contacto.facebookUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook de Birriería El Muñeco"
+                title="Facebook"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-stone-900 text-amber-300 transition hover:border-amber-400 hover:bg-stone-800 hover:text-amber-200"
+              >
+                <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                </svg>
+              </a>
+              <a
+                v-if="contacto.instagramUrl"
+                :href="contacto.instagramUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram de Birriería El Muñeco"
+                title="Instagram"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-stone-900 text-amber-300 transition hover:border-amber-400 hover:bg-stone-800 hover:text-amber-200"
+              >
+                <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
+                </svg>
+              </a>
+            </div>
+          </div>
+          <button
+            v-if="contacto.bot && pedidosCerradosHoy"
+            type="button"
+            disabled
+            title="Sin servicio disponible por hoy"
+            class="inline-flex items-center gap-2 rounded-xl bg-stone-700 px-6 py-3 text-sm font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
+          >
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Enviar WhatsApp</span>
+          </button>
+          <a
+            v-else-if="contacto.bot"
+            :href="whatsappUrl(`Hola ${negocioNombre}, quiero hacer un pedido.`)"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 text-sm font-extrabold text-stone-950 hover:brightness-110 transition"
+          >
+            <MessageCircle class="h-4 w-4 shrink-0" />
+            <span>Enviar WhatsApp</span>
+          </a>
+        </div>
+
+        <iframe
+          :title="`Ubicación ${negocioNombre}`"
+          :src="mapsEmbedUrl"
+          class="h-72 w-full rounded-2xl border border-amber-500/30"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        />
+      </div>
+    </section>
+
     <!-- Sección En Facebook (Feed Nativo Meta Graph API) -->
     <section v-if="facebookPosts.length > 0" id="facebook" class="border-t border-amber-500/20 bg-birria-guinda-dark/35">
       <div class="mx-auto max-w-6xl px-4 py-16 space-y-8">
@@ -543,99 +653,39 @@ onMounted(async () => {
       </div>
     </section>
 
-    <!-- Ubicación y Contacto -->
-    <section id="ubicacion" class="border-t border-amber-500/20 bg-stone-950/90">
-      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:grid-cols-2 items-center">
-        <div class="space-y-4">
-          <p class="text-xs font-bold uppercase tracking-widest text-amber-400">Visítanos o pide para llevar</p>
-          <h2 class="text-3xl font-black text-amber-50">Ubicación y Pedidos</h2>
-          <p class="text-sm text-stone-300">
-            Haz tu pedido anticipado por WhatsApp para recoger sin filas o ven a disfrutar en el local.
-          </p>
-          <div class="space-y-2 text-sm">
-            <p v-if="contacto.telefonoHref" class="flex items-center gap-2">
-              <Phone class="h-4 w-4 shrink-0 text-amber-300" />
-              <span><strong class="text-amber-300">Teléfono:</strong> <a :href="contacto.telefonoHref" class="underline">{{ contacto.telefonoVisible }}</a></span>
-            </p>
-            <p v-if="contacto.whatsappNegocio" class="flex items-center gap-2">
-              <MessageCircle class="h-4 w-4 shrink-0 text-amber-300" />
-              <span><strong class="text-amber-300">WhatsApp del negocio:</strong> <a :href="enlaceWhatsapp(contacto.whatsappNegocio)" target="_blank" rel="noopener" class="underline">Escríbenos</a></span>
-            </p>
-            <p v-if="contacto.correo" class="flex items-center gap-2">
-              <Mail class="h-4 w-4 shrink-0 text-amber-300" />
-              <span><strong class="text-amber-300">Correo:</strong> <a :href="`mailto:${contacto.correo}`" class="underline">{{ contacto.correo }}</a></span>
-            </p>
-            <p v-if="contacto.facebookUrl" class="flex items-center gap-2">
-              <Globe class="h-4 w-4 shrink-0 text-amber-300" />
-              <span>
-                <strong class="text-amber-300">Facebook:</strong>
-                <a :href="contacto.facebookUrl" target="_blank" rel="noopener noreferrer" class="underline">Síguenos en Facebook</a>
-              </span>
-            </p>
-            <p v-if="contacto.instagramUrl" class="flex items-center gap-2">
-              <Globe class="h-4 w-4 shrink-0 text-amber-300" />
-              <span>
-                <strong class="text-amber-300">Instagram:</strong>
-                <a :href="contacto.instagramUrl" target="_blank" rel="noopener noreferrer" class="underline">Síguenos en Instagram</a>
-              </span>
-            </p>
-          </div>
-          <button
-            v-if="contacto.bot && pedidosCerradosHoy"
-            type="button"
-            disabled
-            title="Sin servicio disponible por hoy"
-            class="inline-flex items-center gap-2 rounded-xl bg-stone-700 px-6 py-3 text-sm font-extrabold text-stone-300 opacity-60 cursor-not-allowed"
-          >
-            <MessageCircle class="h-4 w-4 shrink-0" />
-            <span>Enviar WhatsApp</span>
-          </button>
-          <a
-            v-else-if="contacto.bot"
-            :href="whatsappUrl(`Hola ${negocioNombre}, quiero hacer un pedido.`)"
-            target="_blank"
-            rel="noopener"
-            class="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 text-sm font-extrabold text-stone-950 hover:brightness-110 transition"
-          >
-            <MessageCircle class="h-4 w-4 shrink-0" />
-            <span>Enviar WhatsApp</span>
-          </a>
-        </div>
-
-        <iframe
-          :title="`Ubicación ${negocioNombre}`"
-          :src="mapsEmbedUrl"
-          class="h-72 w-full rounded-2xl border border-amber-500/30"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-        />
-      </div>
-    </section>
-
     <footer class="border-t border-stone-900 py-6 text-center text-xs text-stone-500">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3 px-4">
         <span>© {{ new Date().getFullYear() }} Birriería El Muñeco · Todos los derechos reservados.</span>
-        <template v-if="contacto.facebookUrl">
+        <template v-if="contacto.facebookUrl || contacto.instagramUrl">
           <span aria-hidden="true">·</span>
-          <a
-            :href="contacto.facebookUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="underline decoration-stone-700 underline-offset-4 hover:text-amber-300 transition"
-          >
-            Facebook
-          </a>
-        </template>
-        <template v-if="contacto.instagramUrl">
-          <span aria-hidden="true">·</span>
-          <a
-            :href="contacto.instagramUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="underline decoration-stone-700 underline-offset-4 hover:text-amber-300 transition"
-          >
-            Instagram
-          </a>
+          <div class="inline-flex items-center gap-2">
+            <a
+              v-if="contacto.facebookUrl"
+              :href="contacto.facebookUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook de Birriería El Muñeco"
+              title="Facebook"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-800 bg-stone-900/70 text-stone-400 transition hover:border-amber-500/40 hover:text-amber-300"
+            >
+              <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+              </svg>
+            </a>
+            <a
+              v-if="contacto.instagramUrl"
+              :href="contacto.instagramUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram de Birriería El Muñeco"
+              title="Instagram"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-800 bg-stone-900/70 text-stone-400 transition hover:border-amber-500/40 hover:text-amber-300"
+            >
+              <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
+              </svg>
+            </a>
+          </div>
         </template>
         <span aria-hidden="true">·</span>
         <button
