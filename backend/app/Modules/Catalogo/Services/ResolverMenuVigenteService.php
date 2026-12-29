@@ -60,14 +60,26 @@ final readonly class ResolverMenuVigenteService
             ];
         }
 
-        $menuIds = Menu::query()
-            ->vigentesEn($now)
-            ->orderBy('orden_display')
-            ->orderBy('nombre')
-            ->pluck('id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->values()
-            ->all();
+        $menuIds = $horarioVigente !== null
+            ? $horarioVigente->menus
+                ->where('activo', true)
+                ->sortBy([['orden_display', 'asc'], ['nombre', 'asc']])
+                ->pluck('id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->values()
+                ->all()
+            : [];
+
+        if ($menuIds === []) {
+            $menuIds = Menu::query()
+                ->vigentesEn($now)
+                ->orderBy('orden_display')
+                ->orderBy('nombre')
+                ->pluck('id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->values()
+                ->all();
+        }
 
         $proximoHorario = null;
         $proximoMenuIds = [];
@@ -214,33 +226,45 @@ final readonly class ResolverMenuVigenteService
 
         $now = $this->normalizarAhora($ahora);
         $diaIso = $now->dayOfWeekIso;
+        $diaAyerIso = $now->subDay()->dayOfWeekIso;
         $hora = $now->format('H:i:s');
+        $inicio = (string) $horario->hora_inicio;
+        $fin = (string) $horario->hora_fin;
+        $cruzaMedianoche = $fin <= $inicio;
 
-        if ((string) $horario->hora_inicio > $hora || (string) $horario->hora_fin < $hora) {
-            return false;
+        $dias = $horario->relationLoaded('dias')
+            ? $horario->dias->pluck('dia_semana')->map(static fn (mixed $d): int => (int) $d)->all()
+            : $horario->dias()->pluck('dia_semana')->map(static fn (mixed $d): int => (int) $d)->all();
+
+        if (! $cruzaMedianoche) {
+            return in_array($diaIso, $dias, true) && $hora >= $inicio && $hora <= $fin;
         }
 
-        if ($horario->relationLoaded('dias')) {
-            return $horario->dias->contains('dia_semana', $diaIso);
-        }
-
-        return $horario->dias()->where('dia_semana', $diaIso)->exists();
+        return (in_array($diaIso, $dias, true) && $hora >= $inicio)
+            || (in_array($diaAyerIso, $dias, true) && $hora <= $fin);
     }
 
     private function resolverHorarioVigente(CarbonImmutable $now): ?Horario
     {
         $diaIso = $now->dayOfWeekIso;
+        $diaAyerIso = $now->subDay()->dayOfWeekIso;
         $hora = $now->format('H:i:s');
 
-        return Horario::query()
+        $horarios = Horario::query()
             ->activos()
-            ->where('hora_inicio', '<=', $hora)
-            ->where('hora_fin', '>=', $hora)
-            ->whereHas('dias', static fn ($q) => $q->where('dia_semana', $diaIso))
+            ->whereHas('dias', static fn ($q) => $q->whereIn('dia_semana', [$diaIso, $diaAyerIso]))
             ->with(['dias', 'menus'])
             ->orderBy('hora_inicio')
             ->orderBy('id')
-            ->first();
+            ->get();
+
+        foreach ($horarios as $horario) {
+            if ($this->esHorarioVigenteAhora($horario, $now)) {
+                return $horario;
+            }
+        }
+
+        return null;
     }
 
     private function resolverProximoHorario(CarbonImmutable $now): ?Horario
