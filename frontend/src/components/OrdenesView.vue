@@ -24,23 +24,31 @@ import {
   conectarImpresoraUsb,
   desconectarBluetooth,
   desconectarImpresoraUsb,
+  detectarImpresoraDisponible,
   extractMapsUrl,
   generarTicketPrueba,
   getBluetoothPrinterStatus,
+  getWebSerialPrinterStatus,
+  getWebUsbAuthorizedStatus,
   getWebUsbPrinterStatus,
   imprimirTicket,
   imprimirTicketHtml,
   imprimirTicketPrueba,
+  imprimirWebSerial,
   isAndroidDevice,
   isWebBluetoothSupported,
   isWebSerialSupported,
   isWebUsbSupported,
   loadPrinterSettings,
   onBluetoothStatusChange,
+  onPrinterDevicesChange,
   savePrinterSettings,
   type BluetoothPrinterStatus,
+  type DetectedPrinter,
   type PrinterSettings,
   type TicketOrden,
+  type WebSerialPrinterStatus,
+  type WebUsbAuthorizedStatus,
   type WebUsbPrinterStatus,
 } from '../services/printer'
 import { useAuthStore } from '../stores/auth'
@@ -70,8 +78,25 @@ const printerSettings = ref<PrinterSettings>(loadPrinterSettings())
 const showPrinterConfig = ref(false)
 const bleStatus = ref<BluetoothPrinterStatus>(getBluetoothPrinterStatus())
 const usbStatus = ref<WebUsbPrinterStatus>(getWebUsbPrinterStatus())
+const usbAuthorizedStatus = ref<WebUsbAuthorizedStatus>({
+  supported: isWebUsbSupported(),
+  authorized: false,
+  deviceCount: 0,
+  deviceName: null,
+})
+const serialStatus = ref<WebSerialPrinterStatus>({
+  supported: isWebSerialSupported(),
+  authorized: false,
+  portCount: 0,
+})
+const detectedPrinter = ref<DetectedPrinter>({
+  method: 'html',
+  label: 'Auto: Navegador HTML',
+  ready: true,
+})
 const bleConnecting = ref(false)
 const usbConnecting = ref(false)
+const serialConnecting = ref(false)
 const printerError = ref<string | null>(null)
 const lastFailedTicket = ref<TicketOrden | null>(null)
 const webSerialSupported = isWebSerialSupported()
@@ -108,6 +133,33 @@ function refreshUsbStatus(): void {
   usbStatus.value = getWebUsbPrinterStatus()
 }
 
+async function refreshPrinterDetection(): Promise<void> {
+  refreshBleStatus()
+  refreshUsbStatus()
+  const [usbAuth, serial, detected] = await Promise.all([
+    getWebUsbAuthorizedStatus(),
+    getWebSerialPrinterStatus(),
+    detectarImpresoraDisponible(),
+  ])
+  usbAuthorizedStatus.value = usbAuth
+  serialStatus.value = serial
+  detectedPrinter.value = detected
+}
+
+const usbAutorizadaLista = computed(
+  () => usbStatus.value.connected || usbAuthorizedStatus.value.authorized,
+)
+
+const usbLabel = computed(() => {
+  if (usbStatus.value.connected) {
+    return `Autorizada (lista) · ${usbStatus.value.deviceName ?? 'USB'}`
+  }
+  if (usbAuthorizedStatus.value.authorized) {
+    return `Autorizada (lista) · ${usbAuthorizedStatus.value.deviceName ?? 'USB'}`
+  }
+  return 'Sin autorizar'
+})
+
 async function handleConectarBluetooth(): Promise<void> {
   printerError.value = null
   lastFailedTicket.value = null
@@ -115,19 +167,20 @@ async function handleConectarBluetooth(): Promise<void> {
   bleConnecting.value = true
   try {
     bleStatus.value = await conectarBluetooth()
+    await refreshPrinterDetection()
     mensaje.value = `Impresora Bluetooth conectada: ${bleStatus.value.deviceName ?? 'BLE'}.`
   } catch (err) {
     printerError.value =
       err instanceof Error ? err.message : 'No se pudo conectar la impresora Bluetooth.'
-    refreshBleStatus()
+    await refreshPrinterDetection()
   } finally {
     bleConnecting.value = false
   }
 }
 
-function handleDesconectarBluetooth(): void {
+async function handleDesconectarBluetooth(): Promise<void> {
   desconectarBluetooth()
-  refreshBleStatus()
+  await refreshPrinterDetection()
   printerError.value = null
   lastFailedTicket.value = null
   mensaje.value = 'Impresora Bluetooth desconectada.'
@@ -140,22 +193,46 @@ async function handleConectarUsb(includeAllDevices = false): Promise<void> {
   usbConnecting.value = true
   try {
     usbStatus.value = await conectarImpresoraUsb({ includeAllDevices })
-    mensaje.value = `Impresora USB conectada: ${usbStatus.value.deviceName ?? 'USB'}.`
+    await refreshPrinterDetection()
+    mensaje.value = `Impresora USB autorizada (lista): ${usbStatus.value.deviceName ?? 'USB'}.`
   } catch (err) {
     printerError.value =
-      err instanceof Error ? err.message : 'No se pudo conectar la impresora USB.'
-    refreshUsbStatus()
+      err instanceof Error ? err.message : 'No se pudo autorizar la impresora USB.'
+    await refreshPrinterDetection()
   } finally {
     usbConnecting.value = false
   }
 }
 
-function handleDesconectarUsb(): void {
+async function handleDesconectarUsb(): Promise<void> {
   desconectarImpresoraUsb()
-  refreshUsbStatus()
+  await refreshPrinterDetection()
   printerError.value = null
   lastFailedTicket.value = null
-  mensaje.value = 'Impresora USB desconectada.'
+  mensaje.value = 'Referencia USB de sesión liberada.'
+}
+
+async function handleAutorizarSerial(): Promise<void> {
+  printerError.value = null
+  lastFailedTicket.value = null
+  mensaje.value = null
+  serialConnecting.value = true
+  try {
+    const result = await imprimirWebSerial(
+      generarTicketPrueba(),
+      { ...printerSettings.value, includeLogo: false },
+      { forceRequestPort: true },
+    )
+    await refreshPrinterDetection()
+    if (!result.ok) {
+      printerError.value = result.message ?? 'No se pudo autorizar el puerto serial.'
+      if (result.methodUsed !== 'html') lastFailedTicket.value = generarTicketPrueba()
+    } else {
+      mensaje.value = 'Puerto Serial autorizado y ticket de prueba enviado.'
+    }
+  } finally {
+    serialConnecting.value = false
+  }
 }
 
 function imprimirFallbackHtml(): void {
@@ -174,8 +251,7 @@ async function imprimirOrden(orden: OrdenDetalle): Promise<void> {
   printerError.value = null
   lastFailedTicket.value = null
   const result = await imprimirTicket(orden, printerSettings.value)
-  refreshBleStatus()
-  refreshUsbStatus()
+  await refreshPrinterDetection()
   if (!result.ok) {
     mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir el ticket.'
@@ -192,8 +268,7 @@ async function imprimirPrueba(): Promise<void> {
   printerError.value = null
   lastFailedTicket.value = null
   const result = await imprimirTicketPrueba(printerSettings.value)
-  refreshBleStatus()
-  refreshUsbStatus()
+  await refreshPrinterDetection()
   if (!result.ok) {
     mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir el ticket de prueba.'
@@ -261,10 +336,14 @@ async function aprobarPago(): Promise<void> {
     cerrarValidacion()
     if (printerSettings.value.autoPrintOnCharge) {
       printerError.value = null
+      lastFailedTicket.value = null
       const printRes = await imprimirTicket(aprobada, printerSettings.value)
-      refreshBleStatus()
+      await refreshPrinterDetection()
       if (!printRes.ok || printRes.fallbackUsed) {
         printerError.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+        if (!printRes.ok && printRes.methodUsed !== 'html') {
+          lastFailedTicket.value = aprobada
+        }
       }
     }
   } catch {
@@ -290,11 +369,16 @@ async function rechazarPago(): Promise<void> {
 }
 
 let stopBleStatusWatch: (() => void) | null = null
+let stopPrinterDevicesWatch: (() => void) | null = null
+let isUnmounted = false
 
 onUnmounted(() => {
+  isUnmounted = true
   cerrarValidacion()
   stopBleStatusWatch?.()
   stopBleStatusWatch = null
+  stopPrinterDevicesWatch?.()
+  stopPrinterDevicesWatch = null
 })
 
 function updatePrinterSettings(): void {
@@ -409,10 +493,15 @@ const montoRecibido = ref('')
 const referenciaPago = ref('')
 
 onMounted(async () => {
-  refreshBleStatus()
   stopBleStatusWatch = onBluetoothStatusChange((status) => {
     bleStatus.value = status
+    if (!isUnmounted) void refreshPrinterDetection()
   })
+  stopPrinterDevicesWatch = onPrinterDevicesChange(() => {
+    if (!isUnmounted) void refreshPrinterDetection()
+  })
+  await refreshPrinterDetection()
+  if (isUnmounted) return
   await ordenesStore.hidratarCatalogosPos()
   await ordenesStore.sincronizarCatalogosPos()
   await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
@@ -469,10 +558,14 @@ async function confirmarCobro(): Promise<void> {
     ordenCobrando.value = null
     if (printerSettings.value.autoPrintOnCharge) {
       printerError.value = null
+      lastFailedTicket.value = null
       const printRes = await imprimirTicket(cobrada, printerSettings.value)
-      refreshBleStatus()
+      await refreshPrinterDetection()
       if (!printRes.ok || printRes.fallbackUsed) {
         printerError.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+        if (!printRes.ok && printRes.methodUsed !== 'html') {
+          lastFailedTicket.value = cobrada
+        }
       }
     }
   } catch {
@@ -484,15 +577,21 @@ async function imprimirEscPos(orden: OrdenDetalle): Promise<void> {
   printerError.value = null
   lastFailedTicket.value = null
   const configured = printerSettings.value.printMethod
-  const targetMethod =
-    configured === 'webusb' || configured === 'webserial' || configured === 'bluetooth'
-      ? configured
-      : webUsbSupported
-        ? 'webusb'
-        : 'webserial'
+  let targetMethod: 'webusb' | 'webserial' | 'bluetooth'
+  if (configured === 'webusb' || configured === 'webserial' || configured === 'bluetooth') {
+    targetMethod = configured
+  } else if (configured === 'auto') {
+    const detected = await detectarImpresoraDisponible()
+    if (detected.method === 'bluetooth' || detected.method === 'webusb' || detected.method === 'webserial') {
+      targetMethod = detected.method
+    } else {
+      targetMethod = webUsbSupported ? 'webusb' : 'webserial'
+    }
+  } else {
+    targetMethod = webUsbSupported ? 'webusb' : 'webserial'
+  }
   const result = await imprimirTicket(orden, { ...printerSettings.value, printMethod: targetMethod })
-  refreshBleStatus()
-  refreshUsbStatus()
+  await refreshPrinterDetection()
   if (!result.ok || result.fallbackUsed) {
     mensaje.value = null
     printerError.value = result.message ?? 'No se pudo imprimir por ESC/POS.'
@@ -567,7 +666,10 @@ async function sincronizarAhora(): Promise<void> {
           @click="showPrinterConfig = !showPrinterConfig"
         >
           <Printer class="h-4 w-4 shrink-0" />
-          <span>{{ printerSettings.paperWidth }}</span>
+          <span>
+            {{ printerSettings.paperWidth }}
+            <template v-if="printerSettings.printMethod === 'auto'"> · {{ detectedPrinter.label }}</template>
+          </span>
         </button>
         <button
           type="button"
@@ -609,7 +711,7 @@ async function sincronizarAhora(): Promise<void> {
             class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-2.5 text-xs text-stone-100"
             @change="updatePrinterSettings"
           >
-            <option value="auto">Auto (BLE conectado / Android / Navegador)</option>
+            <option value="auto">Auto (detecta BLE / USB / Serial / Navegador)</option>
             <option value="bluetooth">Bluetooth Directo (BLE)</option>
             <option value="webusb">USB Directo (WebUSB — macOS / Linux / Android)</option>
             <option value="webserial">USB / Bluetooth Classic SPP (WebSerial)</option>
@@ -671,6 +773,19 @@ async function sincronizarAhora(): Promise<void> {
         </label>
       </div>
 
+      <!-- Estado detectado en modo Auto -->
+      <div
+        v-if="printerSettings.printMethod === 'auto'"
+        class="rounded-xl border border-emerald-700/40 bg-emerald-950/30 p-3 text-[11px] text-emerald-100 space-y-1"
+      >
+        <p class="font-semibold">
+          Detección activa: <strong class="text-emerald-300">{{ detectedPrinter.label }}</strong>
+        </p>
+        <p class="text-stone-300">
+          Una vez autorizada una impresora <strong>WebUSB</strong> o <strong>WebSerial</strong> una sola vez en este navegador, el modo <strong>Auto</strong> la detectará y usará automáticamente en cada recarga o cobro (BLE conectado en sesión tiene prioridad). Si falla un transporte directo, no hará fallback silencioso a HTML.
+        </p>
+      </div>
+
       <!-- Controles y guía contextual por método -->
       <div
         v-if="printerSettings.printMethod === 'bluetooth' || (printerSettings.printMethod === 'auto' && webBluetoothSupported)"
@@ -721,14 +836,14 @@ async function sincronizarAhora(): Promise<void> {
       </div>
 
       <div
-        v-else-if="printerSettings.printMethod === 'webusb'"
+        v-if="printerSettings.printMethod === 'webusb' || (printerSettings.printMethod === 'auto' && webUsbSupported)"
         class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-950/70 p-3"
       >
         <div class="space-y-0.5">
           <p class="font-semibold text-stone-100">
             Estado WebUSB:
-            <strong :class="usbStatus.connected ? 'text-emerald-300' : 'text-amber-300'">
-              {{ usbStatus.connected ? `Conectada (${usbStatus.deviceName})` : 'Sin seleccionar' }}
+            <strong :class="usbAutorizadaLista ? 'text-emerald-300' : 'text-amber-300'">
+              {{ usbLabel }}
             </strong>
           </p>
           <p class="text-[11px] text-stone-400">
@@ -736,7 +851,7 @@ async function sincronizarAhora(): Promise<void> {
               Este navegador no soporta WebUSB. Usa Chrome/Edge en macOS, Linux, Windows o Android.
             </template>
             <template v-else>
-              Recomendado para impresoras USB Printer Class (0x07). Si macOS/CUPS bloquea la interfaz, libera la impresora en el sistema o usa WebSerial/Bluetooth.
+              Recomendado para impresoras USB Printer Class (0x07). El puerto se libera limpiamente tras cada ticket; si macOS/CUPS bloquea la interfaz, libera la impresora en el sistema o usa WebSerial/Bluetooth.
             </template>
           </p>
         </div>
@@ -748,7 +863,7 @@ async function sincronizarAhora(): Promise<void> {
               class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 hover:bg-birria-guinda/90 cursor-pointer disabled:opacity-50"
               @click="handleConectarUsb(false)"
             >
-              <span>{{ usbConnecting ? 'Conectando...' : 'Conectar USB' }}</span>
+              <span>{{ usbConnecting ? 'Autorizando...' : 'Autorizar USB' }}</span>
             </button>
             <button
               v-if="webUsbSupported"
@@ -766,25 +881,50 @@ async function sincronizarAhora(): Promise<void> {
             class="min-h-10 rounded-xl border border-stone-700 bg-stone-800 px-3 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
             @click="handleDesconectarUsb"
           >
-            Desconectar USB
+            Liberar USB
           </button>
         </div>
       </div>
 
       <div
-        v-else-if="printerSettings.printMethod === 'rawbt'"
+        v-if="printerSettings.printMethod === 'webserial' || (printerSettings.printMethod === 'auto' && webSerialSupported)"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-950/70 p-3"
+      >
+        <div class="space-y-0.5">
+          <p class="font-semibold text-stone-100">
+            Estado WebSerial:
+            <strong :class="serialStatus.authorized ? 'text-emerald-300' : 'text-amber-300'">
+              {{ serialStatus.authorized ? `Autorizada (lista) · ${serialStatus.portCount} puerto(s)` : 'Sin autorizar' }}
+            </strong>
+          </p>
+          <p class="text-[11px] text-stone-400">
+            <template v-if="!webSerialSupported">
+              WebSerial solo está disponible en Chrome/Edge de escritorio. En macOS/Linux/Android prueba <strong>WebUSB</strong>, <strong>Bluetooth (BLE)</strong> o <strong>RawBT</strong>.
+            </template>
+            <template v-else>
+              Para impresoras USB o Bluetooth Classic SPP que exponen un puerto serial (/dev/cu.*, COMx o /dev/ttyUSB*). El puerto se libera tras cada ticket.
+            </template>
+          </p>
+        </div>
+        <div v-if="webSerialSupported" class="flex items-center gap-2">
+          <button
+            type="button"
+            :disabled="serialConnecting"
+            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-birria-guinda px-3.5 text-xs font-bold text-amber-100 hover:bg-birria-guinda/90 cursor-pointer disabled:opacity-50"
+            @click="handleAutorizarSerial"
+          >
+            <span>{{ serialConnecting ? 'Autorizando...' : 'Autorizar Serial' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="printerSettings.printMethod === 'rawbt'"
         class="rounded-xl border border-stone-800 bg-stone-950/70 p-3 text-[11px] text-stone-300"
       >
         <strong class="text-birria-dorado">RawBT (Recomendado para impresoras Bluetooth 58mm Classic SPP / "BlueTooth Printer"):</strong>
         Empareja tu impresora en Ajustes → Bluetooth de Android, selecciónala en la app <strong>RawBT</strong> y presiona <em>Ticket de prueba (solo texto)</em>.
         <span v-if="!androidDevice" class="text-amber-300"> (Este método está diseñado para Chrome en Android.)</span>
-      </div>
-
-      <div
-        v-else-if="printerSettings.printMethod === 'webserial' && !webSerialSupported"
-        class="rounded-xl border border-amber-800/60 bg-amber-950/40 p-3 text-[11px] text-amber-200"
-      >
-        WebSerial solo está disponible en Chrome/Edge de escritorio. En macOS/Linux/Android prueba <strong>WebUSB</strong>, <strong>Bluetooth (BLE)</strong> o <strong>RawBT</strong>.
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-2 pt-1">

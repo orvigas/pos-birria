@@ -71,6 +71,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-054](./TKT-054-campanas-club-referidos-cupones.md) | Motor de Campañas Promocionales, Club Birriero, Referidos por WhatsApp y Cupones Digitales | Fase 1.5 | En Desarrollo |
 | [TKT-055](./TKT-055-menu-vigente-horarios-override-cache.md) | Menú Vigente Real, No-Overlap de Horarios, Override Manual de Menú e Invalidación de Caché en Vivo | Fase 1.5 | En Desarrollo |
 | [TKT-056](./TKT-056-impresion-termica-multiplataforma.md) | Impresión Térmica Multiplataforma (macOS / Windows / Linux / Android) | Fase 1 | En Desarrollo |
+| [TKT-057](./TKT-057-autodeteccion-impresora-termica.md) | Detección Automática de Impresora Térmica (`auto`) | Fase 1 | En Desarrollo |
 
 ---
 

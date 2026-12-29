@@ -12,6 +12,7 @@ import {
   conectarImpresoraUsb,
   desconectarBluetooth,
   desconectarImpresoraUsb,
+  detectarImpresoraDisponible,
   encodeEscPosCP850,
   escapeHtml,
   extractMapsUrl,
@@ -20,6 +21,8 @@ import {
   generarEscPosTicketConLogo,
   generarTicketPrueba,
   getBluetoothPrinterStatus,
+  getWebSerialPrinterStatus,
+  getWebUsbAuthorizedStatus,
   getWebUsbPrinterStatus,
   imprimirRawBt,
   imprimirTicket,
@@ -35,6 +38,7 @@ import {
   isWebUsbSupported,
   loadPrinterSettings,
   onBluetoothStatusChange,
+  onPrinterDevicesChange,
   rasterizarLogoEscPos,
   savePrinterSettings,
   uint8ArrayToBase64,
@@ -1285,5 +1289,434 @@ describe('printer service', () => {
 
     expect(imprimirTicketHtml(ordenFixture, { includeLogo: true })).toBe(true)
     expect(writtenHtml[1]).toContain('/logo-ticket-lineart.svg')
+  })
+
+  it('TKT-057: auto en escritorio con WebUSB autorizado imprime directo sin requestDevice ni HTML y guarda lastPrinterHint', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const transferOut = vi.fn().mockResolvedValue({ status: 'ok', bytesWritten: 64 })
+    const usbDevice = {
+      vendorId: 0x0483,
+      productId: 0x5743,
+      productName: 'POS-58',
+      configuration: {
+        configurationValue: 1,
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              interfaceClass: 7,
+              endpoints: [{ endpointNumber: 1, direction: 'out', packetSize: 64 }],
+            },
+          },
+        ],
+      },
+      open: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+      selectConfiguration: vi.fn().mockResolvedValue(undefined),
+      claimInterface: vi.fn().mockResolvedValue(undefined),
+      releaseInterface: vi.fn().mockResolvedValue(undefined),
+      transferOut,
+    }
+    const requestDevice = vi.fn()
+    const getDevices = vi.fn().mockResolvedValue([usbDevice])
+    setNavigatorProp('usb', { requestDevice, getDevices })
+
+    const detected = await detectarImpresoraDisponible()
+    expect(detected).toMatchObject({ method: 'webusb', ready: true, usbName: 'POS-58' })
+    expect(requestDevice).not.toHaveBeenCalled()
+
+    const res = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'auto',
+    })
+    expect(res.ok).toBe(true)
+    expect(res.methodUsed).toBe('webusb')
+    expect(res.fallbackUsed).toBe(false)
+    expect(requestDevice).not.toHaveBeenCalled()
+    expect(openSpy).not.toHaveBeenCalled()
+
+    const hint = JSON.parse(localStorage.getItem('pos_birria_last_printer_hint_v1') ?? '{}')
+    expect(hint).toMatchObject({
+      lastMethod: 'webusb',
+      usbVendorId: 0x0483,
+      usbProductId: 0x5743,
+      usbProductName: 'POS-58',
+    })
+    // No altera el esquema de pos_birria_printer_settings_v1
+    expect(localStorage.getItem('pos_birria_printer_settings_v1')).toBeNull()
+  })
+
+  it('TKT-057: auto en escritorio con WebSerial autorizado (sin WebUSB) imprime directo sin requestPort y guarda hint', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const write = vi.fn().mockResolvedValue(undefined)
+    const portA = {
+      getInfo: () => ({ usbVendorId: 0x1111, usbProductId: 0x2222 }),
+      open: vi.fn().mockResolvedValue(undefined),
+      writable: { getWriter: () => ({ write, releaseLock: vi.fn(), close: vi.fn().mockResolvedValue(undefined) }) },
+      close: vi.fn().mockResolvedValue(undefined),
+    }
+    const portB = {
+      getInfo: () => ({ usbVendorId: 0x0403, usbProductId: 0x6001 }),
+      open: vi.fn().mockResolvedValue(undefined),
+      writable: { getWriter: () => ({ write, releaseLock: vi.fn(), close: vi.fn().mockResolvedValue(undefined) }) },
+      close: vi.fn().mockResolvedValue(undefined),
+    }
+    const requestPort = vi.fn()
+    const getPorts = vi.fn().mockResolvedValue([portA, portB])
+    setNavigatorProp('serial', { requestPort, getPorts })
+
+    localStorage.setItem(
+      'pos_birria_last_printer_hint_v1',
+      JSON.stringify({ lastMethod: 'webserial', serialVendorId: 0x0403, serialProductId: 0x6001 }),
+    )
+
+    const status = await getWebSerialPrinterStatus()
+    expect(status).toEqual({ supported: true, authorized: true, portCount: 2 })
+
+    const detected = await detectarImpresoraDisponible()
+    expect(detected.method).toBe('webserial')
+    expect(detected.ready).toBe(true)
+    expect(requestPort).not.toHaveBeenCalled()
+
+    const res = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'auto',
+    })
+    expect(res.ok).toBe(true)
+    expect(res.methodUsed).toBe('webserial')
+    expect(res.fallbackUsed).toBe(false)
+    expect(portB.open).toHaveBeenCalled()
+    expect(portA.open).not.toHaveBeenCalled()
+    expect(requestPort).not.toHaveBeenCalled()
+    expect(openSpy).not.toHaveBeenCalled()
+
+    const hint = JSON.parse(localStorage.getItem('pos_birria_last_printer_hint_v1') ?? '{}')
+    expect(hint).toMatchObject({
+      lastMethod: 'webserial',
+      serialVendorId: 0x0403,
+      serialProductId: 0x6001,
+    })
+  })
+
+  it('TKT-057: auto con 2 dispositivos WebUSB autorizados (configuration === null) prioriza vendorId:productId de lastPrinterHint', async () => {
+    const makeUsb = (vendorId: number, productId: number, productName: string) => ({
+      vendorId,
+      productId,
+      productName,
+      configuration: null,
+      open: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+      selectConfiguration: vi.fn().mockImplementation(async function (this: { configuration: unknown }) {
+        this.configuration = {
+          configurationValue: 1,
+          interfaces: [
+            {
+              interfaceNumber: 0,
+              alternate: {
+                interfaceClass: 7,
+                endpoints: [{ endpointNumber: 1, direction: 'out', packetSize: 64 }],
+              },
+            },
+          ],
+        }
+      }),
+      claimInterface: vi.fn().mockResolvedValue(undefined),
+      releaseInterface: vi.fn().mockResolvedValue(undefined),
+      transferOut: vi.fn().mockResolvedValue({ status: 'ok', bytesWritten: 64 }),
+    })
+    const devOther = makeUsb(0xaaaa, 0xbbbb, 'Otro USB')
+    const devHint = makeUsb(0x04b8, 0x0202, 'Epson TM-T20')
+
+    localStorage.setItem(
+      'pos_birria_last_printer_hint_v1',
+      JSON.stringify({ lastMethod: 'webusb', usbVendorId: 0x04b8, usbProductId: 0x0202 }),
+    )
+    setNavigatorProp('usb', {
+      requestDevice: vi.fn(),
+      getDevices: vi.fn().mockResolvedValue([devOther, devHint]),
+    })
+
+    const detected = await detectarImpresoraDisponible()
+    expect(detected).toMatchObject({ method: 'webusb', ready: true, usbName: 'Epson TM-T20' })
+
+    const res = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'auto',
+    })
+    expect(res.ok).toBe(true)
+    expect(res.methodUsed).toBe('webusb')
+    expect(devHint.open).toHaveBeenCalled()
+    expect(devOther.open).not.toHaveBeenCalled()
+  })
+
+  it('TKT-057: auto con BLE conectado en sesión + WebUSB autorizado prioriza BLE y guarda hint bluetooth', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const mockBle = createMockBleDevice({ name: 'Mac BLE Priority' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockBle.device) })
+    setNavigatorProp('usb', {
+      requestDevice: vi.fn(),
+      getDevices: vi.fn().mockResolvedValue([
+        { vendorId: 0x0483, productId: 0x5743, productName: 'POS-58', configuration: null },
+      ]),
+    })
+    await conectarBluetooth()
+
+    const detected = await detectarImpresoraDisponible()
+    expect(detected).toMatchObject({ method: 'bluetooth', ready: true })
+
+    const res = await imprimirTicket(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'auto' },
+      { bleChunkDelayMs: 0 },
+    )
+    expect(res.ok).toBe(true)
+    expect(res.methodUsed).toBe('bluetooth')
+    expect(openSpy).not.toHaveBeenCalled()
+
+    const hint = JSON.parse(localStorage.getItem('pos_birria_last_printer_hint_v1') ?? '{}')
+    expect(hint.lastMethod).toBe('bluetooth')
+  })
+
+  it('TKT-057: allowPrompt: false en WebUSB y WebSerial evita abrir selectores y no cae a HTML', async () => {
+    const requestDevice = vi.fn()
+    setNavigatorProp('usb', {
+      requestDevice,
+      getDevices: vi.fn().mockResolvedValue([]),
+    })
+    const usbRes = await imprimirWebUsb(ordenFixture, DEFAULT_PRINTER_SETTINGS, { allowPrompt: false })
+    expect(usbRes.ok).toBe(false)
+    expect(usbRes.methodUsed).toBe('webusb')
+    expect(usbRes.fallbackUsed).toBe(false)
+    expect(requestDevice).not.toHaveBeenCalled()
+
+    const requestPort = vi.fn()
+    setNavigatorProp('serial', {
+      requestPort,
+      getPorts: vi.fn().mockResolvedValue([]),
+    })
+    const serialRes = await imprimirWebSerial(ordenFixture, DEFAULT_PRINTER_SETTINGS, { allowPrompt: false })
+    expect(serialRes.ok).toBe(false)
+    expect(serialRes.methodUsed).toBe('webserial')
+    expect(serialRes.fallbackUsed).toBe(false)
+    expect(requestPort).not.toHaveBeenCalled()
+  })
+
+  it('TKT-057: auto con error SecurityError/NetworkError en WebUSB autorizado no hace fallback HTML silencioso', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const usbDevice = {
+      vendorId: 0x0483,
+      productId: 0x5743,
+      productName: 'POS-58',
+      configuration: {
+        configurationValue: 1,
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              interfaceClass: 7,
+              endpoints: [{ endpointNumber: 1, direction: 'out', packetSize: 64 }],
+            },
+          },
+        ],
+      },
+      open: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+      selectConfiguration: vi.fn().mockResolvedValue(undefined),
+      claimInterface: vi.fn().mockRejectedValue(Object.assign(new Error('Busy'), { name: 'NetworkError' })),
+      releaseInterface: vi.fn().mockResolvedValue(undefined),
+      transferOut: vi.fn(),
+    }
+    setNavigatorProp('usb', {
+      requestDevice: vi.fn(),
+      getDevices: vi.fn().mockResolvedValue([usbDevice]),
+    })
+
+    const res = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'auto',
+    })
+    expect(res.ok).toBe(false)
+    expect(res.methodUsed).toBe('webusb')
+    expect(res.fallbackUsed).toBe(false)
+    expect(res.message).toMatch(/CUPS|sistema|driver/i)
+    expect(openSpy).not.toHaveBeenCalled()
+  })
+
+  it('TKT-057: detectarImpresoraDisponible en móvil BLE (ready: false) y escritorio sin impresora (html)', async () => {
+    // Escritorio sin impresora directa
+    const desktopRes = await detectarImpresoraDisponible()
+    expect(desktopRes).toMatchObject({ method: 'html', ready: true })
+
+    // Móvil con WebBluetooth soportado (aún no conectada en sesión)
+    setNavigatorProp(
+      'userAgent',
+      'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36',
+    )
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn() })
+    const mobileRes = await detectarImpresoraDisponible()
+    expect(mobileRes).toMatchObject({ method: 'bluetooth', ready: false })
+
+    // Errores en getDevices / getPorts no lanzan y caen al siguiente nivel
+    setNavigatorProp('userAgent', originalUserAgent)
+    setNavigatorProp('bluetooth', undefined)
+    setNavigatorProp('usb', {
+      requestDevice: vi.fn(),
+      getDevices: vi.fn().mockRejectedValue(new Error('USB error')),
+    })
+    setNavigatorProp('serial', {
+      requestPort: vi.fn(),
+      getPorts: vi.fn().mockRejectedValue(new Error('Serial error')),
+    })
+    const errFallback = await detectarImpresoraDisponible()
+    expect(errFallback).toMatchObject({ method: 'html', ready: true })
+  })
+
+  it('TKT-057: eventos connect/disconnect en navigator.usb y navigator.serial limpian connectedUsbDevice y notifican listener', async () => {
+    const usbListeners = new Map<string, Set<(ev?: Event & { device?: unknown }) => void>>()
+    const serialListeners = new Map<string, Set<(ev?: Event) => void>>()
+
+    const usbDevice = {
+      vendorId: 0x0483,
+      productId: 0x5743,
+      productName: 'POS-58 Hotplug',
+    }
+    const usbApi = {
+      requestDevice: vi.fn().mockResolvedValue(usbDevice),
+      getDevices: vi.fn().mockResolvedValue([usbDevice]),
+      addEventListener: vi.fn((type: string, fn: (ev?: Event & { device?: unknown }) => void) => {
+        const set = usbListeners.get(type) ?? new Set()
+        set.add(fn)
+        usbListeners.set(type, set)
+      }),
+      removeEventListener: vi.fn((type: string, fn: (ev?: Event & { device?: unknown }) => void) => {
+        usbListeners.get(type)?.delete(fn)
+      }),
+    }
+    const serialApi = {
+      requestPort: vi.fn(),
+      getPorts: vi.fn().mockResolvedValue([]),
+      addEventListener: vi.fn((type: string, fn: (ev?: Event) => void) => {
+        const set = serialListeners.get(type) ?? new Set()
+        set.add(fn)
+        serialListeners.set(type, set)
+      }),
+      removeEventListener: vi.fn((type: string, fn: (ev?: Event) => void) => {
+        serialListeners.get(type)?.delete(fn)
+      }),
+    }
+
+    setNavigatorProp('usb', usbApi)
+    setNavigatorProp('serial', serialApi)
+
+    await conectarImpresoraUsb()
+    expect(getWebUsbPrinterStatus().connected).toBe(true)
+
+    const onChange = vi.fn()
+    const cleanup = onPrinterDevicesChange(onChange)
+
+    // Evento disconnect de otro dispositivo NO limpia connectedUsbDevice
+    for (const fn of usbListeners.get('disconnect') ?? []) {
+      fn({ device: { vendorId: 0x9999, productId: 0x8888 } } as unknown as Event & { device?: unknown })
+    }
+    expect(getWebUsbPrinterStatus().connected).toBe(true)
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    // Evento disconnect del mismo dispositivo SÍ limpia connectedUsbDevice
+    for (const fn of usbListeners.get('disconnect') ?? []) {
+      fn({ device: usbDevice } as unknown as Event & { device?: unknown })
+    }
+    expect(getWebUsbPrinterStatus().connected).toBe(false)
+    expect(onChange).toHaveBeenCalledTimes(2)
+
+    // Evento connect en serial también notifica
+    for (const fn of serialListeners.get('connect') ?? []) {
+      fn({} as Event)
+    }
+    expect(onChange).toHaveBeenCalledTimes(3)
+
+    // Cleanup remueve listeners
+    cleanup()
+    expect(usbApi.removeEventListener).toHaveBeenCalledWith('connect', expect.any(Function))
+    expect(usbApi.removeEventListener).toHaveBeenCalledWith('disconnect', expect.any(Function))
+    expect(serialApi.removeEventListener).toHaveBeenCalledWith('connect', expect.any(Function))
+    expect(serialApi.removeEventListener).toHaveBeenCalledWith('disconnect', expect.any(Function))
+  })
+
+  it('TKT-057: getWebUsbAuthorizedStatus reporta USB autorizada incluso con BLE conectado en sesión', async () => {
+    const mockBle = createMockBleDevice({ name: 'BLE Active' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockBle.device) })
+    setNavigatorProp('usb', {
+      requestDevice: vi.fn(),
+      getDevices: vi.fn().mockResolvedValue([
+        { vendorId: 0x0483, productId: 0x5743, productName: 'POS-58 USB', configuration: null },
+      ]),
+    })
+    await conectarBluetooth()
+
+    const detected = await detectarImpresoraDisponible()
+    expect(detected.method).toBe('bluetooth')
+
+    const usbAuth = await getWebUsbAuthorizedStatus()
+    expect(usbAuth).toEqual({
+      supported: true,
+      authorized: true,
+      deviceCount: 1,
+      deviceName: 'POS-58 USB',
+    })
+  })
+
+  it('TKT-057: allowPrompt: false re-enumera getDevices() y no usa connectedUsbDevice obsoleto', async () => {
+    const makeDevice = (vendorId: number, productId: number, productName: string, opened = false) => ({
+      vendorId,
+      productId,
+      productName,
+      opened,
+      configuration: {
+        configurationValue: 1,
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              interfaceClass: 7,
+              endpoints: [{ endpointNumber: 1, direction: 'out', packetSize: 64 }],
+            },
+          },
+        ],
+      },
+      open: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+      selectConfiguration: vi.fn().mockResolvedValue(undefined),
+      claimInterface: vi.fn().mockResolvedValue(undefined),
+      releaseInterface: vi.fn().mockResolvedValue(undefined),
+      transferOut: vi.fn().mockResolvedValue({ status: 'ok', bytesWritten: 64 }),
+    })
+
+    const staleDevice = makeDevice(0x0483, 0x1111, 'Old USB')
+    const freshDevice = makeDevice(0x0483, 0x2222, 'New USB', true)
+    const getDevices = vi.fn().mockResolvedValue([freshDevice])
+    setNavigatorProp('usb', {
+      requestDevice: vi.fn().mockResolvedValue(staleDevice),
+      getDevices,
+    })
+
+    // Cache staleDevice en connectedUsbDevice
+    await conectarImpresoraUsb()
+    expect(getWebUsbPrinterStatus().deviceName).toBe('Old USB')
+
+    // En modo auto (allowPrompt: false), usa freshDevice y omite open() porque opened === true
+    const res = await imprimirWebUsb(ordenFixture, DEFAULT_PRINTER_SETTINGS, { allowPrompt: false })
+    expect(res.ok).toBe(true)
+    expect(staleDevice.open).not.toHaveBeenCalled()
+    expect(freshDevice.open).not.toHaveBeenCalled()
+    expect(freshDevice.transferOut).toHaveBeenCalled()
+    expect(getWebUsbPrinterStatus().deviceName).toBe('New USB')
+
+    // Si getDevices() ahora devuelve [], limpia connectedUsbDevice y falla sin prompt
+    getDevices.mockResolvedValueOnce([])
+    const emptyRes = await imprimirWebUsb(ordenFixture, DEFAULT_PRINTER_SETTINGS, { allowPrompt: false })
+    expect(emptyRes.ok).toBe(false)
+    expect(emptyRes.methodUsed).toBe('webusb')
+    expect(emptyRes.fallbackUsed).toBe(false)
+    expect(getWebUsbPrinterStatus().connected).toBe(false)
   })
 })

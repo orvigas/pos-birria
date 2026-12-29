@@ -2,6 +2,15 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.22.0] - 2026-12-29
+
+### Added
+- (`TKT-057`) **Autodetección pasiva de impresora térmica en modo `auto`:**
+  - `detectarImpresoraDisponible()` con prioridad exacta **BLE conectado en sesión → WebUSB autorizada (`getDevices()`) → WebSerial autorizada (`getPorts()`) → (móvil BLE) → HTML**, sin abrir diálogos inesperados (`allowPrompt: false` en `auto`) ni caer silenciosamente a HTML.
+  - Memoria `lastPrinterHint` en `localStorage` (`pos_birria_last_printer_hint_v1`) para priorizar el último `vendorId:productId` exitoso cuando hay múltiples impresoras autorizadas.
+  - Listeners en caliente (`onPrinterDevicesChange`) para eventos `connect`/`disconnect` en `navigator.usb` y `navigator.serial`, más helper pasivo `getWebUsbAuthorizedStatus()` para mostrar `Autorizada (lista)` incluso cuando BLE tiene prioridad en sesión.
+  - Re-enumeración segura de `getDevices()` en `allowPrompt: false` para evitar referencias obsoletas (`connectedUsbDevice`), chequeo de `device.opened`, registro seguro de listeners antes de `await` en `OrdenesView.vue`, y manejo consistente de `lastFailedTicket` en `aprobarPago()`, `confirmarCobro()` y `handleAutorizarSerial()`.
+
 ## [1.21.0] - 2026-12-29
 
 ### Added
