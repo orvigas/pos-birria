@@ -1,7 +1,7 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2026-12-28
-- **En producción (`main`):** `v1.19.0` (en `develop` preparando `v1.20.0` con `TKT-055`; Turno `#3` corregido en vivo a `horario_id = 2` Martes a Viernes)
+- **En producción (`main`):** `v1.20.0` (en `develop` preparando `v1.21.0` con `TKT-056` impresión térmica multiplataforma)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 

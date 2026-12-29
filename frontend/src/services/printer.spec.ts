@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BLE_PRINTER_CHAR_UUIDS,
   BLE_PRINTER_SERVICE_UUIDS,
   DEFAULT_BLE_CHUNK_SIZE,
   DEFAULT_BLE_WRITE_CHUNK_SIZE,
   DEFAULT_PRINTER_SETTINGS,
+  DEFAULT_WEB_SERIAL_CHUNK_SIZE,
   buildRawBtIntentUrl,
   clearLogoRasterCache,
   conectarBluetooth,
+  conectarImpresoraUsb,
   desconectarBluetooth,
+  desconectarImpresoraUsb,
   encodeEscPosCP850,
   escapeHtml,
   extractMapsUrl,
@@ -16,15 +20,19 @@ import {
   generarEscPosTicketConLogo,
   generarTicketPrueba,
   getBluetoothPrinterStatus,
+  getWebUsbPrinterStatus,
   imprimirRawBt,
   imprimirTicket,
   imprimirTicketHtml,
+  imprimirTicketPrueba,
   imprimirWebBluetooth,
   imprimirWebSerial,
+  imprimirWebUsb,
   isAndroidDevice,
   isMobileDevice,
   isWebBluetoothSupported,
   isWebSerialSupported,
+  isWebUsbSupported,
   loadPrinterSettings,
   onBluetoothStatusChange,
   rasterizarLogoEscPos,
@@ -157,25 +165,32 @@ describe('printer service', () => {
   beforeEach(() => {
     localStorage.clear()
     desconectarBluetooth()
+    desconectarImpresoraUsb()
     clearLogoRasterCache()
     setNavigatorProp('bluetooth', undefined)
     setNavigatorProp('serial', undefined)
+    setNavigatorProp('usb', undefined)
     setNavigatorProp('userAgent', originalUserAgent)
     vi.restoreAllMocks()
   })
 
   afterEach(() => {
     desconectarBluetooth()
+    desconectarImpresoraUsb()
     clearLogoRasterCache()
   })
 
-  it('guarda y carga configuración de impresora validando los 5 métodos y bleChunkSize', () => {
+  it('guarda y carga configuración de impresora validando los 6 métodos, includeLogo, bleWriteMode y bleChunkSize', () => {
     expect(loadPrinterSettings()).toEqual(DEFAULT_PRINTER_SETTINGS)
     expect(DEFAULT_PRINTER_SETTINGS.printMethod).toBe('auto')
+    expect(DEFAULT_PRINTER_SETTINGS.includeLogo).toBe(true)
+    expect(DEFAULT_PRINTER_SETTINGS.bleWriteMode).toBe('auto')
+    expect(DEFAULT_PRINTER_SETTINGS.bleChunkSize).toBe(64)
     expect(DEFAULT_BLE_CHUNK_SIZE).toBe(20)
     expect(DEFAULT_BLE_WRITE_CHUNK_SIZE).toBe(64)
+    expect(DEFAULT_WEB_SERIAL_CHUNK_SIZE).toBe(64)
 
-    for (const method of ['auto', 'bluetooth', 'rawbt', 'webserial', 'html'] as const) {
+    for (const method of ['auto', 'bluetooth', 'webusb', 'webserial', 'rawbt', 'html'] as const) {
       savePrinterSettings({
         ...DEFAULT_PRINTER_SETTINGS,
         paperWidth: '80mm',
@@ -183,35 +198,47 @@ describe('printer service', () => {
         autoCut: true,
         escPosFont: 'B',
         baudRate: 115200,
-        bleChunkSize: 64,
+        includeLogo: false,
+        bleWriteMode: 'without-response',
+        bleChunkSize: 20,
       })
       const loaded = loadPrinterSettings()
       expect(loaded.paperWidth).toBe('80mm')
       expect(loaded.printMethod).toBe(method)
       expect(loaded.autoCut).toBe(true)
       expect(loaded.baudRate).toBe(115200)
-      expect(loaded.bleChunkSize).toBe(64)
+      expect(loaded.includeLogo).toBe(false)
+      expect(loaded.bleWriteMode).toBe('without-response')
+      expect(loaded.bleChunkSize).toBe(20)
     }
 
     // Valores corruptos en localStorage caen a defaults seguros
     localStorage.setItem(
       'pos_birria_printer_settings_v1',
-      JSON.stringify({ printMethod: 'invalido', bleChunkSize: 0, baudRate: 1234 }),
+      JSON.stringify({
+        printMethod: 'invalido',
+        bleWriteMode: 'invalido',
+        bleChunkSize: 0,
+        baudRate: 1234,
+        includeLogo: 'si',
+      }),
     )
     const fallback = loadPrinterSettings()
     expect(fallback.printMethod).toBe('auto')
-    expect(fallback.bleChunkSize).toBeUndefined()
+    expect(fallback.bleWriteMode).toBe('auto')
+    expect(fallback.bleChunkSize).toBe(64)
     expect(fallback.baudRate).toBe(9600)
+    expect(fallback.includeLogo).toBe(true)
 
     localStorage.setItem('pos_birria_printer_settings_v1', '{json-roto')
     expect(loadPrinterSettings()).toEqual(DEFAULT_PRINTER_SETTINGS)
 
-    // Migración v1.8.0: bleChunkSize: 20 sin _v se limpia para permitir 64 B automáticos en write
+    // Migración v1.8.0: bleChunkSize: 20 sin _v vuelve al default 64 B
     localStorage.setItem(
       'pos_birria_printer_settings_v1',
       JSON.stringify({ paperWidth: '58mm', printMethod: 'bluetooth', bleChunkSize: 20 }),
     )
-    expect(loadPrinterSettings().bleChunkSize).toBeUndefined()
+    expect(loadPrinterSettings().bleChunkSize).toBe(64)
 
     // Override explícito guardado en v2 sí conserva bleChunkSize: 20
     savePrinterSettings({ ...DEFAULT_PRINTER_SETTINGS, bleChunkSize: 20 })
@@ -374,10 +401,21 @@ describe('printer service', () => {
       expect(cached).toBe(raster)
       expect(mockCtx.getImageData).toHaveBeenCalledTimes(1)
 
-      // generarEscPosTicketConLogo antepone initCenter + raster + LF
+      // generarEscPosTicketConLogo antepone initCenter + raster + LF SIN doble ESC @
       const fullWithLogo = await generarEscPosTicketConLogo(ordenFixture, DEFAULT_PRINTER_SETTINGS, '/logo-ticket-lineart.svg')
       expect(Array.from(fullWithLogo.slice(0, 8))).toEqual([0x1b, 0x40, 0x1b, 0x74, 0x02, 0x1b, 0x61, 0x01])
       expect(Array.from(fullWithLogo.slice(8, 12))).toEqual([0x1d, 0x76, 0x30, 0x00])
+      // Verificar que después del raster + LF NO vuelve a aparecer ESC @ (0x1b, 0x40)
+      const afterLogo = Array.from(fullWithLogo.slice(8 + raster.length + 1, 8 + raster.length + 4))
+      expect(afterLogo.slice(0, 2)).not.toEqual([0x1b, 0x40])
+
+      // includeLogo: false omite completamente el raster GS v 0
+      const withoutLogo = await generarEscPosTicketConLogo(
+        ordenFixture,
+        { ...DEFAULT_PRINTER_SETTINGS, includeLogo: false },
+        '/logo-ticket-lineart.svg',
+      )
+      expect(withoutLogo).toEqual(generarEscPosTicket(ordenFixture, { ...DEFAULT_PRINTER_SETTINGS, includeLogo: false }))
 
       // Error al cargar imagen retorna Uint8Array(0) sin lanzar
       clearLogoRasterCache()
@@ -651,6 +689,10 @@ describe('printer service', () => {
     expect(imprimirTicketHtml(ordenFixture, { ...DEFAULT_PRINTER_SETTINGS, paperWidth: '80mm' })).toBe(true)
     expect(writeDoc).toHaveBeenCalledTimes(2)
     expect(writeDoc.mock.calls[0][0]).toContain('/logo-ticket-lineart.svg')
+    expect(writeDoc.mock.calls[0][0]).not.toContain('58mm auto')
+    expect(writeDoc.mock.calls[1][0]).not.toContain('80mm auto')
+    expect(writeDoc.mock.calls[0][0]).toContain('@page { margin:')
+    expect(writeDoc.mock.calls[0][0]).toContain('document.images')
 
     // Modo 'auto' en escritorio (sin móvil) -> usa HTML
     const autoDesktopRes = await imprimirTicket(ordenFixture, {
@@ -703,28 +745,36 @@ describe('printer service', () => {
     expect(htmlRes.methodUsed).toBe('html')
     expect(htmlRes.fallbackUsed).toBe(false)
 
-    // WebSerial no disponible -> fallback explícito a HTML
-    expect(await imprimirWebSerial(ordenFixture, DEFAULT_PRINTER_SETTINGS)).toBe(false)
-    const serialFallback = await imprimirTicket(ordenFixture, {
+    // WebSerial no disponible -> SIN fallback silencioso a HTML
+    const serialNoSupport = await imprimirWebSerial(ordenFixture, DEFAULT_PRINTER_SETTINGS)
+    expect(serialNoSupport.ok).toBe(false)
+    expect(serialNoSupport.methodUsed).toBe('webserial')
+    expect(serialNoSupport.fallbackUsed).toBe(false)
+
+    openSpy.mockClear()
+    const serialTicketNoSupport = await imprimirTicket(ordenFixture, {
       ...DEFAULT_PRINTER_SETTINGS,
       printMethod: 'webserial',
     })
-    expect(serialFallback.ok).toBe(true)
-    expect(serialFallback.methodUsed).toBe('html')
-    expect(serialFallback.fallbackUsed).toBe(true)
+    expect(serialTicketNoSupport.ok).toBe(false)
+    expect(serialTicketNoSupport.methodUsed).toBe('webserial')
+    expect(serialTicketNoSupport.fallbackUsed).toBe(false)
+    expect(openSpy).not.toHaveBeenCalled()
 
-    // WebSerial disponible y funcionando
+    // WebSerial disponible: reutiliza getPorts(), envía en chunks de 64 B y cierra limpiamente
     const write = vi.fn().mockResolvedValue(undefined)
     const releaseLock = vi.fn()
+    const writerClose = vi.fn().mockResolvedValue(undefined)
     const close = vi.fn().mockResolvedValue(undefined)
     const open = vi.fn().mockResolvedValue(undefined)
-    setNavigatorProp('serial', {
-      requestPort: vi.fn().mockResolvedValue({
-        open,
-        writable: { getWriter: () => ({ write, releaseLock }) },
-        close,
-      }),
-    })
+    const portObj = {
+      open,
+      writable: { getWriter: () => ({ write, releaseLock, close: writerClose }) },
+      close,
+    }
+    const getPorts = vi.fn().mockResolvedValue([portObj])
+    const requestPort = vi.fn().mockResolvedValue(portObj)
+    setNavigatorProp('serial', { getPorts, requestPort })
     const serialOk = await imprimirTicket(ordenFixture, {
       ...DEFAULT_PRINTER_SETTINGS,
       printMethod: 'webserial',
@@ -732,20 +782,58 @@ describe('printer service', () => {
     expect(serialOk.ok).toBe(true)
     expect(serialOk.methodUsed).toBe('webserial')
     expect(serialOk.fallbackUsed).toBe(false)
+    expect(getPorts).toHaveBeenCalledTimes(1)
+    expect(requestPort).not.toHaveBeenCalled()
     expect(open).toHaveBeenCalled()
-    expect(write).toHaveBeenCalled()
+    expect(write.mock.calls.length).toBeGreaterThan(1)
+    for (const [chunk] of write.mock.calls) {
+      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(64)
+    }
+    expect(writerClose).toHaveBeenCalled()
+    expect(releaseLock).toHaveBeenCalled()
     expect(close).toHaveBeenCalled()
 
-    // WebSerial con error -> fallback explícito a HTML
+    // WebSerial con error en writer.write() libera lock en finally y NO hace fallback a HTML
+    const failingWrite = vi.fn().mockRejectedValue(new Error('Cable desconectado'))
+    const failingReleaseLock = vi.fn()
+    const failingClose = vi.fn().mockResolvedValue(undefined)
     setNavigatorProp('serial', {
-      requestPort: vi.fn().mockRejectedValue(new Error('Usuario canceló')),
+      getPorts: vi.fn().mockResolvedValue([
+        {
+          open: vi.fn().mockResolvedValue(undefined),
+          writable: { getWriter: () => ({ write: failingWrite, releaseLock: failingReleaseLock }) },
+          close: failingClose,
+        },
+      ]),
+      requestPort: vi.fn(),
     })
-    const serialErrFallback = await imprimirTicket(ordenFixture, {
+    openSpy.mockClear()
+    const serialWriteErr = await imprimirTicket(ordenFixture, {
       ...DEFAULT_PRINTER_SETTINGS,
       printMethod: 'webserial',
     })
-    expect(serialErrFallback.fallbackUsed).toBe(true)
-    expect(serialErrFallback.methodUsed).toBe('html')
+    expect(serialWriteErr.ok).toBe(false)
+    expect(serialWriteErr.methodUsed).toBe('webserial')
+    expect(serialWriteErr.fallbackUsed).toBe(false)
+    expect(serialWriteErr.message).toContain('Cable desconectado')
+    expect(failingReleaseLock).toHaveBeenCalledTimes(1)
+    expect(failingClose).toHaveBeenCalledTimes(1)
+    expect(openSpy).not.toHaveBeenCalled()
+
+    // WebSerial con NotFoundError (cancelación) -> SIN fallback silencioso a HTML
+    setNavigatorProp('serial', {
+      getPorts: vi.fn().mockResolvedValue([]),
+      requestPort: vi.fn().mockRejectedValue(Object.assign(new Error('Cancelled'), { name: 'NotFoundError' })),
+    })
+    openSpy.mockClear()
+    const serialErrNoFallback = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'webserial',
+    })
+    expect(serialErrNoFallback.ok).toBe(false)
+    expect(serialErrNoFallback.fallbackUsed).toBe(false)
+    expect(serialErrNoFallback.methodUsed).toBe('webserial')
+    expect(openSpy).not.toHaveBeenCalled()
 
     // Bluetooth vía imprimirTicket (sin abrir diálogo HTML cuando no está conectado)
     openSpy.mockClear()
@@ -938,5 +1026,264 @@ describe('printer service', () => {
       }),
     ).toBe(true)
     expect(htmlChunks.join('')).toContain('Recoger en local')
+  })
+
+  it('TKT-056: modo auto en escritorio usa BLE cuando la impresora ya está conectada', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    // Escritorio macOS (no móvil)
+    setNavigatorProp(
+      'userAgent',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+    )
+    expect(isMobileDevice()).toBe(false)
+
+    const mockBle = createMockBleDevice({ name: 'Mac BLE Printer' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockBle.device) })
+    await conectarBluetooth()
+
+    const res = await imprimirTicket(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'auto' },
+      { bleChunkDelayMs: 0 },
+    )
+    expect(res.ok).toBe(true)
+    expect(res.methodUsed).toBe('bluetooth')
+    expect(res.fallbackUsed).toBe(false)
+    expect(openSpy).not.toHaveBeenCalled()
+  })
+
+  it('TKT-056: prioriza servicios y características BLE conocidas, expone diagnóstico y respeta bleWriteMode', async () => {
+    const genericChar = {
+      uuid: '0000aaaa-0000-1000-8000-00805f9b34fb',
+      properties: { write: true },
+      writeValueWithResponse: vi.fn().mockResolvedValue(undefined),
+    }
+    const knownChar = {
+      uuid: BLE_PRINTER_CHAR_UUIDS[0], // 2af1
+      properties: { write: true, writeWithoutResponse: true },
+      writeValueWithResponse: vi.fn().mockResolvedValue(undefined),
+      writeValueWithoutResponse: vi.fn().mockResolvedValue(undefined),
+    }
+    const unknownService = {
+      uuid: '00009999-0000-1000-8000-00805f9b34fb',
+      getCharacteristics: vi.fn().mockResolvedValue([genericChar]),
+    }
+    const knownService = {
+      uuid: BLE_PRINTER_SERVICE_UUIDS[0],
+      getCharacteristics: vi.fn().mockResolvedValue([genericChar, knownChar]),
+    }
+
+    const gatt = {
+      connected: false,
+      connect: vi.fn(async () => {
+        gatt.connected = true
+        return gatt
+      }),
+      disconnect: vi.fn(() => {
+        gatt.connected = false
+      }),
+      getPrimaryServices: vi.fn().mockResolvedValue([unknownService, knownService]),
+    }
+    const device = {
+      id: 'ranked-1',
+      name: 'Ranked Printer',
+      gatt,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(device) })
+
+    const status = await conectarBluetooth()
+    expect(status.connected).toBe(true)
+    expect(status.serviceUuid).toBe(BLE_PRINTER_SERVICE_UUIDS[0])
+    expect(status.characteristicUuid).toBe(BLE_PRINTER_CHAR_UUIDS[0])
+    expect(status.writeMode).toBe('with-response')
+
+    // Forzar bleWriteMode: 'without-response' + chunk 20B
+    const resNoResp = await imprimirWebBluetooth(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, bleWriteMode: 'without-response', bleChunkSize: 20 },
+      { chunkDelayMs: 0 },
+    )
+    expect(resNoResp.ok).toBe(true)
+    expect(knownChar.writeValueWithoutResponse).toHaveBeenCalled()
+    expect(knownChar.writeValueWithResponse).not.toHaveBeenCalled()
+    for (const [chunk] of knownChar.writeValueWithoutResponse.mock.calls) {
+      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(20)
+    }
+
+    // Forzar bleWriteMode: 'with-response' + chunk 64B
+    knownChar.writeValueWithoutResponse.mockClear()
+    const resWithResp = await imprimirWebBluetooth(
+      ordenFixture,
+      { ...DEFAULT_PRINTER_SETTINGS, bleWriteMode: 'with-response', bleChunkSize: 64 },
+      { chunkDelayMs: 0 },
+    )
+    expect(resWithResp.ok).toBe(true)
+    expect(knownChar.writeValueWithResponse).toHaveBeenCalled()
+    expect(knownChar.writeValueWithoutResponse).not.toHaveBeenCalled()
+  })
+
+  it('TKT-056: WebUSB descubre classCode 7, reutiliza getDevices, envía chunks y maneja CUPS/SecurityError sin fallback HTML', async () => {
+    expect(isWebUsbSupported()).toBe(false)
+    expect(getWebUsbPrinterStatus().supported).toBe(false)
+    await expect(conectarImpresoraUsb()).rejects.toThrow(/no soporta WebUSB/i)
+
+    const noSupportRes = await imprimirWebUsb(ordenFixture)
+    expect(noSupportRes.ok).toBe(false)
+    expect(noSupportRes.methodUsed).toBe('webusb')
+    expect(noSupportRes.fallbackUsed).toBe(false)
+
+    const transferOut = vi.fn().mockResolvedValue({ status: 'ok', bytesWritten: 64 })
+    const claimInterface = vi.fn().mockResolvedValue(undefined)
+    const releaseInterface = vi.fn().mockResolvedValue(undefined)
+    const selectConfiguration = vi.fn().mockResolvedValue(undefined)
+    const usbOpen = vi.fn().mockResolvedValue(undefined)
+    const usbClose = vi.fn().mockResolvedValue(undefined)
+
+    const usbDevice = {
+      vendorId: 0x0483,
+      productId: 0x5743,
+      productName: 'POS-58 Thermal',
+      configuration: {
+        configurationValue: 1,
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              interfaceClass: 7,
+              endpoints: [{ endpointNumber: 1, direction: 'out', packetSize: 64 }],
+            },
+          },
+        ],
+      },
+      open: usbOpen,
+      close: usbClose,
+      selectConfiguration,
+      claimInterface,
+      releaseInterface,
+      transferOut,
+    }
+
+    const requestDevice = vi.fn().mockResolvedValue(usbDevice)
+    const getDevices = vi.fn().mockResolvedValue([usbDevice])
+    setNavigatorProp('usb', { requestDevice, getDevices })
+
+    expect(isWebUsbSupported()).toBe(true)
+    const connected = await conectarImpresoraUsb()
+    expect(connected.connected).toBe(true)
+    expect(connected.deviceName).toBe('POS-58 Thermal')
+    expect(requestDevice).toHaveBeenCalledWith({ filters: [{ classCode: 7 }] })
+
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const resOk = await imprimirTicket(ordenFixture, {
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'webusb',
+    })
+    expect(resOk.ok).toBe(true)
+    expect(resOk.methodUsed).toBe('webusb')
+    expect(resOk.fallbackUsed).toBe(false)
+    expect(usbOpen).toHaveBeenCalled()
+    expect(claimInterface).toHaveBeenCalledWith(0)
+    expect(transferOut).toHaveBeenCalled()
+    for (const [ep, chunk] of transferOut.mock.calls) {
+      expect(ep).toBe(1)
+      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(64)
+    }
+    expect(releaseInterface).toHaveBeenCalledWith(0)
+    expect(usbClose).toHaveBeenCalled()
+    expect(openSpy).not.toHaveBeenCalled()
+
+    // Error SecurityError / NetworkError (bloqueo CUPS/macOS) -> mensaje diagnóstico y cero fallback HTML
+    claimInterface.mockRejectedValueOnce(Object.assign(new Error('Access denied'), { name: 'SecurityError' }))
+    const resCups = await imprimirWebUsb(ordenFixture)
+    expect(resCups.ok).toBe(false)
+    expect(resCups.methodUsed).toBe('webusb')
+    expect(resCups.fallbackUsed).toBe(false)
+    expect(resCups.message).toMatch(/CUPS|sistema|driver/i)
+    expect(usbClose).toHaveBeenCalled()
+
+    desconectarImpresoraUsb()
+    expect(getWebUsbPrinterStatus().connected).toBe(false)
+  })
+
+  it('TKT-056: imprimirTicketPrueba omite el logo raster (includeLogo: false)', async () => {
+    const mockBle = createMockBleDevice({ name: 'Test BLE' })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockBle.device) })
+    await conectarBluetooth()
+
+    const writeWithResp = mockBle.chars[0].writeValueWithResponse as ReturnType<typeof vi.fn>
+    const res = await imprimirTicketPrueba(
+      { ...DEFAULT_PRINTER_SETTINGS, printMethod: 'bluetooth', includeLogo: true },
+      { bleChunkDelayMs: 0 },
+    )
+    expect(res.ok).toBe(true)
+    expect(res.methodUsed).toBe('bluetooth')
+    // Concatenar bytes enviados y verificar que NO contiene GS v 0 (0x1d 0x76 0x30)
+    const sent = writeWithResp.mock.calls.flatMap(([c]) => Array.from(c as Uint8Array))
+    let hasGsV0 = false
+    for (let i = 0; i < sent.length - 2; i++) {
+      if (sent[i] === 0x1d && sent[i + 1] === 0x76 && sent[i + 2] === 0x30) {
+        hasGsV0 = true
+      }
+    }
+    expect(hasGsV0).toBe(false)
+  })
+
+  it('TKT-056: respeta bleChunkSize/bleWriteMode persistidos en localStorage e includeLogo: false en HTML', async () => {
+    savePrinterSettings({
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'bluetooth',
+      bleWriteMode: 'without-response',
+      bleChunkSize: 20,
+    })
+
+    const dualChar = {
+      uuid: BLE_PRINTER_CHAR_UUIDS[0],
+      properties: { write: true, writeWithoutResponse: true },
+      writeValueWithResponse: vi.fn().mockResolvedValue(undefined),
+      writeValueWithoutResponse: vi.fn().mockResolvedValue(undefined),
+    }
+    const mockBle = createMockBleDevice({
+      name: 'Dual BLE',
+      characteristics: [dualChar],
+    })
+    setNavigatorProp('bluetooth', { requestDevice: vi.fn().mockResolvedValue(mockBle.device) })
+    const status = await conectarBluetooth()
+    expect(status.writeMode).toBe('without-response')
+
+    // Saved bleWriteMode: 'auto' + bleChunkSize: 20 without overrideSettings must send <= 20B chunks
+    savePrinterSettings({
+      ...DEFAULT_PRINTER_SETTINGS,
+      printMethod: 'bluetooth',
+      bleWriteMode: 'auto',
+      bleChunkSize: 20,
+    })
+    dualChar.writeValueWithResponse.mockClear()
+    const res = await imprimirWebBluetooth(ordenFixture, undefined, { chunkDelayMs: 0 })
+    expect(res.ok).toBe(true)
+    expect(dualChar.writeValueWithResponse).toHaveBeenCalled()
+    for (const [chunk] of dualChar.writeValueWithResponse.mock.calls) {
+      expect((chunk as Uint8Array).length).toBeLessThanOrEqual(20)
+    }
+
+    // HTML con includeLogo: false no debe renderizar <img> del logo
+    const writtenHtml: string[] = []
+    vi.spyOn(window, 'open').mockReturnValue({
+      document: {
+        write: (html: string) => {
+          writtenHtml.push(html)
+        },
+        close: vi.fn(),
+      },
+      focus: vi.fn(),
+      print: vi.fn(),
+    } as unknown as Window)
+
+    expect(imprimirTicketHtml(ordenFixture, { includeLogo: false })).toBe(true)
+    expect(writtenHtml[0]).not.toContain('/logo-ticket-lineart.svg')
+
+    expect(imprimirTicketHtml(ordenFixture, { includeLogo: true })).toBe(true)
+    expect(writtenHtml[1]).toContain('/logo-ticket-lineart.svg')
   })
 })
