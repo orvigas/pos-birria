@@ -33,6 +33,8 @@ interface ResumenFinanciero {
   pnl: {
     ordenes_cobradas: number
     ticket_promedio_mxn: string
+    ventas_brutas_mxn?: string
+    descuentos_mxn?: string
     ventas_totales_mxn: string
     costo_insumos_mxn: string
     utilidad_bruta_mxn: string
@@ -351,6 +353,9 @@ async function enviarCorreo(): Promise<void> {
           </p>
           <p class="mt-1 text-xl font-extrabold tabular-nums text-emerald-300">${{ resumen.pnl.ventas_totales_mxn }}</p>
           <p class="mt-0.5 text-[11px] text-stone-400">{{ resumen.pnl.ordenes_cobradas }} órdenes · Prom ${{ resumen.pnl.ticket_promedio_mxn }}</p>
+          <p v-if="resumen.pnl.descuentos_mxn && Number(resumen.pnl.descuentos_mxn) > 0" class="mt-0.5 text-[10px] text-amber-300">
+            Brutas ${{ resumen.pnl.ventas_brutas_mxn ?? resumen.pnl.ventas_totales_mxn }} · Descuentos/Promos −${{ resumen.pnl.descuentos_mxn }}
+          </p>
         </article>
         <article class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4">
           <p class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-stone-400">

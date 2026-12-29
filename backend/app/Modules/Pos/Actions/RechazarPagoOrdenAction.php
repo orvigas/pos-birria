@@ -8,6 +8,7 @@ use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Configuracion\Services\ConfiguracionService;
+use App\Modules\Marketing\Services\CuponService;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenComprobantePago;
@@ -25,6 +26,7 @@ final readonly class RechazarPagoOrdenAction
         private AuditContextResolver $contextResolver,
         private WhatsAppSessionRepository $sessionRepository,
         private ConfiguracionService $configuracion,
+        private CuponService $cuponService,
     ) {}
 
     public function execute(
@@ -85,6 +87,8 @@ final readonly class RechazarPagoOrdenAction
                     'estado_operativo' => Orden::OPERATIVO_CANCELADA,
                     'expira_en' => null,
                 ]);
+
+                $this->cuponService->liberarPorOrden($locked->id);
 
                 OutboxEvent::query()->create([
                     'event_type' => 'pos.orden.cancelada',

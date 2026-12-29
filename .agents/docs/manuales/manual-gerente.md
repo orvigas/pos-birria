@@ -27,10 +27,16 @@ Tu PIN de supervisor autoriza:
    - No se ofrecen productos agotados ni fuera del menú vigente. Puedes **Pausar**, editar o eliminar reglas.
    - Arriba se muestra la conversión de los últimos 30 días.
 
-5. **Publicar en Facebook (`v1.18.0`):** desde **Admin → Productos y Precios** puedes publicar avisos o promociones directamente en la Página oficial de Facebook:
-   - Pulsa **Publicar en Facebook** en la cabecera del catálogo para redactar un aviso libre, o pulsa **Facebook** en la fila de cualquier producto/promoción para precargar su nombre, precio, descripción y fotografía pública (`https://`).
-   - Verifica la vista previa antes de enviar. Al publicarse con éxito, el sistema limpia automáticamente la caché del feed de la Landing Pública y muestra el enlace directo al post.
-   - Si el servidor aún no tiene configuradas las credenciales de Meta (`META_FACEBOOK_PAGE_ID` y `META_FACEBOOK_PAGE_TOKEN`), el modal mostrará un aviso informativo y mantendrá deshabilitado el envío.
+5. **Publicar y programar en Facebook (`v1.18.0` / `v1.19.0`):** desde **Admin → Productos y Precios** puedes publicar o programar avisos y promociones directamente en la Página oficial de Facebook:
+   - Al crear o editar un producto/combo, pulsa **Guardar y Publicar en Facebook** (o el botón **Facebook** en su fila) para precargar nombre, precio, descripción y fotografía pública (`https://`).
+   - Activa **Programar publicación** para agendar fecha/hora entre **+10 minutos y +30 días** (usa flujo oficial de 2 pasos de Meta Graph API v26.0 con cola Redis) y pulsa **Insertar disclaimer Meta** cuando publiques dinámicas/sorteos.
+   - Consulta el historial reciente de publicaciones/programaciones y sus estados (`pendiente`, `programada`, `publicada`, `error`).
+
+6. **Campañas, Club Birriero y Referidos (`Admin → Campañas`, `v1.19.0`):**
+   - Gestiona las campañas activas (`Club Birriero`, `Referidos`, `Dinámica Facebook`), ajustando producto regalo, vigencia y consumo mínimo diferenciado para **entre semana** (`$100`) y **fin de semana** (`$135`).
+   - Usa **Emitir cupón manual** para entregar un código único de un solo uso al ganador de una dinámica *"Comenta tu favorito"* en Facebook.
+   - Los clientes en WhatsApp pueden escribir **`CLUB`**, **`REFERIDO`** o **`MIS CUPONES`** (respuestas ultracompactas de 1 mensaje).
+   - En **Catálogo**, el canje de cupones funciona **exclusivamente en línea**; el backend agrega el producto regalo como ítem real (descontando receta en inventario) y refleja `ventas_brutas_mxn` vs `descuentos_mxn` en Finanzas/P&L.
 
 ![Administración de productos, precios, menús y galería multi-imagen](./imagenes/08-admin-productos-galeria.png)
 

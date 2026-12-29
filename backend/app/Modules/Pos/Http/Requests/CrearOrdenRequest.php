@@ -29,6 +29,7 @@ class CrearOrdenRequest extends FormRequest
             'mesa_id' => ['nullable', 'integer', Rule::exists(Mesa::class, 'id')->whereNull('eliminado_en')],
             'referencia_cliente' => ['nullable', 'string', 'max:120'],
             'descuento_mxn' => ['nullable', 'numeric', 'min:0'],
+            'cupon_codigo' => ['nullable', 'string', 'max:32'],
             'notas' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.producto_id' => ['required', 'integer', Rule::exists(Producto::class, 'id')->whereNull('eliminado_en')],

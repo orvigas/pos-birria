@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Modules\Auditoria\Enums\EstadoAuditLog;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
+use App\Modules\Marketing\Services\CuponService;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\Orden;
@@ -25,6 +26,7 @@ class ExpirarOrdenesWhatsappCommand extends Command
     public function handle(
         WhatsAppSessionRepository $sessions,
         AuditContextResolver $contextResolver,
+        CuponService $cuponService,
     ): int {
         $ahoraIso = now()->toIso8601String();
         $estadoCancelada = EstadoOrden::query()->where('codigo', 'CANCELADA')->first();
@@ -45,7 +47,7 @@ class ExpirarOrdenesWhatsappCommand extends Command
 
         foreach ($candidatas as $ordenId) {
             /** @var ?array{turno_caja_id: int, wa_id: ?string, folio: string} $resultado */
-            $resultado = DB::transaction(function () use ($ordenId, $estadoCancelada, $contextResolver): ?array {
+            $resultado = DB::transaction(function () use ($ordenId, $estadoCancelada, $contextResolver, $cuponService): ?array {
                 /** @var ?Orden $locked */
                 $locked = Orden::query()
                     ->whereKey($ordenId)
@@ -77,6 +79,8 @@ class ExpirarOrdenesWhatsappCommand extends Command
                     'estado_operativo' => Orden::OPERATIVO_CANCELADA,
                     'expira_en' => null,
                 ]);
+
+                $cuponService->liberarPorOrden($locked->id);
 
                 $ctx = $contextResolver->resolve();
                 AuditLog::query()->create([

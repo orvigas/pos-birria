@@ -1,7 +1,7 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2026-12-28
-- **En producción (`main`):** `v1.18.1` (`TKT-052` Facebook Graph API `v26.0` activo en vivo + feed al final antes del footer + íconos sociales + `quesabirria.webp?v=2` + 26 fotos comerciales del menú)
+- **En producción (`main`):** `v1.18.1` (en `develop` preparando `v1.19.0` con `TKT-053` y `TKT-054`)
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 

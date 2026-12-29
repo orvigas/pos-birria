@@ -31,6 +31,20 @@ export function sanitizarUrlHttps(valor: string | undefined): string | null {
   }
 }
 
+export function construirFacebookReviewsUrl(facebookUrl: string | null): string | null {
+  if (!facebookUrl) return null
+  try {
+    const parsed = new URL(facebookUrl)
+    if (parsed.pathname.includes('profile.php')) {
+      parsed.searchParams.set('sk', 'reviews')
+      return parsed.toString()
+    }
+  } catch {
+    return null
+  }
+  return `${facebookUrl.replace(/\/$/, '')}/reviews`
+}
+
 export function leerContacto(config: Record<string, string>): ContactoNegocio {
   const telefonoVisible = texto(config['negocio.telefono_display'])
   const marcado = digitos(telefonoVisible ?? undefined)
@@ -45,7 +59,7 @@ export function leerContacto(config: Record<string, string>): ContactoNegocio {
     correo: texto(config['negocio.correo']),
     facebookUrl,
     instagramUrl,
-    facebookReviewsUrl: facebookUrl ? `${facebookUrl.replace(/\/$/, '')}/reviews` : null,
+    facebookReviewsUrl: construirFacebookReviewsUrl(facebookUrl),
   }
 }
 

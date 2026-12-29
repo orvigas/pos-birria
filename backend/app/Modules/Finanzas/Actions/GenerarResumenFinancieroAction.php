@@ -26,10 +26,14 @@ final readonly class GenerarResumenFinancieroAction
             ->join('pos.estados_orden as eo', 'eo.id', '=', 'o.estado_id')
             ->where('eo.codigo', 'COBRADA')
             ->whereBetween('o.cobrado_en', [$inicio, $fin])
-            ->selectRaw('COUNT(*)::int as ordenes_cobradas, COALESCE(SUM(o.total_mxn), 0) as total_ventas')
+            ->selectRaw('COUNT(*)::int as ordenes_cobradas, COALESCE(SUM(o.subtotal_mxn), 0) as total_bruto, COALESCE(SUM(o.descuento_mxn), 0) as total_descuentos, COALESCE(SUM(o.total_mxn), 0) as total_ventas')
             ->first();
 
         $ordenesCobradas = (int) ($ventasRow->ordenes_cobradas ?? 0);
+        /** @var numeric-string $ventasBrutas */
+        $ventasBrutas = bcadd((string) ($ventasRow->total_bruto ?? '0'), '0', 2);
+        /** @var numeric-string $descuentosMxn */
+        $descuentosMxn = bcadd((string) ($ventasRow->total_descuentos ?? '0'), '0', 2);
         /** @var numeric-string $ventasTotales */
         $ventasTotales = bcadd((string) ($ventasRow->total_ventas ?? '0'), '0', 2);
         $ticketPromedio = $ordenesCobradas > 0
@@ -152,6 +156,8 @@ final readonly class GenerarResumenFinancieroAction
             'pnl' => [
                 'ordenes_cobradas' => $ordenesCobradas,
                 'ticket_promedio_mxn' => $ticketPromedio,
+                'ventas_brutas_mxn' => $ventasBrutas,
+                'descuentos_mxn' => $descuentosMxn,
                 'ventas_totales_mxn' => $ventasTotales,
                 'costo_insumos_mxn' => $costoInsumos,
                 'utilidad_bruta_mxn' => $utilidadBruta,

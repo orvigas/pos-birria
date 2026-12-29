@@ -13,6 +13,7 @@ use App\Modules\Catalogo\Models\ComboItem;
 use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Marketing\Services\CuponService;
 use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\CanalVenta;
@@ -33,6 +34,7 @@ final readonly class CrearOrdenAction
     public function __construct(
         private RegistrarPagosOrdenAction $registrarPagos,
         private AuditContextResolver $contextResolver,
+        private CuponService $cuponService,
     ) {}
 
     /**
@@ -42,6 +44,7 @@ final readonly class CrearOrdenAction
      *     mesa_id?: ?int,
      *     referencia_cliente?: ?string,
      *     descuento_mxn?: ?string,
+     *     cupon_codigo?: ?string,
      *     notas?: ?string,
      *     estado_inicial_codigo?: 'ABIERTA'|'PENDIENTE_PAGO',
      *     estado_operativo?: string,
@@ -363,16 +366,59 @@ final readonly class CrearOrdenAction
                 }
             }
 
-            /** @var numeric-string $descuento */
-            $descuento = isset($data['descuento_mxn']) && $data['descuento_mxn'] !== ''
-                ? bcadd((string) $data['descuento_mxn'], '0', 2)
-                : '0.00';
+            $cuponCodigo = isset($data['cupon_codigo']) ? trim($data['cupon_codigo']) : '';
+            $cuponReservado = null;
+
+            if ($cuponCodigo !== '') {
+                $validacionCupon = $this->cuponService->validarParaOrden(
+                    codigo: $cuponCodigo,
+                    subtotalSinRegalo: (float) $subtotalOrden,
+                    bloquear: true,
+                );
+                $cuponReservado = $validacionCupon['cupon'];
+                $productoRegalo = $validacionCupon['producto'];
+                /** @var numeric-string $precioRegalo */
+                $precioRegalo = bcadd((string) $productoRegalo->precio_base_mxn, '0', 2);
+                /** @var numeric-string $tasaIvaRegalo */
+                $tasaIvaRegalo = (string) $productoRegalo->tasa_iva;
+
+                $subtotalOrden = bcadd($subtotalOrden, $precioRegalo, 2);
+                if (bccomp($tasaIvaRegalo, '0.0000', 4) > 0) {
+                    $divisorRegalo = bcadd('1', $tasaIvaRegalo, 4);
+                    $baseSinIvaRegalo = bcdiv($precioRegalo, $divisorRegalo, 2);
+                    $impuestosOrden = bcadd($impuestosOrden, bcsub($precioRegalo, $baseSinIvaRegalo, 2), 2);
+                }
+
+                OrdenItem::query()->create([
+                    'orden_id' => $orden->id,
+                    'producto_id' => $productoRegalo->id,
+                    'menu_id' => null,
+                    'nombre_snapshot' => $productoRegalo->nombre.' (Regalo cupón '.$cuponReservado->codigo.')',
+                    'cantidad' => 1,
+                    'precio_unitario_mxn' => $precioRegalo,
+                    'tasa_iva_snapshot' => $tasaIvaRegalo,
+                    'estado' => EstadoOrdenItem::Activo,
+                    'notas' => 'Cupón '.$cuponReservado->codigo,
+                ]);
+
+                // El descuento de cupón siempre se calcula en el servidor.
+                $descuento = $precioRegalo;
+            } else {
+                /** @var numeric-string $descuento */
+                $descuento = isset($data['descuento_mxn']) && $data['descuento_mxn'] !== ''
+                    ? bcadd((string) $data['descuento_mxn'], '0', 2)
+                    : '0.00';
+            }
 
             if (bccomp($descuento, $subtotalOrden, 2) > 0) {
                 throw new DomainProblemException(422, 'DESCUENTO_EXCEDE_SUBTOTAL', 'El descuento no puede exceder el subtotal.');
             }
 
             $totalOrden = bcsub($subtotalOrden, $descuento, 2);
+
+            if ($cuponReservado !== null) {
+                $this->cuponService->reservarEnOrden($cuponReservado, $orden->id, (float) $descuento);
+            }
 
             $orden->update([
                 'folio' => $folio,

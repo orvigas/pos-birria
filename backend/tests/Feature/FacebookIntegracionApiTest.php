@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Modules\Auditoria\Models\AuditLog;
+use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Meta\Actions\PublicarFacebookAction;
+use App\Modules\Meta\Jobs\PublicarFacebookJob;
+use App\Modules\Meta\Models\PublicacionFacebook;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -279,5 +284,218 @@ class FacebookIntegracionApiTest extends TestCase
             'mensaje' => 'Promoción con imagen insegura',
             'imagen_url' => 'http://birriaelmuneco.com/media/foto.jpg',
         ])->assertStatus(422);
+
+        // Cajero también recibe 403 en listado de publicaciones
+        Sanctum::actingAs($cajero);
+        $this->getJson('/api/v1/admin/facebook/publicaciones')->assertForbidden();
+    }
+
+    public function test_programar_en_facebook_con_foto_usa_flujo_dos_pasos_y_no_limpia_cache(): void
+    {
+        config([
+            'facebook.page_id' => '555000',
+            'facebook.page_token' => 'EAA_SECRET_TOKEN',
+        ]);
+
+        Cache::put('facebook:feed:555000:6', ['configurado' => true, 'posts' => []], 1200);
+
+        Http::fake([
+            'https://graph.facebook.com/v26.0/555000/photos' => Http::response([
+                'id' => '777111',
+            ], 200),
+            'https://graph.facebook.com/v26.0/555000/feed' => Http::response([
+                'id' => '555000_301',
+            ], 200),
+        ]);
+
+        $admin = Usuario::factory()->create();
+        $admin->assignRole('administrador');
+        Sanctum::actingAs($admin);
+
+        $producto = Producto::query()->first();
+        $programarPara = now()->addHours(2)->startOfMinute();
+
+        $response = $this->postJson('/api/v1/admin/facebook/publicar', [
+            'mensaje' => '¡Mañana viernes hay Dúo Birriero!',
+            'imagen_url' => 'https://birriaelmuneco.com/media/duo-birriero.webp',
+            'producto_id' => $producto?->id,
+            'programar_para' => $programarPara->toIso8601String(),
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.id', '555000_301')
+            ->assertJsonPath('data.estado', PublicacionFacebook::ESTADO_PROGRAMADA)
+            ->assertJsonPath('data.con_imagen', true)
+            ->assertJsonPath('data.permalink_url', 'https://www.facebook.com/555000_301');
+
+        // No debe limpiar el caché del feed público porque aún no se publica
+        $this->assertNotNull(Cache::get('facebook:feed:555000:6'));
+
+        // Paso 1: subida temporal de foto
+        Http::assertSent(static fn (HttpClientRequest $req): bool => $req->url() === 'https://graph.facebook.com/v26.0/555000/photos'
+            && $req['url'] === 'https://birriaelmuneco.com/media/duo-birriero.webp'
+            && $req['published'] === false
+            && $req['temporary'] === true);
+
+        // Paso 2: feed programado con attached_media
+        $expectedMedia = json_encode([['media_fbid' => '777111']], JSON_THROW_ON_ERROR);
+        Http::assertSent(static fn (HttpClientRequest $req): bool => $req->url() === 'https://graph.facebook.com/v26.0/555000/feed'
+            && $req['message'] === '¡Mañana viernes hay Dúo Birriero!'
+            && $req['attached_media'] === $expectedMedia
+            && $req['published'] === false
+            && $req['unpublished_content_type'] === 'SCHEDULED'
+            && (int) $req['scheduled_publish_time'] === $programarPara->getTimestamp());
+
+        $this->assertDatabaseHas('meta.publicaciones_facebook', [
+            'fb_post_id' => '555000_301',
+            'estado' => PublicacionFacebook::ESTADO_PROGRAMADA,
+            'con_imagen' => true,
+            'producto_id' => $producto?->id,
+            'usuario_id' => $admin->id,
+        ]);
+    }
+
+    public function test_programar_en_facebook_solo_texto_y_listar_historial(): void
+    {
+        config([
+            'facebook.page_id' => '555000',
+            'facebook.page_token' => 'EAA_SECRET_TOKEN',
+        ]);
+
+        Http::fake([
+            'https://graph.facebook.com/v26.0/555000/feed' => Http::response([
+                'id' => '555000_401',
+            ], 200),
+        ]);
+
+        $gerente = Usuario::factory()->create();
+        $gerente->assignRole('gerente');
+        Sanctum::actingAs($gerente);
+
+        $programarPara = now()->addDay()->startOfMinute();
+
+        $this->postJson('/api/v1/admin/facebook/publicar', [
+            'mensaje' => 'Recordatorio: este domingo abrimos temprano.',
+            'programar_para' => $programarPara->toIso8601String(),
+        ])->assertCreated()
+            ->assertJsonPath('data.id', '555000_401')
+            ->assertJsonPath('data.estado', PublicacionFacebook::ESTADO_PROGRAMADA)
+            ->assertJsonPath('data.con_imagen', false);
+
+        Http::assertSentCount(1);
+        Http::assertSent(static fn (HttpClientRequest $req): bool => $req->url() === 'https://graph.facebook.com/v26.0/555000/feed'
+            && $req['message'] === 'Recordatorio: este domingo abrimos temprano.'
+            && $req['published'] === false
+            && $req['unpublished_content_type'] === 'SCHEDULED'
+            && (int) $req['scheduled_publish_time'] === $programarPara->getTimestamp());
+
+        $this->getJson('/api/v1/admin/facebook/publicaciones')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.fb_post_id', '555000_401')
+            ->assertJsonPath('data.0.estado', PublicacionFacebook::ESTADO_PROGRAMADA)
+            ->assertJsonPath('data.0.usuario_nombre', $gerente->nombre);
+    }
+
+    public function test_rechaza_programacion_fuera_de_ventana_meta(): void
+    {
+        config([
+            'facebook.page_id' => '555000',
+            'facebook.page_token' => 'EAA_SECRET_TOKEN',
+        ]);
+
+        Http::fake();
+
+        $admin = Usuario::factory()->create();
+        $admin->assignRole('administrador');
+        Sanctum::actingAs($admin);
+
+        // Menos de +10 minutos
+        $this->postJson('/api/v1/admin/facebook/publicar', [
+            'mensaje' => 'Demasiado pronto',
+            'programar_para' => now()->addMinutes(5)->toIso8601String(),
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'FACEBOOK_PROGRAMACION_INVALIDA');
+
+        // Más de +30 días
+        $this->postJson('/api/v1/admin/facebook/publicar', [
+            'mensaje' => 'Demasiado lejos',
+            'programar_para' => now()->addDays(31)->toIso8601String(),
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'FACEBOOK_PROGRAMACION_INVALIDA');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_publicar_con_encolar_despacha_job_en_cola(): void
+    {
+        Queue::fake();
+        Http::fake();
+
+        config([
+            'facebook.page_id' => '555000',
+            'facebook.page_token' => 'EAA_SECRET_TOKEN',
+        ]);
+
+        $admin = Usuario::factory()->create();
+        $admin->assignRole('administrador');
+        Sanctum::actingAs($admin);
+
+        $programarPara = now()->addHours(3)->startOfMinute();
+
+        $response = $this->postJson('/api/v1/admin/facebook/publicar', [
+            'mensaje' => 'Publicación enviada a la cola Redis',
+            'programar_para' => $programarPara->toIso8601String(),
+            'encolar' => true,
+        ]);
+
+        $response->assertStatus(202)
+            ->assertJsonPath('data.encolado', true)
+            ->assertJsonPath('data.estado', PublicacionFacebook::ESTADO_PENDIENTE);
+
+        /** @var int $publicacionId */
+        $publicacionId = $response->json('data.publicacion_id');
+
+        Queue::assertPushed(
+            PublicarFacebookJob::class,
+            static fn (PublicarFacebookJob $job): bool => $job->publicacionId === $publicacionId,
+        );
+
+        Http::assertNothingSent();
+
+        $this->assertDatabaseHas('meta.publicaciones_facebook', [
+            'id' => $publicacionId,
+            'estado' => PublicacionFacebook::ESTADO_PENDIENTE,
+            'usuario_id' => $admin->id,
+        ]);
+    }
+
+    public function test_job_marca_registro_en_error_si_programacion_expira_antes_de_ejecutar(): void
+    {
+        Http::fake();
+
+        config([
+            'facebook.page_id' => '555000',
+            'facebook.page_token' => 'EAA_SECRET_TOKEN',
+        ]);
+
+        $admin = Usuario::factory()->create();
+        $admin->assignRole('administrador');
+
+        $registro = PublicacionFacebook::query()->create([
+            'usuario_id' => $admin->id,
+            'mensaje' => 'Publicación cuya ventana ya expiró en cola',
+            'estado' => PublicacionFacebook::ESTADO_PENDIENTE,
+            'programado_para' => now()->addMinutes(2),
+            'con_imagen' => false,
+        ]);
+
+        $job = new PublicarFacebookJob($registro->id);
+        $job->handle(app(PublicarFacebookAction::class));
+
+        $registro->refresh();
+        $this->assertSame(PublicacionFacebook::ESTADO_ERROR, $registro->estado);
+        $this->assertNotNull($registro->error_mensaje);
+        Http::assertNothingSent();
     }
 }

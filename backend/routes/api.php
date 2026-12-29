@@ -19,6 +19,8 @@ use App\Modules\Finanzas\Http\Controllers\MermaController;
 use App\Modules\Finanzas\Http\Controllers\ReporteFinancieroController;
 use App\Modules\Inventario\Http\Controllers\InsumoController;
 use App\Modules\Inventario\Http\Controllers\InventarioCatalogoController;
+use App\Modules\Marketing\Http\Controllers\MarketingAdminController;
+use App\Modules\Marketing\Http\Controllers\PosCuponController;
 use App\Modules\Meta\Http\Controllers\FacebookAdminController;
 use App\Modules\Meta\Http\Controllers\FacebookFeedPublicoController;
 use App\Modules\Pos\Http\Controllers\OrdenAlertaController;
@@ -145,6 +147,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('pos')->name('api.v1.pos.')->group(function (): void {
             Route::get('/catalogos', PosCatalogosController::class)->name('catalogos');
+            Route::get('/cupones/{codigo}', [PosCuponController::class, 'validar'])->name('cupones.validar');
             Route::get('/reparto/ordenes', [OrdenController::class, 'repartoIndex'])->name('reparto.ordenes');
             Route::get('/reparto/mi-estado', [RepartoController::class, 'showMiEstado'])->name('reparto.mi-estado.show');
             Route::patch('/reparto/mi-estado', [RepartoController::class, 'miEstado'])->name('reparto.mi-estado');
@@ -226,7 +229,16 @@ Route::prefix('v1')->group(function (): void {
 
         Route::prefix('admin/facebook')->middleware('can:catalogo.gestionar')->name('api.v1.admin.facebook.')->group(function (): void {
             Route::get('/estado', [FacebookAdminController::class, 'estado'])->name('estado');
+            Route::get('/publicaciones', [FacebookAdminController::class, 'publicaciones'])->name('publicaciones');
             Route::post('/publicar', [FacebookAdminController::class, 'publicar'])->name('publicar');
+        });
+
+        Route::prefix('admin/marketing')->middleware('can:catalogo.gestionar')->name('api.v1.admin.marketing.')->group(function (): void {
+            Route::get('/campanas', [MarketingAdminController::class, 'indexCampanas'])->name('campanas.index');
+            Route::post('/campanas', [MarketingAdminController::class, 'storeCampana'])->name('campanas.store');
+            Route::patch('/campanas/{campana}', [MarketingAdminController::class, 'updateCampana'])->name('campanas.update');
+            Route::get('/cupones', [MarketingAdminController::class, 'indexCupones'])->name('cupones.index');
+            Route::post('/cupones', [MarketingAdminController::class, 'storeCupon'])->name('cupones.store');
         });
 
         Route::post('/sistema/errores-criticos', ClienteErrorCriticoController::class)
