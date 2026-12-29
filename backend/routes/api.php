@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\HealthController;
+use App\Modules\Catalogo\Http\Controllers\CatalogoAdminControlController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoPublicoController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoSyncController;
 use App\Modules\Catalogo\Http\Controllers\HorarioController;
@@ -80,6 +81,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/horarios', [HorarioController::class, 'index'])->name('horarios.index');
             Route::post('/horarios', [HorarioController::class, 'store'])->name('horarios.store');
             Route::put('/horarios/{horario}', [HorarioController::class, 'update'])->name('horarios.update');
+            Route::delete('/horarios/{horario}', [HorarioController::class, 'destroy'])->name('horarios.destroy');
             Route::get('/horarios/excepciones', [HorarioExcepcionController::class, 'index'])->name('horarios.excepciones.index');
             Route::post('/horarios/excepciones', [HorarioExcepcionController::class, 'store'])->name('horarios.excepciones.store');
             Route::patch('/horarios/excepciones/{excepcion}', [HorarioExcepcionController::class, 'update'])->name('horarios.excepciones.update');
@@ -142,6 +144,9 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/{turno}', [TurnoCajaController::class, 'show'])->name('show');
             Route::get('/{turno}/movimientos', [TurnoCajaController::class, 'movimientos'])->name('movimientos.index');
             Route::post('/{turno}/movimientos', [TurnoCajaController::class, 'registrarMovimiento'])->name('movimientos.store');
+            Route::patch('/{turno}/horario', [TurnoCajaController::class, 'actualizarHorario'])
+                ->middleware('can:catalogo.gestionar')
+                ->name('horario.update');
             Route::post('/{turno}/cierre', [TurnoCajaController::class, 'cerrar'])->name('cierre');
         });
 
@@ -225,6 +230,12 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/{conversacion}/tomar', [WhatsAppHandoffController::class, 'tomar'])->name('tomar');
             Route::post('/{conversacion}/mensajes', [WhatsAppHandoffController::class, 'responder'])->name('responder');
             Route::post('/{conversacion}/resolver', [WhatsAppHandoffController::class, 'resolver'])->name('resolver');
+        });
+
+        Route::prefix('admin/catalogo')->middleware('can:catalogo.gestionar')->name('api.v1.admin.catalogo.')->group(function (): void {
+            Route::get('/menu-override', [CatalogoAdminControlController::class, 'showOverride'])->name('menu-override.show');
+            Route::post('/menu-override', [CatalogoAdminControlController::class, 'updateOverride'])->name('menu-override.update');
+            Route::post('/cache/invalidar', [CatalogoAdminControlController::class, 'invalidarCache'])->name('cache.invalidar');
         });
 
         Route::prefix('admin/facebook')->middleware('can:catalogo.gestionar')->name('api.v1.admin.facebook.')->group(function (): void {

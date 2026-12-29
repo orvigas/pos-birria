@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   AlertTriangle,
   Ban,
@@ -68,18 +68,26 @@ function onQuitarCupon(): void {
 }
 
 onMounted(async () => {
+  catalogo.iniciarReloj()
   await Promise.all([catalogo.hidratarDesdeDexie(), ordenes.hidratarCatalogosPos()])
   await catalogo.inicializarMenuPorTurno(caja.turnoActivo?.horario_id)
   await Promise.all([catalogo.sincronizarCatalogo(), ordenes.sincronizarCatalogosPos()])
   await catalogo.inicializarMenuPorTurno(caja.turnoActivo?.horario_id)
 })
 
+onUnmounted(() => {
+  catalogo.detenerReloj()
+})
+
 watch(
-  () => caja.turnoActivo?.horario_id,
-  (nuevoHorarioId) => {
-    if (nuevoHorarioId) {
-      void catalogo.inicializarMenuPorTurno(nuevoHorarioId)
-    }
+  [
+    () => caja.turnoActivo?.horario_id,
+    () => catalogo.catalogoVersion,
+    () => catalogo.menuVigenteIds.join(','),
+  ],
+  ([nuevoHorarioId], [viejoHorarioId]) => {
+    const cambioHorario = Boolean(nuevoHorarioId) && nuevoHorarioId !== viejoHorarioId
+    void catalogo.inicializarMenuPorTurno(nuevoHorarioId ?? undefined, cambioHorario || catalogo.menuVigenteIds.length > 0)
   },
 )
 

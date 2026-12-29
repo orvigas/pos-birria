@@ -2,6 +2,21 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2026-12-29
+
+### Added
+- (`TKT-055`) **Menú vigente real (`ResolverMenuVigenteService`), no-overlap de horarios, override manual e invalidación de caché en vivo (≤ 8s):**
+  - Nuevo `ResolverMenuVigenteService` como fuente única de verdad en `America/Mexico_City`: prioriza override manual activo/no expirado sobre `Menu::vigentesEn()`, y se reutiliza en **Bot de WhatsApp** (`activeMenusWithProducts`, `formatUnavailableForOrdersMessage`, `isWithinOrderWindow`), **POS sync**, **Landing Pública** y **OrdenAlertaController**.
+  - Prevención estricta de traslape (*overlap*) en `HorarioController::store/update` dentro de transacción con `pg_advisory_xact_lock` (`422 HORARIO_OVERLAP`), permitiendo rangos contiguos y edición de `menu_ids`. `HorarioResource` expone `menu_ids` y `es_vigente_ahora`.
+  - Endpoint `PATCH /api/v1/caja/turnos/{turno}/horario` (con auditoría `turno_horario_corregido` en `auditoria.audit_logs`), `GET/POST /api/v1/admin/catalogo/menu-override` (modo `auto` / `manual` con expiración opcional) y `POST /api/v1/admin/catalogo/cache/invalidar`.
+  - Propagación en tiempo real (≤ 8s): `OrdenAlertaController` incluye `catalogo_version`, `menu_vigente_ids` y `turno_horario_id` en payload y `ETag`; `App.vue` detecta cambios y sincroniza catálogo/turno automáticamente.
+  - UI POS: `CajaView.vue` preselecciona automáticamente el horario `es_vigente_ahora` (con aviso si el cajero elige otro día), `HorariosExcepcionesPanel.vue` agrega asignación de `menu_ids`, control **Auto / Override Manual** y botón **"Invalidar caché en sesiones abiertas"**.
+  - Landing Pública (`landing/src/App.vue`): expande automáticamente el menú vigente según `menu_vigente_ids` y reduce `stale-while-revalidate` (`max-age=15, stale-while-revalidate=30`).
+
+### Fixed
+- (`TKT-055`) Corregida la causa raíz por la que el bot y el POS mostraban menú de fin de semana en martes cuando el turno se abrió con `horario_id = 1`; `AbrirTurnoCajaRequest` ahora exige `activo = true`, `CatalogoCacheVersion::bump()` es atómico (`Cache::add` + `Cache::increment`), y `CatalogoView.vue` + `catalogo.ts` dejan de congelar la pestaña de menú por `menuInicializado`.
+- (`TKT-055`) En `WhatsAppConversationService::isWithinOrderWindow()`, fuera de ventana operativa nunca permite confirmar pedidos (solo muestra el próximo menú con aviso de horario).
+
 ## [1.19.0] - 2026-12-28
 
 ### Added

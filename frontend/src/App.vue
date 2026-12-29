@@ -31,12 +31,16 @@ import {
 } from './services/notifications'
 import { loadBusinessConfig, syncBusinessConfig } from './services/businessConfig'
 import { useAuthStore } from './stores/auth'
+import { useCajaStore } from './stores/caja'
+import { useCatalogoStore } from './stores/catalogo'
 import { useOrdenesStore } from './stores/ordenes'
 import { useSystemStore } from './stores/system'
 import { useWhatsappHandoffStore } from './stores/whatsappHandoff'
 
 const system = useSystemStore()
 const auth = useAuthStore()
+const caja = useCajaStore()
+const catalogo = useCatalogoStore()
 const ordenes = useOrdenesStore()
 const whatsappHandoff = useWhatsappHandoffStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'reparto' | 'admin'>('caja')
@@ -84,6 +88,7 @@ function resolveDefaultTab(): void {
 
 const waPendientesCount = ref(0)
 const waBannerOrden = ref<AlertaOrdenResumen | null>(null)
+const menuActualizadoAviso = ref(false)
 const pushSupported = ref(isWebPushSupported())
 const pushActive = ref(
   typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted',
@@ -92,6 +97,9 @@ const pushBusy = ref(false)
 const pushFeedback = ref<string | null>(null)
 
 let alertsEtag: string | null = null
+let lastCatalogoVersion: number | null = null
+let lastMenuVigenteKey: string | null = null
+let lastTurnoHorarioId: number | null = null
 let alertTracking: AlertTrackingState = {
   lastWaOrderId: null,
   lastComprobanteId: null,
@@ -99,6 +107,15 @@ let alertTracking: AlertTrackingState = {
   lastHandoffMensajeId: null,
 }
 let alertsInterval: ReturnType<typeof setInterval> | null = null
+let menuAvisoTimeout: ReturnType<typeof setTimeout> | null = null
+
+function notificarMenuActualizado(): void {
+  menuActualizadoAviso.value = true
+  if (menuAvisoTimeout !== null) clearTimeout(menuAvisoTimeout)
+  menuAvisoTimeout = setTimeout(() => {
+    menuActualizadoAviso.value = false
+  }, 4500)
+}
 
 async function pollWhatsappAlerts(): Promise<void> {
   if (
@@ -120,6 +137,32 @@ async function pollWhatsappAlerts(): Promise<void> {
     }
 
     const payload = res.data.data
+    const nextCatalogoVersion = typeof payload.catalogo_version === 'number' ? payload.catalogo_version : null
+    const nextMenuKey = Array.isArray(payload.menu_vigente_ids) ? payload.menu_vigente_ids.join(',') : null
+    const nextTurnoHorarioId = payload.turno_horario_id ?? null
+
+    const cambioCatalogo =
+      (lastCatalogoVersion !== null && nextCatalogoVersion !== null && nextCatalogoVersion !== lastCatalogoVersion) ||
+      (lastMenuVigenteKey !== null && nextMenuKey !== null && nextMenuKey !== lastMenuVigenteKey)
+    const cambioTurnoHorario = lastTurnoHorarioId !== null && nextTurnoHorarioId !== lastTurnoHorarioId
+
+    if (nextCatalogoVersion !== null) lastCatalogoVersion = nextCatalogoVersion
+    if (nextMenuKey !== null) lastMenuVigenteKey = nextMenuKey
+    lastTurnoHorarioId = nextTurnoHorarioId
+
+    if (cambioCatalogo || cambioTurnoHorario) {
+      const tareas: Array<Promise<unknown>> = []
+      if (cambioCatalogo) {
+        tareas.push(catalogo.sincronizarCatalogo())
+      }
+      if (cambioTurnoHorario) {
+        tareas.push(caja.cargarTurnoActivo())
+      }
+      void Promise.all(tareas).then(() => {
+        notificarMenuActualizado()
+      })
+    }
+
     waPendientesCount.value = payload.pendientes_whatsapp + (payload.handoffs_pendientes ?? 0)
     whatsappHandoff.sincronizarResumenAlertas(
       payload.handoffs_pendientes ?? 0,
@@ -200,6 +243,9 @@ watch(
     if (authenticated) {
       resolveDefaultTab()
       alertsEtag = null
+      lastCatalogoVersion = null
+      lastMenuVigenteKey = null
+      lastTurnoHorarioId = null
       alertTracking = {
         lastWaOrderId: null,
         lastComprobanteId: null,
@@ -234,6 +280,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopAlertsPolling()
+  if (menuAvisoTimeout !== null) {
+    clearTimeout(menuAvisoTimeout)
+    menuAvisoTimeout = null
+  }
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', system.syncOnlineState)
 })
@@ -381,6 +431,16 @@ onUnmounted(() => {
     >
       <div class="rounded-xl border border-birria-ambar/40 bg-stone-900/90 px-4 py-2 text-xs text-amber-200">
         {{ pushFeedback }}
+      </div>
+    </div>
+
+    <div
+      v-if="auth.isAuthenticated && menuActualizadoAviso"
+      role="status"
+      class="mx-auto mt-3 max-w-5xl px-4"
+    >
+      <div class="rounded-xl border border-emerald-600/50 bg-emerald-950/80 px-4 py-2 text-xs font-semibold text-emerald-200">
+        Menú actualizado con el horario vigente.
       </div>
     </div>
 

@@ -74,7 +74,8 @@ onMounted(async () => {
   await Promise.all([caja.cargarHorarios(), caja.cargarTurnoActivo(), caja.cargarCatalogosGasto()])
   inicializarDefaultsGasto()
   if (caja.horarios.length > 0 && horarioId.value === 0) {
-    horarioId.value = caja.horarios[0].id
+    const vigente = caja.horarios.find((h) => h.es_vigente_ahora === true)
+    horarioId.value = (vigente ?? caja.horarios[0]).id
   }
   if (caja.turnoActivo && auth.token) {
     try {
@@ -84,6 +85,14 @@ onMounted(async () => {
       pendientesPagoWhatsapp.value = 0
     }
   }
+})
+
+const horarioSeleccionadoNoVigente = computed(() => {
+  if (!horarioId.value) return false
+  const elegido = caja.horarios.find((h) => h.id === horarioId.value)
+  if (!elegido) return false
+  if (elegido.es_vigente_ahora === true) return false
+  return caja.horarios.some((h) => h.es_vigente_ahora === true) || elegido.es_vigente_ahora === false
 })
 
 async function handleAbrirTurno() {
@@ -200,9 +209,17 @@ async function handleCerrarTurno() {
             class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100"
           >
             <option v-for="h in caja.horarios" :key="h.id" :value="h.id">
-              {{ h.nombre }} ({{ h.hora_inicio.slice(0, 5) }} - {{ h.hora_fin.slice(0, 5) }})
+              {{ h.nombre }} ({{ h.hora_inicio.slice(0, 5) }} - {{ h.hora_fin.slice(0, 5) }}){{ h.es_vigente_ahora ? ' · Vigente hoy' : '' }}
             </option>
           </select>
+          <p
+            v-if="horarioSeleccionadoNoVigente"
+            role="alert"
+            class="mt-1.5 flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200"
+          >
+            <AlertTriangle class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <span>Este horario no aplica al día/hora actual. Verifica antes de abrir el turno.</span>
+          </p>
         </div>
 
         <div>

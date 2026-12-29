@@ -337,4 +337,84 @@ describe('catalogo offline helpers', () => {
     expect(await store.toggleAgotadoHoy(100, true)).toBe(false)
     expect(store.error).toContain('No fue posible actualizar')
   })
+
+  it('fuerza cambio automático de pestaña cuando cambia catalogo_version o menu_vigente_ids (TKT-055 A3)', async () => {
+    const { createPinia, setActivePinia } = await import('pinia')
+    const { vi } = await import('vitest')
+    const { useAuthStore } = await import('./auth')
+    const { useCatalogoStore } = await import('./catalogo')
+
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.token = 'tok-a3'
+    auth.terminal = { id: 1, codigo: 'CAJA-01', nombre: 'Caja', activa: true }
+
+    const store = useCatalogoStore()
+    store.iniciarReloj()
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            ...snapshotFixture,
+            catalogo_version: 1,
+            menu_vigente_ids: [10],
+            override_activo: false,
+          },
+        }),
+        { status: 200, headers: { ETag: 'W/"v1"' } },
+      ),
+    )
+
+    expect(await store.sincronizarCatalogo()).toBe(true)
+    await store.inicializarMenuPorTurno()
+    expect(store.menuSeleccionadoId).toBe(10)
+    expect(store.catalogoVersion).toBe(1)
+    expect(store.menuVigenteIds).toEqual([10])
+
+    // Usuario cambia manualmente a menú 20 (simula menuInicializado = true)
+    store.seleccionarMenu(20)
+    expect(store.menuSeleccionadoId).toBe(20)
+
+    // Backend sube versión y cambia menu_vigente_ids (ej. override manual o cambio de horario)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            ...snapshotFixture,
+            catalogo_version: 2,
+            menu_vigente_ids: [20],
+            override_activo: true,
+          },
+        }),
+        { status: 200, headers: { ETag: 'W/"v2"' } },
+      ),
+    )
+    expect(await store.sincronizarCatalogo()).toBe(true)
+    expect(store.catalogoVersion).toBe(2)
+    expect(store.overrideActivo).toBe(true)
+    expect(store.menuIdsVigentes).toEqual([20])
+    expect(store.menuSeleccionadoId).toBe(20)
+
+    // Ahora cambia de vuelta a 10 → fuerza cambio automático sin quedar congelado
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            ...snapshotFixture,
+            catalogo_version: 3,
+            menu_vigente_ids: [10],
+            override_activo: false,
+          },
+        }),
+        { status: 200, headers: { ETag: 'W/"v3"' } },
+      ),
+    )
+    expect(await store.sincronizarCatalogo()).toBe(true)
+    expect(store.catalogoVersion).toBe(3)
+    expect(store.overrideActivo).toBe(false)
+    expect(store.menuSeleccionadoId).toBe(10)
+
+    store.detenerReloj()
+  })
 })

@@ -27,6 +27,7 @@ import {
   formatearDias,
   imagenFallbackProducto,
   mensajeEstadoServicio,
+  resolverMenuInicialId,
   servicioCerradoHoy,
   type PublicCatalogoData,
   type PublicProducto,
@@ -135,9 +136,10 @@ onMounted(async () => {
   try {
     const data = await cargarCatalogoPublico()
     catalogo.value = data
-    // Expande el primer menú por defecto para mostrar platillos de inmediato
-    if (data.menus.length > 0 && data.menus[0]) {
-      menusAbiertos.value[data.menus[0].id] = true
+    // Expande el menú vigente según menu_vigente_ids (con fallback al primer menú)
+    const inicialId = resolverMenuInicialId(data)
+    if (inicialId !== null) {
+      menusAbiertos.value[inicialId] = true
     }
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Error cargando el menú.'

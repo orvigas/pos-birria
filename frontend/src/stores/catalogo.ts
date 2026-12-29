@@ -12,6 +12,7 @@ export interface SyncHorario {
   hora_fin: string
   dias: number[]
   menu_ids: number[]
+  es_vigente_ahora?: boolean
 }
 
 export interface SyncMenuProducto {
@@ -81,6 +82,10 @@ export interface SyncProducto {
 export interface CatalogoSnapshot {
   mode: 'full' | 'delta'
   sync_version: number
+  catalogo_version?: number
+  menu_vigente_ids?: number[]
+  horario_vigente_id?: number | null
+  override_activo?: boolean
   synced_at: string
   horarios: SyncHorario[]
   menus: SyncMenu[]
@@ -360,6 +365,10 @@ export const useCatalogoStore = defineStore('catalogo', () => {
   const snapshot = ref<CatalogoSnapshot | null>(null)
   const etag = ref<string | null>(null)
   const lastSyncedAt = ref<string | null>(null)
+  const catalogoVersion = ref<number>(1)
+  const menuVigenteIds = ref<number[]>([])
+  const overrideActivo = ref(false)
+  const ahoraReloj = ref<Date>(new Date())
   const menuSeleccionadoId = ref<number | null>(null)
   const menuInicializado = ref(false)
   const horarioIdOffline = ref<number | null>(null)
@@ -367,17 +376,53 @@ export const useCatalogoStore = defineStore('catalogo', () => {
   const busqueda = ref('')
   const loading = ref(false)
   const error = ref<string | null>(null)
+  let relojInterval: ReturnType<typeof setInterval> | null = null
+
+  function iniciarReloj(): void {
+    detenerReloj()
+    ahoraReloj.value = new Date()
+    relojInterval = setInterval(() => {
+      ahoraReloj.value = new Date()
+    }, 60_000)
+  }
+
+  function detenerReloj(): void {
+    if (relojInterval !== null) {
+      clearInterval(relojInterval)
+      relojInterval = null
+    }
+  }
 
   const categorias = computed(() => snapshot.value?.categorias ?? [])
 
   const menuIdsVigentes = computed(() => {
     if (!snapshot.value) return []
+    if (overrideActivo.value && menuVigenteIds.value.length > 0) {
+      return menuVigenteIds.value
+    }
+    if (menuVigenteIds.value.length > 0) {
+      return menuVigenteIds.value
+    }
     const caja = useCajaStore()
     const horarioId = caja.turnoActivo?.horario_id ?? horarioIdOffline.value
     const porTurno = resolverMenusPorHorario(snapshot.value, horarioId)
     if (porTurno.length > 0) return porTurno
-    return resolverMenuVigente(snapshot.value, new Date())
+    return resolverMenuVigente(snapshot.value, ahoraReloj.value)
   })
+
+  function aplicarVigenciaAutomatica(forzar = false): void {
+    if (!snapshot.value) return
+    const vigentes = menuIdsVigentes.value
+    if (!forzar && menuInicializado.value) return
+    if (vigentes.length > 0 && snapshot.value.menus.some((m) => m.id === vigentes[0])) {
+      menuSeleccionadoId.value = vigentes[0] ?? null
+    } else if (forzar) {
+      menuSeleccionadoId.value = null
+    } else {
+      menuSeleccionadoId.value = null
+    }
+    menuInicializado.value = true
+  }
 
   const menusDisponibles = computed<MenuChipResumen[]>(() => {
     if (!snapshot.value) return []
@@ -432,7 +477,7 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     menuInicializado.value = true
   }
 
-  async function inicializarMenuPorTurno(horarioId?: number | null): Promise<void> {
+  async function inicializarMenuPorTurno(horarioId?: number | null, forzar = false): Promise<void> {
     const caja = useCajaStore()
     if (horarioId !== undefined) {
       horarioIdOffline.value = horarioId
@@ -440,24 +485,35 @@ export const useCatalogoStore = defineStore('catalogo', () => {
       horarioIdOffline.value = await caja.obtenerHorarioIdOffline()
     }
 
-    if (!snapshot.value || menuInicializado.value) return
+    aplicarVigenciaAutomatica(forzar)
+  }
 
-    const vigentes = menuIdsVigentes.value
-    if (vigentes.length === 1 && snapshot.value.menus.some((m) => m.id === vigentes[0])) {
-      menuSeleccionadoId.value = vigentes[0] ?? null
-    } else {
-      menuSeleccionadoId.value = null
-    }
-    menuInicializado.value = true
+  function aplicarMetadatosSnapshot(data: CatalogoSnapshot): { cambioVigencia: boolean } {
+    const prevVersion = catalogoVersion.value
+    const prevMenuKey = menuVigenteIds.value.join(',')
+    const nextVersion = data.catalogo_version ?? data.sync_version
+    const nextMenuIds = Array.isArray(data.menu_vigente_ids) ? [...data.menu_vigente_ids] : []
+    const nextMenuKey = nextMenuIds.join(',')
+
+    catalogoVersion.value = nextVersion
+    menuVigenteIds.value = nextMenuIds
+    overrideActivo.value = Boolean(data.override_activo)
+
+    const cambioVersion = prevVersion !== nextVersion && prevVersion > 0
+    const cambioMenus = prevMenuKey !== nextMenuKey && nextMenuIds.length > 0
+
+    return { cambioVigencia: cambioVersion || cambioMenus }
   }
 
   async function hidratarDesdeDexie(): Promise<void> {
     try {
       const cached = await posDb.catalog.get(CACHE_KEY)
       if (cached) {
-        snapshot.value = cached.payload as CatalogoSnapshot
+        const data = cached.payload as CatalogoSnapshot
+        snapshot.value = data
         etag.value = cached.etag ?? null
         lastSyncedAt.value = cached.updatedAt
+        aplicarMetadatosSnapshot(data)
       }
     } catch {
       // Ignorar si IndexedDB no está disponible
@@ -487,14 +543,18 @@ export const useCatalogoStore = defineStore('catalogo', () => {
       }
 
       if (res.data?.data) {
-        snapshot.value = res.data.data
+        const incoming = res.data.data
+        const { cambioVigencia } = aplicarMetadatosSnapshot(incoming)
+        snapshot.value = incoming
         etag.value = res.etag
-        lastSyncedAt.value = res.data.data.synced_at
+        lastSyncedAt.value = incoming.synced_at
 
-        // Si el menú previamente seleccionado ya no existe tras sync, volver a Todos
-        if (
+        // Decisión A3: si cambia catalogo_version o menu_vigente_ids, forzar cambio automático
+        if (cambioVigencia) {
+          aplicarVigenciaAutomatica(true)
+        } else if (
           menuSeleccionadoId.value !== null &&
-          !res.data.data.menus.some((m) => m.id === menuSeleccionadoId.value)
+          !incoming.menus.some((m) => m.id === menuSeleccionadoId.value)
         ) {
           menuSeleccionadoId.value = null
         }
@@ -502,9 +562,9 @@ export const useCatalogoStore = defineStore('catalogo', () => {
         try {
           await posDb.catalog.put({
             key: CACHE_KEY,
-            payload: res.data.data,
+            payload: incoming,
             etag: res.etag ?? undefined,
-            updatedAt: res.data.data.synced_at,
+            updatedAt: incoming.synced_at,
           })
         } catch {
           // No bloquea si falla escritura en IndexedDB
@@ -590,6 +650,9 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     snapshot,
     etag,
     lastSyncedAt,
+    catalogoVersion,
+    menuVigenteIds,
+    overrideActivo,
     menuSeleccionadoId,
     categoriaSeleccionadaId,
     busqueda,
@@ -602,6 +665,9 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     productosVisibles,
     seleccionarMenu,
     inicializarMenuPorTurno,
+    aplicarVigenciaAutomatica,
+    iniciarReloj,
+    detenerReloj,
     hidratarDesdeDexie,
     sincronizarCatalogo,
     toggleAgotadoHoy,

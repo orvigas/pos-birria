@@ -1,14 +1,23 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Ban, CalendarDays, CheckCircle2, Clock, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
+import { AlertTriangle, Ban, CalendarDays, CheckCircle2, Clock, Pencil, Plus, RefreshCw, Trash2 } from '@lucide/vue'
 import {
   type AdminHorario,
   type AdminHorarioExcepcion,
   useAdminStore,
 } from '../stores/admin'
+import { useCatalogoStore } from '../stores/catalogo'
+import { fechaHoyMexicoCity } from '../utils/fechaMexicoCity'
 
 const admin = useAdminStore()
+const catalogo = useCatalogoStore()
 const aviso = ref<string | null>(null)
+
+// Control de Menú Vigente y Caché
+const overrideModo = ref<'auto' | 'manual'>('auto')
+const overrideMenuId = ref<number | null>(null)
+const overrideExpiracionTipo = ref<'hoy' | 'indefinido' | 'fecha'>('hoy')
+const overrideExpiracionFecha = ref('')
 
 // Excepción form
 const excId = ref<number | undefined>(undefined)
@@ -27,6 +36,7 @@ const horInicio = ref('08:00')
 const horFin = ref('17:00')
 const horActivo = ref(true)
 const horDias = ref<number[]>([1, 2, 3, 4, 5, 6, 7])
+const horMenuIds = ref<number[]>([])
 
 const DIAS_SEMANA: Array<{ value: number; label: string }> = [
   { value: 1, label: 'Lun' },
@@ -38,9 +48,83 @@ const DIAS_SEMANA: Array<{ value: number; label: string }> = [
   { value: 7, label: 'Dom' },
 ]
 
-onMounted(async () => {
-  await Promise.all([admin.cargarHorarioExcepciones(), admin.cargarHorariosAdmin()])
+const menusDisponibles = computed(() => catalogo.snapshot?.menus ?? [])
+
+const nombresMenusVigentes = computed(() => {
+  const ids = admin.menuOverride?.menu_vigente_ids ?? []
+  if (ids.length === 0) return 'Sin menú vigente en este horario'
+  return ids
+    .map((id) => menusDisponibles.value.find((m) => m.id === id)?.nombre ?? `Menú #${id}`)
+    .join(', ')
 })
+
+function sincronizarFormOverride() {
+  const estado = admin.menuOverride
+  if (!estado) return
+  overrideModo.value = estado.modo
+  if (estado.override) {
+    overrideMenuId.value = estado.override.menu_id
+    if (estado.override.expira_en) {
+      overrideExpiracionTipo.value = 'fecha'
+      overrideExpiracionFecha.value = estado.override.expira_en.slice(0, 16)
+    } else {
+      overrideExpiracionTipo.value = 'indefinido'
+      overrideExpiracionFecha.value = ''
+    }
+  } else if (overrideMenuId.value === null && menusDisponibles.value.length > 0) {
+    overrideMenuId.value = menusDisponibles.value[0].id
+  }
+}
+
+onMounted(async () => {
+  if (!catalogo.snapshot) {
+    await catalogo.sincronizarCatalogo()
+  }
+  await Promise.all([
+    admin.cargarHorarioExcepciones(),
+    admin.cargarHorariosAdmin(),
+    admin.cargarMenuOverride(),
+  ])
+  sincronizarFormOverride()
+})
+
+async function submitOverride() {
+  aviso.value = null
+  let expiraEn: string | null = null
+  if (overrideModo.value === 'manual') {
+    if (overrideExpiracionTipo.value === 'hoy') {
+      expiraEn = `${fechaHoyMexicoCity()}T23:59:59-06:00`
+    } else if (overrideExpiracionTipo.value === 'fecha' && overrideExpiracionFecha.value) {
+      expiraEn = `${overrideExpiracionFecha.value}:00-06:00`
+    }
+  }
+  try {
+    await admin.guardarMenuOverride({
+      modo: overrideModo.value,
+      menu_id: overrideModo.value === 'manual' ? overrideMenuId.value : null,
+      expira_en: expiraEn,
+    })
+    sincronizarFormOverride()
+    aviso.value =
+      overrideModo.value === 'manual'
+        ? 'Override manual de menú activado y propagado.'
+        : 'Menú restaurado a modo automático por horario.'
+  } catch {
+    // Error manejado en admin.error
+  }
+}
+
+async function handleInvalidarCache() {
+  aviso.value = null
+  try {
+    const res = await admin.invalidarCacheCatalogo()
+    if (res) {
+      aviso.value = `Caché invalidada (versión v${res.catalogo_version}). Las sesiones abiertas se actualizarán en ≤ 8s.`
+    }
+  } catch {
+    // Error manejado en admin.error
+  }
+}
 
 function limpiarExcepcion() {
   excId.value = undefined
@@ -101,6 +185,7 @@ function limpiarHorario() {
   horFin.value = '17:00'
   horActivo.value = true
   horDias.value = [1, 2, 3, 4, 5, 6, 7]
+  horMenuIds.value = []
 }
 
 function editarHorario(h: AdminHorario) {
@@ -110,6 +195,7 @@ function editarHorario(h: AdminHorario) {
   horFin.value = h.hora_fin.slice(0, 5)
   horActivo.value = h.activo
   horDias.value = h.dias.length > 0 ? [...h.dias] : [1, 2, 3, 4, 5, 6, 7]
+  horMenuIds.value = h.menu_ids ? [...h.menu_ids] : []
 }
 
 async function submitHorario() {
@@ -123,11 +209,12 @@ async function submitHorario() {
       hora_fin: horFin.value,
       activo: horActivo.value,
       dias: horDias.value,
+      menu_ids: horMenuIds.value,
     })
     aviso.value = horId.value ? 'Horario actualizado.' : 'Horario creado.'
     limpiarHorario()
   } catch {
-    // Error manejado en admin.error
+    // Error manejado en admin.error (incluyendo HORARIO_OVERLAP)
   }
 }
 
@@ -139,6 +226,13 @@ function formatDias(dias: number[]): string {
     .map((d) => DIAS_SEMANA.find((item) => item.value === d)?.label ?? String(d))
     .join(', ')
 }
+
+function formatMenus(menuIds?: number[]): string {
+  if (!menuIds || menuIds.length === 0) return '—'
+  return menuIds
+    .map((id) => menusDisponibles.value.find((m) => m.id === id)?.nombre ?? `#${id}`)
+    .join(', ')
+}
 </script>
 
 <template>
@@ -146,6 +240,101 @@ function formatDias(dias: number[]): string {
     <p v-if="aviso" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">
       {{ aviso }}
     </p>
+    <p
+      v-if="admin.error"
+      role="alert"
+      class="flex items-center gap-2 rounded-xl border border-red-700/60 bg-red-950/60 px-4 py-2.5 text-xs text-red-200"
+    >
+      <AlertTriangle class="h-4 w-4 shrink-0 text-red-300" />
+      <span>{{ admin.error }}</span>
+    </p>
+
+    <!-- Control de Menú Vigente y Caché -->
+    <div class="rounded-2xl border border-birria-ambar/35 bg-stone-900/95 p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-birria-dorado">Control de Menú Vigente y Caché</h3>
+          <p class="mt-0.5 text-xs text-stone-300">
+            Estado actual:
+            <span
+              class="ml-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold"
+              :class="admin.menuOverride?.modo === 'manual' ? 'bg-amber-950/80 text-amber-200' : 'bg-emerald-950/80 text-emerald-200'"
+            >
+              {{ admin.menuOverride?.modo === 'manual' ? 'Override manual' : 'Automático' }}
+            </span>
+            <span class="ml-2 font-semibold text-stone-100">{{ nombresMenusVigentes }}</span>
+            <span v-if="admin.menuOverride" class="ml-2 text-[11px] text-stone-400">
+              (v{{ admin.menuOverride.catalogo_version }})
+            </span>
+          </p>
+        </div>
+
+        <button
+          type="button"
+          :disabled="admin.loading"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/50 bg-amber-950/60 px-3.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60 disabled:opacity-50 cursor-pointer"
+          @click="handleInvalidarCache"
+        >
+          <RefreshCw class="h-3.5 w-3.5 shrink-0" />
+          <span>Invalidar caché en sesiones abiertas</span>
+        </button>
+      </div>
+
+      <form class="grid gap-3 sm:grid-cols-4 items-end" @submit.prevent="submitOverride">
+        <div>
+          <label class="mb-1 block text-[11px] font-semibold text-stone-400">Modo de menú</label>
+          <select
+            v-model="overrideModo"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
+          >
+            <option value="auto">Automático (según horario)</option>
+            <option value="manual">Manual (override)</option>
+          </select>
+        </div>
+
+        <div v-if="overrideModo === 'manual'">
+          <label class="mb-1 block text-[11px] font-semibold text-stone-400">Menú activo</label>
+          <select
+            v-model.number="overrideMenuId"
+            required
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
+          >
+            <option v-for="m in menusDisponibles" :key="m.id" :value="m.id">
+              {{ m.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div v-if="overrideModo === 'manual'">
+          <label class="mb-1 block text-[11px] font-semibold text-stone-400">Vigencia del override</label>
+          <select
+            v-model="overrideExpiracionTipo"
+            class="min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
+          >
+            <option value="hoy">Solo hoy (hasta 23:59 CST)</option>
+            <option value="indefinido">Hasta revertir manualmente</option>
+            <option value="fecha">Fecha/hora específica</option>
+          </select>
+          <input
+            v-if="overrideExpiracionTipo === 'fecha'"
+            v-model="overrideExpiracionFecha"
+            type="datetime-local"
+            required
+            class="mt-1.5 min-h-10 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs text-stone-100"
+          />
+        </div>
+
+        <div>
+          <button
+            type="submit"
+            :disabled="admin.loading || (overrideModo === 'manual' && !overrideMenuId)"
+            class="min-h-10 w-full rounded-xl bg-birria-guinda px-4 text-xs font-bold text-amber-100 disabled:opacity-50 cursor-pointer"
+          >
+            Aplicar modo de menú
+          </button>
+        </div>
+      </form>
+    </div>
 
     <!-- Excepciones de Calendario -->
     <div class="grid gap-4 lg:grid-cols-3">
@@ -359,6 +548,20 @@ function formatDias(dias: number[]): string {
           </div>
         </div>
 
+        <div v-if="menusDisponibles.length > 0">
+          <p class="mb-1 text-[11px] font-semibold text-stone-400">Menús asignados</p>
+          <div class="flex flex-wrap gap-2">
+            <label
+              v-for="m in menusDisponibles"
+              :key="m.id"
+              class="inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-950 px-2 py-1 text-[11px] text-stone-200 cursor-pointer"
+            >
+              <input v-model="horMenuIds" type="checkbox" :value="m.id" class="accent-birria-ambar" />
+              <span>{{ m.nombre }}</span>
+            </label>
+          </div>
+        </div>
+
         <label class="flex items-center gap-2 text-xs text-stone-200 cursor-pointer">
           <input v-model="horActivo" type="checkbox" class="h-4 w-4 accent-birria-ambar" />
           <span>Horario activo</span>
@@ -392,6 +595,7 @@ function formatDias(dias: number[]): string {
               <th class="pb-2">Horario</th>
               <th class="pb-2">Ventana</th>
               <th class="pb-2">Días</th>
+              <th class="pb-2">Menús</th>
               <th class="pb-2 text-right">Acciones</th>
             </tr>
           </thead>
@@ -399,6 +603,9 @@ function formatDias(dias: number[]): string {
             <tr v-for="h in admin.horarios" :key="h.id" class="border-b border-stone-800/60">
               <td class="py-2.5 font-semibold text-stone-100">
                 {{ h.nombre }}
+                <span v-if="h.es_vigente_ahora" class="ml-1 rounded bg-emerald-950/80 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                  Vigente hoy
+                </span>
                 <span v-if="!h.activo" class="ml-1 rounded bg-stone-800 px-1.5 py-0.5 text-[10px] text-stone-400">
                   Inactivo
                 </span>
@@ -407,6 +614,7 @@ function formatDias(dias: number[]): string {
                 {{ h.hora_inicio.slice(0, 5) }} – {{ h.hora_fin.slice(0, 5) }}
               </td>
               <td class="py-2.5 text-stone-300">{{ formatDias(h.dias) }}</td>
+              <td class="py-2.5 text-stone-300">{{ formatMenus(h.menu_ids) }}</td>
               <td class="py-2.5 text-right">
                 <button
                   type="button"

@@ -17,6 +17,7 @@ use App\Modules\Catalogo\Models\MenuProducto;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\ProductoSinonimo;
+use App\Modules\Catalogo\Services\ResolverMenuVigenteService;
 use App\Modules\Catalogo\Services\ServicioEstadoService;
 use App\Modules\Configuracion\Services\ConfiguracionService;
 use App\Modules\Marketing\Services\CuponService;
@@ -104,6 +105,7 @@ final readonly class WhatsAppConversationService
         private OpenAiCompatibleNluResolver $nluIa,
         private ServicioEstadoService $servicioEstado,
         private CuponService $cuponService,
+        private ResolverMenuVigenteService $menuVigente,
     ) {}
 
     /**
@@ -2233,8 +2235,6 @@ final readonly class WhatsAppConversationService
      */
     private function activeMenusWithProducts(): Collection
     {
-        $openShift = $this->resolveOpenShift();
-
         $baseQuery = static fn () => Menu::query()
             ->where('activo', true)
             ->orderBy('orden_display')
@@ -2248,13 +2248,19 @@ final readonly class WhatsAppConversationService
                     ->with(['categorias:id,nombre,orden_display', 'modificadores' => static fn ($m) => $m->where('activo', true)]),
             ]);
 
-        if ($openShift !== null && $openShift->horario_id > 0) {
-            $shiftMenus = $baseQuery()
-                ->whereHas('horarios', static fn ($hq) => $hq->where('catalogo.horarios.id', $openShift->horario_id))
-                ->get();
+        $resuelto = $this->menuVigente->resolver();
+        if ($resuelto['menu_ids'] !== []) {
+            $vigentes = $baseQuery()->whereIn('id', $resuelto['menu_ids'])->get();
+            if ($vigentes->isNotEmpty()) {
+                return $vigentes;
+            }
+        }
 
-            if ($shiftMenus->isNotEmpty()) {
-                return $shiftMenus;
+        // Decisión A2: fuera de ventana, mostrar próximo menú disponible con aviso de horario
+        if ($resuelto['proximo_menu_ids'] !== []) {
+            $proximos = $baseQuery()->whereIn('id', $resuelto['proximo_menu_ids'])->get();
+            if ($proximos->isNotEmpty()) {
+                return $proximos;
             }
         }
 
@@ -2433,7 +2439,20 @@ final readonly class WhatsAppConversationService
                 ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
         }
 
-        $horaFin = $openShift->horario !== null ? substr((string) $openShift->horario->hora_fin, 0, 5) : '';
+        $resuelto = $this->menuVigente->resolver();
+        $horarioVigente = $resuelto['horario'];
+        if ($horarioVigente === null) {
+            $proximo = $resuelto['proximo_horario'];
+            $proximoInfo = $proximo !== null
+                ? " Nuestro próximo servicio es *{$proximo->nombre}* (".substr((string) $proximo->hora_inicio, 0, 5).' – '.substr((string) $proximo->hora_fin, 0, 5).').'
+                : '';
+
+            return "⏰ Por el momento estamos fuera de nuestro horario de atención para recibir pedidos por WhatsApp.{$proximoInfo}\n\n"
+                .$this->formatHorariosMessage()
+                ."\n\n¡Te esperamos en nuestro próximo horario de servicio!";
+        }
+
+        $horaFin = substr((string) $horarioVigente->hora_fin, 0, 5);
         $cierreInfo = $horaFin !== '' ? " (cierre {$horaFin})" : '';
 
         return "⏰ Estamos próximos al cierre de turno{$cierreInfo} y cerramos la recepción de pedidos por WhatsApp {$minutosCorte} minutos antes para poder preparar todo a tiempo.\n\n"
@@ -2501,9 +2520,10 @@ final readonly class WhatsAppConversationService
             return $now->gte($inicio) && $now->lt($corte);
         }
 
-        $horario = $openShift->horario;
+        $resuelto = $this->menuVigente->resolver($now);
+        $horario = $resuelto['horario'];
         if ($horario === null) {
-            return true;
+            return false;
         }
 
         $horaInicioStr = (string) $horario->hora_inicio;
