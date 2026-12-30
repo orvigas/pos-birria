@@ -53,9 +53,74 @@ const prodSku = ref('')
 const prodPrecio = ref('')
 const prodCatId = ref<number | null>(null)
 const prodMenuIds = ref<number[]>([])
+const mostrarEliminados = ref(false)
 const productoGaleria = ref<AdminProducto | null>(null)
 const facebookModalAbierto = ref(false)
 const productoParaFacebook = ref<AdminProducto | null>(null)
+const confirmacionEliminar = ref<{
+  tipo: 'producto' | 'usuario'
+  id: number
+  nombre: string
+} | null>(null)
+const pinEliminar = ref('')
+const errorEliminarPin = ref<string | null>(null)
+const eliminando = ref(false)
+
+function solicitarEliminarProducto(p: AdminProducto): void {
+  pinEliminar.value = ''
+  errorEliminarPin.value = null
+  confirmacionEliminar.value = { tipo: 'producto', id: p.id, nombre: p.nombre }
+}
+
+function solicitarEliminarUsuario(u: AdminUsuario): void {
+  pinEliminar.value = ''
+  errorEliminarPin.value = null
+  confirmacionEliminar.value = { tipo: 'usuario', id: u.id, nombre: u.nombre }
+}
+
+function cerrarModalEliminar(): void {
+  if (eliminando.value) return
+  confirmacionEliminar.value = null
+  pinEliminar.value = ''
+  errorEliminarPin.value = null
+}
+
+async function confirmarEliminacion(): Promise<void> {
+  const objetivo = confirmacionEliminar.value
+  if (!objetivo || eliminando.value) return
+  const pin = pinEliminar.value.trim()
+  if (pin.length < 4) {
+    errorEliminarPin.value = 'Ingresa un PIN de supervisor válido (mínimo 4 dígitos).'
+    return
+  }
+
+  eliminando.value = true
+  errorEliminarPin.value = null
+  try {
+    if (objetivo.tipo === 'producto') {
+      await admin.eliminarProducto(objetivo.id, pin)
+      aviso.value = `Producto "${objetivo.nombre}" eliminado. Puedes restaurarlo en "Eliminados".`
+    } else {
+      await admin.eliminarUsuario(objetivo.id, pin)
+      aviso.value = `Usuario "${objetivo.nombre}" eliminado.`
+    }
+    confirmacionEliminar.value = null
+    pinEliminar.value = ''
+  } catch (err) {
+    errorEliminarPin.value = err instanceof Error ? err.message : 'PIN inválido o no se pudo eliminar.'
+  } finally {
+    eliminando.value = false
+  }
+}
+
+async function onRestaurarProducto(p: AdminProducto): Promise<void> {
+  try {
+    await admin.restaurarProducto(p.id)
+    aviso.value = `Producto "${p.nombre}" restaurado y catálogo sincronizado.`
+  } catch {
+    // Error en admin.error
+  }
+}
 
 function abrirPublicarFacebook(p: AdminProducto | null = null): void {
   productoParaFacebook.value = p
@@ -87,7 +152,7 @@ const usrRoles = ref<string[]>(['cajero'])
 onMounted(async () => {
   await catalogo.hidratarDesdeDexie()
   if (auth.hasPermission('catalogo.gestionar')) {
-    await admin.cargarProductos()
+    await Promise.all([admin.cargarProductos(), admin.cargarProductosEliminados()])
   }
   if (auth.hasPermission('seguridad.usuarios.gestionar')) {
     await admin.cargarUsuarios()
@@ -369,9 +434,29 @@ async function submitUsuario(): Promise<void> {
 
       <div class="lg:col-span-2 rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3 overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-stone-100">Catálogo Activo</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-bold text-stone-100">{{ mostrarEliminados ? 'Productos Eliminados' : 'Catálogo Activo' }}</h3>
+            <div class="inline-flex rounded-xl border border-stone-800 bg-stone-950 p-0.5 text-xs">
+              <button
+                type="button"
+                class="min-h-8 rounded-lg px-2.5 font-semibold cursor-pointer"
+                :class="!mostrarEliminados ? 'bg-stone-800 text-amber-200' : 'text-stone-400 hover:text-stone-200'"
+                @click="mostrarEliminados = false"
+              >
+                Activos ({{ admin.productos.length }})
+              </button>
+              <button
+                type="button"
+                class="min-h-8 rounded-lg px-2.5 font-semibold cursor-pointer"
+                :class="mostrarEliminados ? 'bg-stone-800 text-amber-200' : 'text-stone-400 hover:text-stone-200'"
+                @click="mostrarEliminados = true"
+              >
+                Eliminados ({{ admin.productosEliminados.length }})
+              </button>
+            </div>
+          </div>
           <button
-            v-if="auth.hasPermission('catalogo.gestionar')"
+            v-if="auth.hasPermission('catalogo.gestionar') && !mostrarEliminados"
             type="button"
             class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-500/50 bg-sky-950/60 px-3 text-xs font-bold text-sky-200 hover:bg-sky-900/70 cursor-pointer"
             @click="abrirPublicarFacebook(null)"
@@ -380,7 +465,7 @@ async function submitUsuario(): Promise<void> {
             <span>Publicar en Facebook</span>
           </button>
         </div>
-        <table class="w-full text-left text-xs">
+        <table v-if="!mostrarEliminados" class="w-full text-left text-xs">
           <thead class="border-b border-stone-800 text-stone-400">
             <tr>
               <th class="py-2">Producto</th>
@@ -391,22 +476,82 @@ async function submitUsuario(): Promise<void> {
           </thead>
           <tbody class="divide-y divide-stone-800/70">
             <tr v-for="p in admin.productos" :key="p.id">
-              <td class="py-2.5 font-semibold text-stone-100">{{ p.nombre }}</td>
-              <td class="py-2.5 uppercase text-stone-400">{{ p.tipo }}</td>
-              <td class="py-2.5 text-right font-bold tabular-nums text-birria-dorado">${{ p.precio_base_mxn }}</td>
-              <td class="py-2.5 text-right space-x-2">
-                <button type="button" class="text-sky-400 hover:underline cursor-pointer" @click="abrirPublicarFacebook(p)">
-                  Facebook
-                </button>
-                <button type="button" class="text-sky-300 hover:underline cursor-pointer" @click="abrirGaleria(p)">
-                  Fotos ({{ p.imagenes?.length ?? 0 }})
-                </button>
-                <button type="button" class="text-amber-300 hover:underline cursor-pointer" @click="editarProducto(p)">Editar</button>
-                <button v-if="p.sku !== 'SYS-CUSTOM'" type="button" class="text-red-400 hover:underline cursor-pointer" @click="admin.eliminarProducto(p.id)">Eliminar</button>
+              <td class="py-2.5 pr-2 font-semibold text-stone-100">{{ p.nombre }}</td>
+              <td class="py-2.5 pr-2 uppercase text-stone-400">{{ p.tipo }}</td>
+              <td class="py-2.5 pr-2 text-right font-bold tabular-nums text-birria-dorado">${{ p.precio_base_mxn }}</td>
+              <td class="py-2.5">
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    class="min-h-9 rounded-lg border border-sky-500/40 bg-sky-950/40 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-900/50 cursor-pointer"
+                    @click="abrirPublicarFacebook(p)"
+                  >
+                    Facebook
+                  </button>
+                  <button
+                    type="button"
+                    class="min-h-9 rounded-lg border border-sky-400/40 bg-stone-950 px-2.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-stone-800 cursor-pointer"
+                    @click="abrirGaleria(p)"
+                  >
+                    Fotos ({{ p.imagenes?.length ?? 0 }})
+                  </button>
+                  <button
+                    type="button"
+                    class="min-h-9 rounded-lg border border-amber-500/40 bg-amber-950/30 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-900/40 cursor-pointer"
+                    @click="editarProducto(p)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    v-if="p.sku !== 'SYS-CUSTOM'"
+                    type="button"
+                    class="min-h-9 rounded-lg border border-red-500/40 bg-red-950/30 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/40 cursor-pointer"
+                    @click="solicitarEliminarProducto(p)"
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
+        <div v-else class="space-y-2">
+          <p v-if="admin.productosEliminados.length === 0" class="py-6 text-center text-xs text-stone-500">
+            No hay productos eliminados.
+          </p>
+          <table v-else class="w-full text-left text-xs">
+            <thead class="border-b border-stone-800 text-stone-400">
+              <tr>
+                <th class="py-2">Producto</th>
+                <th class="py-2 text-right">Precio</th>
+                <th class="py-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-800/70">
+              <tr v-for="p in admin.productosEliminados" :key="p.id">
+                <td class="py-2.5 pr-2">
+                  <p class="font-semibold text-stone-200">{{ p.nombre }}</p>
+                  <p v-if="p.eliminado_en" class="text-[11px] text-stone-500">
+                    Eliminado: {{ new Date(p.eliminado_en).toLocaleString('es-MX') }}
+                  </p>
+                </td>
+                <td class="py-2.5 pr-2 text-right font-bold tabular-nums text-stone-400">${{ p.precio_base_mxn }}</td>
+                <td class="py-2.5">
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      :disabled="admin.loading"
+                      class="min-h-9 rounded-lg border border-emerald-500/50 bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/50 disabled:opacity-50 cursor-pointer"
+                      @click="onRestaurarProducto(p)"
+                    >
+                      Restaurar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <ReglasUpsellPanel v-if="auth.hasPermission('catalogo.gestionar')" class="lg:col-span-3" />
@@ -465,19 +610,34 @@ async function submitUsuario(): Promise<void> {
           </thead>
           <tbody class="divide-y divide-stone-800/70">
             <tr v-for="u in admin.usuarios" :key="u.id">
-              <td class="py-2.5">
+              <td class="py-2.5 pr-2">
                 <p class="font-semibold text-stone-100">{{ u.nombre }}</p>
                 <p class="text-[11px] text-stone-400">{{ u.email }}</p>
               </td>
-              <td class="py-2.5 uppercase text-stone-300">{{ u.roles.join(', ') }}</td>
-              <td class="py-2.5">
+              <td class="py-2.5 pr-2 uppercase text-stone-300">{{ u.roles.join(', ') }}</td>
+              <td class="py-2.5 pr-2">
                 <span :class="u.tiene_pin ? 'text-emerald-300' : 'text-stone-500'">
                   {{ u.tiene_pin ? 'Configurado' : 'Sin PIN' }}
                 </span>
               </td>
-              <td class="py-2.5 text-right space-x-2">
-                <button type="button" class="text-amber-300 hover:underline cursor-pointer" @click="editarUsuario(u)">Editar</button>
-                <button v-if="u.id !== auth.usuario?.id" type="button" class="text-red-400 hover:underline cursor-pointer" @click="admin.eliminarUsuario(u.id)">Eliminar</button>
+              <td class="py-2.5">
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    class="min-h-9 rounded-lg border border-amber-500/40 bg-amber-950/30 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-900/40 cursor-pointer"
+                    @click="editarUsuario(u)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    v-if="u.id !== auth.usuario?.id"
+                    type="button"
+                    class="min-h-9 rounded-lg border border-red-500/40 bg-red-950/30 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/40 cursor-pointer"
+                    @click="solicitarEliminarUsuario(u)"
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -531,5 +691,73 @@ async function submitUsuario(): Promise<void> {
       @cerrar="facebookModalAbierto = false"
       @publicado="onPublicadoFacebook"
     />
+
+    <!-- Modal Confirmación de Eliminación con PIN -->
+    <div
+      v-if="confirmacionEliminar"
+      data-testid="modal-confirmar-eliminacion"
+      role="dialog"
+      aria-modal="true"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+    >
+      <form
+        class="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl border border-red-800/70 bg-stone-900 p-5 space-y-4"
+        @submit.prevent="confirmarEliminacion"
+      >
+        <div class="space-y-1">
+          <h3 class="text-base font-bold text-red-300">
+            Confirmar eliminación de {{ confirmacionEliminar.tipo === 'producto' ? 'producto' : 'usuario' }}
+          </h3>
+          <p class="text-xs text-stone-300">
+            ¿Seguro que deseas eliminar
+            <strong class="text-stone-100">{{ confirmacionEliminar.nombre }}</strong>?
+            Ingresa un PIN de supervisor (administrador o gerente) para confirmar.
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="pin-eliminacion" class="block text-xs font-semibold text-stone-300">
+            PIN de autorización
+          </label>
+          <input
+            id="pin-eliminacion"
+            v-model="pinEliminar"
+            data-testid="input-pin-eliminacion"
+            type="password"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            placeholder="4-16 dígitos"
+            class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100"
+          />
+        </div>
+
+        <p
+          v-if="errorEliminarPin"
+          role="alert"
+          class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200"
+        >
+          {{ errorEliminarPin }}
+        </p>
+
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            :disabled="eliminando"
+            class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer disabled:opacity-50"
+            @click="cerrarModalEliminar"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            data-testid="btn-confirmar-eliminacion"
+            :disabled="eliminando"
+            class="min-h-11 rounded-xl bg-red-700 px-4 text-xs font-bold text-white hover:bg-red-600 cursor-pointer disabled:opacity-50"
+          >
+            {{ eliminando ? 'Eliminando...' : 'Confirmar eliminación' }}
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
 </template>

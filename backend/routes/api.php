@@ -92,6 +92,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');
             Route::put('/productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
             Route::patch('/productos/{producto}/agotado', [ProductoController::class, 'toggleAgotado'])->name('productos.agotado');
+            Route::post('/productos/{producto}/restaurar', [ProductoController::class, 'restore'])->whereNumber('producto')->name('productos.restaurar');
             Route::delete('/productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
             Route::get('/productos/{producto}/imagenes', [ProductoImagenController::class, 'index'])->name('productos.imagenes.index');
             Route::post('/productos/{producto}/imagenes', [ProductoImagenController::class, 'store'])->name('productos.imagenes.store');

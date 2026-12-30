@@ -98,6 +98,7 @@ const pushFeedback = ref<string | null>(null)
 
 let alertsEtag: string | null = null
 let lastCatalogoVersion: number | null = null
+let lastCajaVersion: number | null = null
 let lastMenuVigenteKey: string | null = null
 let lastTurnoHorarioId: number | null = null
 let alertTracking: AlertTrackingState = {
@@ -138,6 +139,7 @@ async function pollWhatsappAlerts(): Promise<void> {
 
     const payload = res.data.data
     const nextCatalogoVersion = typeof payload.catalogo_version === 'number' ? payload.catalogo_version : null
+    const nextCajaVersion = typeof payload.caja_version === 'number' ? payload.caja_version : null
     const nextMenuKey = Array.isArray(payload.menu_vigente_ids) ? payload.menu_vigente_ids.join(',') : null
     const nextTurnoHorarioId = payload.turno_horario_id ?? null
 
@@ -145,21 +147,31 @@ async function pollWhatsappAlerts(): Promise<void> {
       (lastCatalogoVersion !== null && nextCatalogoVersion !== null && nextCatalogoVersion !== lastCatalogoVersion) ||
       (lastMenuVigenteKey !== null && nextMenuKey !== null && nextMenuKey !== lastMenuVigenteKey)
     const cambioTurnoHorario = lastTurnoHorarioId !== null && nextTurnoHorarioId !== lastTurnoHorarioId
+    const cambioCaja = lastCajaVersion !== null && nextCajaVersion !== null && nextCajaVersion !== lastCajaVersion
 
     if (nextCatalogoVersion !== null) lastCatalogoVersion = nextCatalogoVersion
+    if (nextCajaVersion !== null) lastCajaVersion = nextCajaVersion
     if (nextMenuKey !== null) lastMenuVigenteKey = nextMenuKey
     lastTurnoHorarioId = nextTurnoHorarioId
 
-    if (cambioCatalogo || cambioTurnoHorario) {
+    if (cambioCatalogo || cambioTurnoHorario || cambioCaja) {
       const tareas: Array<Promise<unknown>> = []
       if (cambioCatalogo) {
         tareas.push(catalogo.sincronizarCatalogo())
       }
-      if (cambioTurnoHorario) {
-        tareas.push(caja.cargarTurnoActivo())
+      if ((cambioTurnoHorario || cambioCaja) && canSeeCaja.value) {
+        tareas.push(
+          caja.cargarTurnoActivo().then(() => {
+            if (cambioCaja && activeTab.value === 'caja' && caja.turnoActivo) {
+              return caja.cargarMovimientos(caja.turnoActivo.id)
+            }
+          }),
+        )
       }
       void Promise.all(tareas).then(() => {
-        notificarMenuActualizado()
+        if (cambioCatalogo || cambioTurnoHorario) {
+          notificarMenuActualizado()
+        }
       })
     }
 
@@ -244,6 +256,7 @@ watch(
       resolveDefaultTab()
       alertsEtag = null
       lastCatalogoVersion = null
+      lastCajaVersion = null
       lastMenuVigenteKey = null
       lastTurnoHorarioId = null
       alertTracking = {
@@ -251,6 +264,9 @@ watch(
         lastComprobanteId: null,
         lastHandoffsPendientes: null,
         lastHandoffMensajeId: null,
+      }
+      if (canSeeCaja.value) {
+        void caja.cargarTurnoActivo()
       }
       startAlertsPolling()
     } else {
@@ -274,6 +290,9 @@ onMounted(() => {
     negocioNombre.value = cfg.nombre
   })
   if (auth.isAuthenticated) {
+    if (canSeeCaja.value && !caja.turnoActivo) {
+      void caja.cargarTurnoActivo()
+    }
     startAlertsPolling()
   }
 })

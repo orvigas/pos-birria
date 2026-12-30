@@ -191,6 +191,8 @@ final readonly class RegistrarPagosOrdenAction
             'user_agent' => $ctx['user_agent'],
         ]);
 
+        PosAlertVersion::bumpCaja($lockedOrden->turno_caja_id);
+
         if ($lockedOrden->canalVenta?->codigo === 'WHATSAPP') {
             PosAlertVersion::bump($lockedOrden->turno_caja_id);
         }

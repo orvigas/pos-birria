@@ -14,6 +14,7 @@ use App\Modules\Pos\Enums\TipoCajaMovimiento;
 use App\Modules\Pos\Models\CajaMovimiento;
 use App\Modules\Pos\Models\MetodoPago;
 use App\Modules\Pos\Models\TurnoCaja;
+use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
@@ -66,7 +67,7 @@ final readonly class RegistrarMovimientoCajaAction
             }
         }
 
-        return DB::transaction(function () use (
+        $movimiento = DB::transaction(function () use (
             $usuario,
             $turno,
             $tipo,
@@ -144,5 +145,9 @@ final readonly class RegistrarMovimientoCajaAction
 
             return $movimiento->load('usuario');
         });
+
+        PosAlertVersion::bumpCaja($movimiento->turno_caja_id);
+
+        return $movimiento;
     }
 }

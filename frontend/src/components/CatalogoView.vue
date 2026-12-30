@@ -18,6 +18,7 @@ import {
   X,
 } from '@lucide/vue'
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
+import CajaResumenBarra from './CajaResumenBarra.vue'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
@@ -36,6 +37,7 @@ const ultimaOrdenCobrada = ref<OrdenDetalle | null>(null)
 const reimprimiendo = ref(false)
 const togglingAgotadoId = ref<number | null>(null)
 const productoConfig = ref<ProductoEnMenu | null>(null)
+const modalConfigError = ref<string | null>(null)
 const customNombre = ref('')
 const customPrecio = ref('')
 const modsSeleccionados = ref<number[]>([])
@@ -138,6 +140,7 @@ function seleccionarProducto(prod: ProductoEnMenu): void {
   }
 
   productoConfig.value = prod
+  modalConfigError.value = null
   customNombre.value = ''
   customPrecio.value = ''
   modsSeleccionados.value = []
@@ -147,7 +150,17 @@ function seleccionarProducto(prod: ProductoEnMenu): void {
   }
 }
 
+function cerrarModalConfig(): void {
+  productoConfig.value = null
+  modalConfigError.value = null
+}
+
+function conteoOpcionGrupo(grupoId: number, productoId: number): number {
+  return (opcionesComboSel.value[grupoId] ?? []).filter((id) => id === productoId).length
+}
+
 function toggleOpcionGrupo(grupoId: number, productoId: number, maxRequerido: number): void {
+  modalConfigError.value = null
   const arr = opcionesComboSel.value[grupoId] ?? []
   if (arr.length < maxRequerido) {
     opcionesComboSel.value[grupoId] = [...arr, productoId]
@@ -159,9 +172,13 @@ function toggleOpcionGrupo(grupoId: number, productoId: number, maxRequerido: nu
 function confirmarConfigProducto(): void {
   const prod = productoConfig.value
   if (!prod) return
+  modalConfigError.value = null
 
   if (prod.tipo === 'especial') {
-    if (!customNombre.value.trim() || pesosACentavos(customPrecio.value) < 0) return
+    if (!customNombre.value.trim() || pesosACentavos(customPrecio.value) < 0) {
+      modalConfigError.value = 'Ingresa una descripción y un precio válido.'
+      return
+    }
     ordenes.agregarAlCarrito({
       producto_id: prod.id,
       nombre: customNombre.value.trim(),
@@ -174,7 +191,7 @@ function confirmarConfigProducto(): void {
       modificadores_nombres: [],
       opciones_combo: [],
     })
-    productoConfig.value = null
+    cerrarModalConfig()
     return
   }
 
@@ -192,7 +209,7 @@ function confirmarConfigProducto(): void {
   for (const g of prod.combo_grupos) {
     const sel = opcionesComboSel.value[g.id] ?? []
     if (sel.length !== g.cantidad_requerida) {
-      aviso.value = `Selecciona ${g.cantidad_requerida} opción(es) en "${g.nombre}".`
+      modalConfigError.value = `Selecciona ${g.cantidad_requerida} opción(es) en "${g.nombre}" (llevas ${sel.length}).`
       return
     }
     for (const opId of sel) {
@@ -221,7 +238,7 @@ function confirmarConfigProducto(): void {
     modificadores_nombres: modNombres,
     opciones_combo: opciones,
   })
-  productoConfig.value = null
+  cerrarModalConfig()
 }
 
 function abrirModalCobro(): void {
@@ -310,6 +327,9 @@ async function reimprimirUltimoTicket(): Promise<void> {
 
 <template>
   <section class="grid w-full max-w-6xl gap-4 lg:grid-cols-3">
+    <div class="lg:col-span-3">
+      <CajaResumenBarra />
+    </div>
     <!-- Columna Catálogo (2/3) -->
     <div class="space-y-4 lg:col-span-2">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-800 bg-stone-900/90 p-4">
@@ -640,9 +660,24 @@ async function reimprimirUltimoTicket(): Promise<void> {
     </aside>
 
     <!-- Modal Configurar Producto / Combo / Custom -->
-    <div v-if="productoConfig" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
-        <h3 class="text-base font-bold text-stone-100">{{ productoConfig.nombre }}</h3>
+    <div
+      v-if="productoConfig"
+      role="dialog"
+      aria-modal="true"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+    >
+      <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="text-base font-bold text-stone-100">{{ productoConfig.nombre }}</h3>
+          <button
+            type="button"
+            aria-label="Cerrar"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-700 text-stone-400 hover:text-stone-100 cursor-pointer"
+            @click="cerrarModalConfig"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
 
         <template v-if="productoConfig.tipo === 'especial'">
           <input v-model="customNombre" type="text" placeholder="Descripción del pedido especial" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
@@ -666,31 +701,53 @@ async function reimprimirUltimoTicket(): Promise<void> {
           </div>
 
           <div v-for="grupo in productoConfig.combo_grupos" :key="grupo.id" class="space-y-1.5">
-            <p class="text-xs font-semibold text-stone-300">
-              {{ grupo.nombre }} ({{ (opcionesComboSel[grupo.id] ?? []).length }}/{{ grupo.cantidad_requerida }})
-            </p>
+            <div class="flex flex-wrap items-baseline justify-between gap-1">
+              <p class="text-xs font-semibold text-stone-300">
+                {{ grupo.nombre }} ({{ (opcionesComboSel[grupo.id] ?? []).length }}/{{ grupo.cantidad_requerida }})
+              </p>
+              <span v-if="grupo.cantidad_requerida > 1" class="text-[11px] text-amber-300/80">
+                Puedes repetir sabores
+              </span>
+            </div>
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="op in grupo.opciones"
                 :key="op.producto_id"
                 type="button"
                 :disabled="op.agotado_hoy"
-                class="min-h-10 rounded-xl border px-3 text-xs transition"
+                class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition"
                 :class="op.agotado_hoy
                   ? 'border-red-900/60 bg-stone-950/70 text-stone-500 line-through cursor-not-allowed opacity-60'
-                  : (opcionesComboSel[grupo.id] ?? []).includes(op.producto_id)
+                  : conteoOpcionGrupo(grupo.id, op.producto_id) > 0
                     ? 'border-birria-ambar bg-birria-guinda text-amber-100 cursor-pointer'
                     : 'border-stone-700 bg-stone-950 text-stone-300 cursor-pointer'"
                 @click="!op.agotado_hoy && toggleOpcionGrupo(grupo.id, op.producto_id, grupo.cantidad_requerida)"
               >
-                {{ op.nombre }}{{ op.agotado_hoy ? ' (86)' : '' }}
+                <span>{{ op.nombre }}{{ op.agotado_hoy ? ' (86)' : '' }}</span>
+                <span v-if="!op.agotado_hoy && Number(op.precio_extra_mxn) > 0" class="font-semibold text-birria-dorado">
+                  +${{ op.precio_extra_mxn }}
+                </span>
+                <span
+                  v-if="conteoOpcionGrupo(grupo.id, op.producto_id) > 1"
+                  class="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
+                >
+                  ×{{ conteoOpcionGrupo(grupo.id, op.producto_id) }}
+                </span>
               </button>
             </div>
           </div>
         </template>
 
+        <p
+          v-if="modalConfigError"
+          role="alert"
+          class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200"
+        >
+          {{ modalConfigError }}
+        </p>
+
         <div class="flex justify-end gap-2">
-          <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="productoConfig = null">
+          <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="cerrarModalConfig">
             Cancelar
           </button>
           <button type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-birria-guinda px-5 text-xs font-bold text-amber-100 cursor-pointer" @click="confirmarConfigProducto">
