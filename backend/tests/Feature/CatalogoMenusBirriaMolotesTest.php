@@ -29,7 +29,7 @@ class CatalogoMenusBirriaMolotesTest extends TestCase
         'Molote de Champiñones' => '30.00',
         'Molote de Huitlacoche' => '30.00',
         'Molote de Queso Oaxaca' => '30.00',
-        'Molote de Birria' => '30.00',
+        'Molote de Birria' => '35.00',
         'Molote Combinado' => '35.00',
         'Refresco' => '30.00',
         'Agua Fresca 1/2 Litro' => '25.00',

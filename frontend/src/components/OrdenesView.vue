@@ -15,6 +15,7 @@ import {
   Utensils,
   X,
 } from '@lucide/vue'
+import CajaResumenBarra from './CajaResumenBarra.vue'
 import ComprobanteViewer from './ComprobanteViewer.vue'
 import MapaRepartoModal from './MapaRepartoModal.vue'
 import WhatsappHandoffDrawer from './WhatsappHandoffDrawer.vue'
@@ -610,6 +611,7 @@ async function sincronizarAhora(): Promise<void> {
 
 <template>
   <section class="w-full max-w-5xl space-y-4">
+    <CajaResumenBarra />
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-800 bg-stone-900/90 p-4">
       <div>
         <h2 class="text-base font-bold text-stone-100">Órdenes del Turno</h2>

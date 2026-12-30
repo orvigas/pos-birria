@@ -5,6 +5,7 @@ import { apiFetch, apiFetchConditional } from '../services/api'
 import { validarCuponPos, type CuponValidado } from '../services/marketing'
 import type { TicketOrden } from '../services/printer'
 import { useAuthStore } from './auth'
+import { useCajaStore } from './caja'
 
 export interface CanalVenta {
   id: number
@@ -361,6 +362,9 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       ultimaOrden.value = res.data
       ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
       limpiarCarrito()
+      if (pagos && pagos.length > 0) {
+        void useCajaStore().cargarTurnoActivo()
+      }
       return { encoladaOffline: false, orden: res.data }
     } catch (err) {
     // Si es fallo de red / offline, encolar en Dexie pending_sales (solo sin cupón)
@@ -445,6 +449,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       })
       ultimaOrden.value = res.data
       ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      void useCajaStore().cargarTurnoActivo()
       return res.data
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error al cobrar la orden.'
@@ -476,6 +481,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         },
       })
       ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      void useCajaStore().cargarTurnoActivo()
       return res.data
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error al cancelar la orden.'
@@ -504,6 +510,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         },
       })
       ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
+      void useCajaStore().cargarTurnoActivo()
       return res.data
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error al validar el pago.'

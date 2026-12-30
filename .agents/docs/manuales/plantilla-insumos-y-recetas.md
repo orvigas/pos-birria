@@ -70,7 +70,7 @@ Llena primero tus costos reales de compra en esta tabla y regístralos en el POS
 | `12` | **Molote de Queso Oaxaca** | `$30.00` | `___ g` masa · `___ g` queso · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `13` | **Molote de Champiñones** | `$30.00` | `___ g` masa · `___ g` champiñones · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `16` | **Molote de Chicharrón Prensado** | `$30.00` | `___ g` masa · `___ g` chicharrón · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
-| `17` | **Molote de Birria** | `$30.00` | `___ g` masa · `___ g` carne birria · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
+| `17` | **Molote de Birria** | `$35.00` | `___ g` masa · `___ g` carne birria · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `18` | **Molote Combinado** | `$35.00` | `___ g` masa · `___ g` guiso/queso · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `32` | **Molote de Picadillo** | `$30.00` | `___ g` masa · `___ g` picadillo · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |
 | `33` | **Molote de Setas** | `$30.00` | `___ g` masa · `___ g` setas · `___ ml` aceite · `___ ml` salsa | Contenedor / bolsa papel |

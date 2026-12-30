@@ -52,9 +52,10 @@ final readonly class TurnoCajaController
 
         $paginator = $query->paginate($perPage);
 
+        $resumenes = $calcularResumen->executeBatch($paginator->items());
         $items = [];
         foreach ($paginator->items() as $turno) {
-            $items[] = (new TurnoCajaResource($turno, $calcularResumen->execute($turno)))->resolve($request);
+            $items[] = (new TurnoCajaResource($turno, $resumenes[$turno->id] ?? $calcularResumen->execute($turno)))->resolve($request);
         }
 
         $links = [
@@ -139,6 +140,7 @@ final readonly class TurnoCajaController
 
     public function movimientos(Request $request, TurnoCaja $turno): JsonResponse
     {
+        $this->assertCanViewCaja($request);
         $perPage = PaginationHelper::resolvePerPage($request);
 
         $paginator = CajaMovimiento::query()
@@ -225,6 +227,16 @@ final readonly class TurnoCajaController
         CalcularResumenTurnoAction $calcularResumen,
         AuditContextResolver $auditContext,
     ): JsonResponse {
+        /** @var ?Usuario $usuarioAuth */
+        $usuarioAuth = $request->user();
+        if ($usuarioAuth === null || ! $usuarioAuth->can('catalogo.gestionar')) {
+            throw new DomainProblemException(
+                status: 403,
+                errorCode: 'PERMISO_DENEGADO',
+                detail: 'No tienes permiso para corregir el horario del turno.',
+            );
+        }
+
         if ($turno->estado !== EstadoTurnoCaja::Abierto) {
             throw new DomainProblemException(
                 status: 409,
@@ -284,7 +296,7 @@ final readonly class TurnoCajaController
     {
         /** @var ?Usuario $usuario */
         $usuario = $request->user();
-        if ($usuario === null || ! $usuario->hasAnyPermission(['pos.turno.abrir', 'pos.caja.abrir', 'pos.caja.movimientos', 'pos.ordenes.crear', 'finanzas.ver'])) {
+        if ($usuario === null || ! $usuario->hasAnyPermission(['pos.turno.abrir', 'pos.caja.movimientos', 'pos.ordenes.crear', 'finanzas.ver'])) {
             throw new DomainProblemException(
                 status: 403,
                 errorCode: 'PERMISO_DENEGADO',
@@ -330,7 +342,7 @@ final readonly class TurnoCajaController
     {
         /** @var ?Usuario $usuario */
         $usuario = $request->user();
-        if ($usuario === null || ! $usuario->hasAnyPermission(['pos.caja.abrir', 'pos.caja.cerrar', 'pos.caja.movimiento', 'pos.ordenes.crear'])) {
+        if ($usuario === null || ! $usuario->hasAnyPermission(['pos.turno.abrir', 'pos.turno.cerrar', 'pos.caja.movimientos', 'pos.ordenes.crear'])) {
             throw new DomainProblemException(
                 status: 403,
                 errorCode: 'PERMISO_DENEGADO',

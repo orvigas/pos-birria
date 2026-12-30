@@ -26,6 +26,10 @@ export interface CajaMovimientoItem {
 
 export interface ResumenTurno {
   fondo_inicial_mxn: string
+  ventas_efectivo_mxn: string
+  ventas_tarjeta_mxn: string
+  ventas_transferencia_mxn: string
+  propinas_efectivo_mxn: string
   total_entradas_mxn: string
   total_retiros_mxn: string
   efectivo_esperado_mxn: string
@@ -82,6 +86,8 @@ export function calcularDiferenciaMxn(esperadoMxn: string, contadoMxn: string): 
 export const useCajaStore = defineStore('caja', () => {
   const turnoActivo = ref<TurnoCajaItem | null>(null)
   const ultimoCierre = ref<TurnoCajaItem | null>(null)
+  const movimientos = ref<CajaMovimientoItem[]>([])
+  const movimientosLoading = ref(false)
   const horarios = ref<HorarioItem[]>([])
   const catalogosGasto = ref<CatalogosGastoCaja | null>(null)
   const loading = ref(false)
@@ -130,11 +136,38 @@ export const useCajaStore = defineStore('caja', () => {
         terminalId: auth.terminal.id,
       })
       turnoActivo.value = response.data
+      if (!response.data) {
+        movimientos.value = []
+      }
       await syncShiftToDexie(response.data)
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Sin conexión para consultar turno.'
     } finally {
       loading.value = false
+    }
+  }
+
+  async function cargarMovimientos(turnoId?: number): Promise<void> {
+    const auth = useAuthStore()
+    const targetId = turnoId ?? turnoActivo.value?.id
+    if (!auth.token || !auth.terminal || !targetId) {
+      movimientos.value = []
+      return
+    }
+    movimientosLoading.value = true
+    try {
+      const response = await apiFetch<{ data: CajaMovimientoItem[] }>(
+        `/caja/turnos/${targetId}/movimientos?per_page=50`,
+        {
+          token: auth.token,
+          terminalId: auth.terminal.id,
+        },
+      )
+      movimientos.value = response.data
+    } catch {
+      // Mantiene movimientos previos si falla la red
+    } finally {
+      movimientosLoading.value = false
     }
   }
 
@@ -224,6 +257,7 @@ export const useCajaStore = defineStore('caja', () => {
       })
       loading.value = false
       await cargarTurnoActivo()
+      await cargarMovimientos()
       return true
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'No fue posible registrar el movimiento.'
@@ -264,6 +298,7 @@ export const useCajaStore = defineStore('caja', () => {
       })
       ultimoCierre.value = response.data
       turnoActivo.value = null
+      movimientos.value = []
       await syncShiftToDexie(null)
       return true
     } catch (err) {
@@ -289,6 +324,8 @@ export const useCajaStore = defineStore('caja', () => {
   return {
     turnoActivo,
     ultimoCierre,
+    movimientos,
+    movimientosLoading,
     horarios,
     catalogosGasto,
     loading,
@@ -297,6 +334,7 @@ export const useCajaStore = defineStore('caja', () => {
     cargarHorarios,
     cargarCatalogosGasto,
     cargarTurnoActivo,
+    cargarMovimientos,
     obtenerHorarioIdOffline,
     abrirTurno,
     registrarMovimiento,

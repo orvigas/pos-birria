@@ -72,6 +72,9 @@ async function handleToggleRegistrarComoGasto() {
 
 onMounted(async () => {
   await Promise.all([caja.cargarHorarios(), caja.cargarTurnoActivo(), caja.cargarCatalogosGasto()])
+  if (caja.turnoActivo) {
+    await caja.cargarMovimientos(caja.turnoActivo.id)
+  }
   inicializarDefaultsGasto()
   if (caja.horarios.length > 0 && horarioId.value === 0) {
     const vigente = caja.horarios.find((h) => h.es_vigente_ahora === true)
@@ -261,10 +264,35 @@ async function handleCerrarTurno() {
     <template v-else>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div class="rounded-2xl border border-stone-800 bg-stone-900 p-4">
-          <p class="text-xs text-stone-400">Fondo Inicial</p>
+          <p class="text-xs text-stone-400">Fondo inicial</p>
           <p class="mt-1 text-xl font-bold tabular-nums text-stone-100">
             ${{ caja.turnoActivo.resumen.fondo_inicial_mxn }}
           </p>
+        </div>
+        <div class="rounded-2xl border border-stone-800 bg-stone-900 p-4">
+          <p class="text-xs text-stone-400">Ventas efectivo</p>
+          <p class="mt-1 text-xl font-bold tabular-nums text-emerald-300">
+            +${{ caja.turnoActivo.resumen.ventas_efectivo_mxn ?? '0.00' }}
+          </p>
+        </div>
+        <div class="rounded-2xl border border-stone-800 bg-stone-900 p-4">
+          <p class="text-xs text-stone-400">Tarjeta</p>
+          <p class="mt-1 text-xl font-bold tabular-nums text-sky-300">
+            ${{ caja.turnoActivo.resumen.ventas_tarjeta_mxn ?? '0.00' }}
+          </p>
+        </div>
+        <div class="rounded-2xl border border-stone-800 bg-stone-900 p-4">
+          <p class="text-xs text-stone-400">Transferencia</p>
+          <p class="mt-1 text-xl font-bold tabular-nums text-indigo-300">
+            ${{ caja.turnoActivo.resumen.ventas_transferencia_mxn ?? '0.00' }}
+          </p>
+        </div>
+        <div class="rounded-2xl border border-stone-800 bg-stone-900 p-4">
+          <p class="text-xs text-stone-400">Propinas (aparte)</p>
+          <p class="mt-1 text-xl font-bold tabular-nums text-violet-300">
+            ${{ caja.turnoActivo.resumen.propinas_efectivo_mxn ?? '0.00' }}
+          </p>
+          <p class="mt-0.5 text-[10px] text-stone-500">No suma al efectivo esperado</p>
         </div>
         <div class="rounded-2xl border border-stone-800 bg-stone-900 p-4">
           <p class="text-xs text-stone-400">Entradas</p>
@@ -279,7 +307,7 @@ async function handleCerrarTurno() {
           </p>
         </div>
         <div class="rounded-2xl border border-birria-ambar/40 bg-birria-guinda-dark/80 p-4">
-          <p class="text-xs text-birria-dorado">Efectivo Esperado</p>
+          <p class="text-xs text-birria-dorado">Efectivo esperado</p>
           <p class="mt-1 text-xl font-bold tabular-nums text-amber-100">
             ${{ caja.turnoActivo.resumen.efectivo_esperado_mxn }}
           </p>
@@ -484,6 +512,66 @@ async function handleCerrarTurno() {
               {{ caja.loading ? 'Cerrando...' : 'Cerrar Turno' }}
             </button>
           </form>
+        </div>
+      </div>
+
+      <!-- Movimientos del turno en tiempo real -->
+      <div class="rounded-2xl border border-stone-800 bg-stone-900/95 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-stone-100">Movimientos de caja del turno</h3>
+          <button
+            type="button"
+            :disabled="caja.movimientosLoading"
+            class="min-h-9 rounded-xl border border-stone-700 bg-stone-950 px-3 text-xs font-semibold text-stone-300 hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+            @click="caja.cargarMovimientos()"
+          >
+            {{ caja.movimientosLoading ? 'Actualizando...' : 'Actualizar' }}
+          </button>
+        </div>
+
+        <p v-if="caja.movimientos.length === 0" class="mt-3 text-xs text-stone-400">
+          Sin entradas ni retiros registrados en este turno.
+        </p>
+
+        <div v-else class="mt-3 overflow-x-auto">
+          <table class="w-full min-w-[480px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-stone-800 text-stone-400">
+                <th class="py-2 pr-3 font-semibold">Tipo</th>
+                <th class="py-2 pr-3 font-semibold">Concepto</th>
+                <th class="py-2 pr-3 font-semibold">Usuario</th>
+                <th class="py-2 pr-3 font-semibold">Hora</th>
+                <th class="py-2 text-right font-semibold">Monto</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-800/70">
+              <tr v-for="mov in caja.movimientos" :key="mov.id">
+                <td class="py-2.5 pr-3">
+                  <span
+                    class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      mov.tipo === 'entrada'
+                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
+                        : 'bg-amber-950 text-amber-300 border border-amber-700/60'
+                    "
+                  >
+                    {{ mov.tipo }}
+                  </span>
+                </td>
+                <td class="py-2.5 pr-3 text-stone-100">{{ mov.concepto }}</td>
+                <td class="py-2.5 pr-3 text-stone-400">{{ mov.usuario?.nombre ?? '—' }}</td>
+                <td class="py-2.5 pr-3 tabular-nums text-stone-400">
+                  {{ mov.creado_en ? new Date(mov.creado_en).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '—' }}
+                </td>
+                <td
+                  class="py-2.5 text-right font-bold tabular-nums"
+                  :class="mov.tipo === 'entrada' ? 'text-emerald-400' : 'text-amber-400'"
+                >
+                  {{ mov.tipo === 'entrada' ? '+' : '-' }}${{ mov.monto_mxn }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </template>

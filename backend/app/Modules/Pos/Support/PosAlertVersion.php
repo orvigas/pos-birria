@@ -59,4 +59,30 @@ final class PosAlertVersion
 
         return is_int($next) ? $next : 1;
     }
+
+    public static function cajaKey(int $turnoCajaId): string
+    {
+        return "pos:turno:{$turnoCajaId}:caja_ver";
+    }
+
+    public static function currentCaja(int $turnoCajaId): int
+    {
+        $val = Cache::get(self::cajaKey($turnoCajaId));
+
+        return is_numeric($val) ? (int) $val : 0;
+    }
+
+    public static function bumpCaja(int $turnoCajaId): int
+    {
+        $key = self::cajaKey($turnoCajaId);
+        if (! Cache::has($key)) {
+            Cache::put($key, 1, now()->addHours(24));
+
+            return 1;
+        }
+
+        $next = Cache::increment($key);
+
+        return is_int($next) ? $next : 1;
+    }
 }

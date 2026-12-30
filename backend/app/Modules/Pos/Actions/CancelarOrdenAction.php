@@ -122,6 +122,8 @@ final readonly class CancelarOrdenAction
 
             $ordenActualizada = $lockedOrden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo']);
 
+            PosAlertVersion::bumpCaja($ordenActualizada->turno_caja_id);
+
             if ($ordenActualizada->canalVenta?->codigo === 'WHATSAPP') {
                 PosAlertVersion::bump($ordenActualizada->turno_caja_id);
             }

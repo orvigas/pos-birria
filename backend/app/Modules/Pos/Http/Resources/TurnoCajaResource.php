@@ -15,6 +15,10 @@ class TurnoCajaResource extends JsonResource
     /**
      * @param  array{
      *     fondo_inicial_mxn: string,
+     *     ventas_efectivo_mxn: string,
+     *     ventas_tarjeta_mxn: string,
+     *     ventas_transferencia_mxn: string,
+     *     propinas_efectivo_mxn: string,
      *     total_entradas_mxn: string,
      *     total_retiros_mxn: string,
      *     efectivo_esperado_mxn: string,

@@ -32,9 +32,13 @@ class AdminCrudApiTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->admin = Usuario::factory()->create(['activo' => true]);
+        $this->admin->establecerPin('1234');
+        $this->admin->save();
         $this->admin->assignRole('administrador');
 
         $this->gerente = Usuario::factory()->create(['activo' => true]);
+        $this->gerente->establecerPin('5678');
+        $this->gerente->save();
         $this->gerente->assignRole('gerente');
 
         $this->cajero = Usuario::factory()->create(['activo' => true]);
@@ -81,17 +85,83 @@ class AdminCrudApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.precio_base_mxn', '125.00');
 
-        // Soft delete
+        // Sin PIN o con PIN inválido debe rechazarse
         $this->actingAs($this->gerente, 'sanctum')
             ->deleteJson("/api/v1/catalogo/productos/{$productoId}")
+            ->assertStatus(422);
+
+        $this->actingAs($this->gerente, 'sanctum')
+            ->deleteJson("/api/v1/catalogo/productos/{$productoId}", [
+                'pin_autorizacion' => '0000',
+            ])
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'PIN_INVALIDO');
+
+        // Soft delete con PIN válido
+        $this->actingAs($this->gerente, 'sanctum')
+            ->deleteJson("/api/v1/catalogo/productos/{$productoId}", [
+                'pin_autorizacion' => '5678',
+            ])
             ->assertNoContent();
 
         $this->assertSoftDeleted('catalogo.productos', ['id' => $productoId], null, 'eliminado_en');
 
+        // Cajero no puede listar eliminados ni restaurar productos
+        $this->actingAs($this->cajero, 'sanctum')
+            ->getJson('/api/v1/catalogo/productos?eliminados=1')
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'PERMISO_DENEGADO');
+
+        $this->actingAs($this->cajero, 'sanctum')
+            ->postJson("/api/v1/catalogo/productos/{$productoId}/restaurar")
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'PERMISO_DENEGADO');
+
+        // ID no numérico en restaurar debe devolver 404
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/catalogo/productos/no-valido/restaurar')
+            ->assertNotFound();
+
+        // Listado de eliminados
+        $this->actingAs($this->gerente, 'sanctum')
+            ->getJson('/api/v1/catalogo/productos?eliminados=1')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $productoId]);
+
+        // Restaurar producto eliminado
+        $etagDeleted = (string) $this->actingAs($this->gerente, 'sanctum')
+            ->getJson('/api/v1/catalogo/sync')
+            ->headers->get('ETag');
+
+        $this->actingAs($this->gerente, 'sanctum')
+            ->postJson("/api/v1/catalogo/productos/{$productoId}/restaurar")
+            ->assertOk()
+            ->assertJsonPath('data.id', $productoId)
+            ->assertJsonPath('data.activo', true)
+            ->assertJsonPath('data.eliminado_en', null);
+
+        $this->assertDatabaseHas('catalogo.productos', [
+            'id' => $productoId,
+            'activo' => true,
+            'eliminado_en' => null,
+        ]);
+        $this->assertDatabaseHas('auditoria.audit_logs', [
+            'entidad' => 'catalogo.productos',
+            'entidad_id' => (string) $productoId,
+            'accion' => 'restored',
+        ]);
+
+        $etagRestored = (string) $this->actingAs($this->gerente, 'sanctum')
+            ->getJson('/api/v1/catalogo/sync')
+            ->headers->get('ETag');
+        $this->assertNotSame($etagDeleted, $etagRestored);
+
         // Protege SYS-CUSTOM contra eliminación (409)
         $sysCustom = Producto::query()->where('sku', 'SYS-CUSTOM')->firstOrFail();
         $this->actingAs($this->admin, 'sanctum')
-            ->deleteJson("/api/v1/catalogo/productos/{$sysCustom->id}")
+            ->deleteJson("/api/v1/catalogo/productos/{$sysCustom->id}", [
+                'pin_autorizacion' => '1234',
+            ])
             ->assertStatus(409)
             ->assertJsonPath('error_code', 'PRODUCTO_SISTEMA_PROTEGIDO');
     }
@@ -181,13 +251,29 @@ class AdminCrudApiTest extends TestCase
 
         // Admin no puede auto-eliminarse
         $this->actingAs($this->admin, 'sanctum')
-            ->deleteJson("/api/v1/seguridad/usuarios/{$this->admin->id}")
+            ->deleteJson("/api/v1/seguridad/usuarios/{$this->admin->id}", [
+                'pin_autorizacion' => '1234',
+            ])
             ->assertStatus(409)
             ->assertJsonPath('error_code', 'AUTO_ELIMINACION_PROHIBIDA');
 
-        // Admin elimina lógicamente al usuario creado
+        // Sin PIN o con PIN inválido debe rechazarse
         $this->actingAs($this->admin, 'sanctum')
             ->deleteJson("/api/v1/seguridad/usuarios/{$userId}")
+            ->assertStatus(422);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/v1/seguridad/usuarios/{$userId}", [
+                'pin_autorizacion' => '9999',
+            ])
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'PIN_INVALIDO');
+
+        // Admin elimina lógicamente al usuario creado con PIN válido
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/v1/seguridad/usuarios/{$userId}", [
+                'pin_autorizacion' => '1234',
+            ])
             ->assertNoContent();
     }
 }

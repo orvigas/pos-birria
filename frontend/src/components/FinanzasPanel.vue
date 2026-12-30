@@ -105,6 +105,7 @@ async function submitGasto(): Promise<void> {
   }
   aviso.value = null
   try {
+    const eraPagadoDeCaja = !gastoId.value && gastoPagadoDeCaja.value
     await fin.guardarGasto({
       id: gastoId.value,
       fecha: gastoFecha.value,
@@ -115,9 +116,12 @@ async function submitGasto(): Promise<void> {
       metodo_pago_id: gastoMetodoId.value,
       monto_mxn: gastoMonto.value,
       notas: gastoNotas.value.trim() || undefined,
-      pagado_de_caja: gastoId.value ? false : gastoPagadoDeCaja.value,
-      turno_caja_id: gastoPagadoDeCaja.value ? caja.turnoActivo?.id ?? null : null,
+      pagado_de_caja: eraPagadoDeCaja,
+      turno_caja_id: eraPagadoDeCaja ? caja.turnoActivo?.id ?? null : null,
     })
+    if (eraPagadoDeCaja) {
+      await caja.cargarTurnoActivo()
+    }
     aviso.value = gastoId.value ? 'Gasto actualizado.' : 'Gasto registrado correctamente.'
     limpiarGasto()
   } catch {

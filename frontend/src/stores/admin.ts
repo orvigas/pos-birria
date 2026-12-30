@@ -20,6 +20,7 @@ export interface AdminProducto {
   tipo: 'simple' | 'combo' | 'especial'
   precio_base_mxn: string
   activo: boolean
+  eliminado_en?: string | null
   categorias: Array<{ id: number; nombre: string }>
   menu_ids?: number[]
   imagen_principal?: { id: number; url: string; texto_alternativo: string | null } | null
@@ -126,6 +127,7 @@ export const useAdminStore = defineStore('admin', () => {
   const catalogo = useCatalogoStore()
 
   const productos = ref<AdminProducto[]>([])
+  const productosEliminados = ref<AdminProducto[]>([])
   const usuarios = ref<AdminUsuario[]>([])
   const horarios = ref<AdminHorario[]>([])
   const horarioExcepciones = ref<AdminHorarioExcepcion[]>([])
@@ -185,7 +187,21 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
-  async function eliminarProducto(id: number): Promise<void> {
+  async function cargarProductosEliminados(): Promise<void> {
+    if (!auth.token) return
+    error.value = null
+    try {
+      const res = await apiFetch<{ data: AdminProducto[] }>('/catalogo/productos?eliminados=1&per_page=100', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      productosEliminados.value = res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cargando productos eliminados.'
+    }
+  }
+
+  async function eliminarProducto(id: number, pinAutorizacion: string): Promise<void> {
     if (!auth.token) return
     loading.value = true
     error.value = null
@@ -194,10 +210,30 @@ export const useAdminStore = defineStore('admin', () => {
         method: 'DELETE',
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
+        body: { pin_autorizacion: pinAutorizacion },
       })
-      await Promise.all([cargarProductos(), catalogo.sincronizarCatalogo()])
+      await Promise.all([cargarProductos(), cargarProductosEliminados(), catalogo.sincronizarCatalogo()])
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'No se pudo eliminar el producto.'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function restaurarProducto(id: number): Promise<void> {
+    if (!auth.token) return
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(`/catalogo/productos/${id}/restaurar`, {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      await Promise.all([cargarProductos(), cargarProductosEliminados(), catalogo.sincronizarCatalogo()])
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo restaurar el producto.'
       throw err
     } finally {
       loading.value = false
@@ -256,7 +292,7 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
-  async function eliminarUsuario(id: number): Promise<void> {
+  async function eliminarUsuario(id: number, pinAutorizacion: string): Promise<void> {
     if (!auth.token) return
     loading.value = true
     error.value = null
@@ -265,6 +301,7 @@ export const useAdminStore = defineStore('admin', () => {
         method: 'DELETE',
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
+        body: { pin_autorizacion: pinAutorizacion },
       })
       await cargarUsuarios()
     } catch (err) {
@@ -552,6 +589,7 @@ export const useAdminStore = defineStore('admin', () => {
     guardarReglaUpsell,
     eliminarReglaUpsell,
     productos,
+    productosEliminados,
     usuarios,
     horarios,
     horarioExcepciones,
@@ -559,8 +597,10 @@ export const useAdminStore = defineStore('admin', () => {
     loading,
     error,
     cargarProductos,
+    cargarProductosEliminados,
     guardarProducto,
     eliminarProducto,
+    restaurarProducto,
     subirImagenProducto,
     marcarImagenPrincipal,
     eliminarImagenProducto,

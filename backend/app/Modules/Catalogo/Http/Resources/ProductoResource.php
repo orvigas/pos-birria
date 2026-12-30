@@ -31,6 +31,7 @@ class ProductoResource extends JsonResource
             'activo' => $this->activo,
             'agotado_hoy' => (bool) $this->agotado_hoy,
             'agotado_en' => $this->agotado_en?->toIso8601String(),
+            'eliminado_en' => $this->eliminado_en?->toIso8601String(),
             'categorias' => $this->whenLoaded('categorias', fn (): array => $this->categorias->map(static fn ($c): array => [
                 'id' => $c->id,
                 'nombre' => $c->nombre,

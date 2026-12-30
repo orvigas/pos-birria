@@ -14,6 +14,7 @@ use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Support\CatalogoCacheVersion;
+use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
 use App\Support\Http\PaginationHelper;
@@ -31,10 +32,19 @@ final readonly class ProductoController
 
         $perPage = PaginationHelper::resolvePerPage($request);
 
-        $query = Producto::query()
-            ->activos()
-            ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes'])
-            ->orderBy('nombre');
+        $eliminados = $request->boolean('eliminados');
+        if ($eliminados) {
+            $this->ensureCanManage($request);
+        }
+
+        $query = $eliminados
+            ? Producto::onlyTrashed()
+                ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes'])
+                ->orderByDesc('eliminado_en')
+            : Producto::query()
+                ->activos()
+                ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes'])
+                ->orderBy('nombre');
 
         $categoria = $request->query('categoria');
         if (is_string($categoria) && $categoria !== '') {
@@ -233,8 +243,11 @@ final readonly class ProductoController
         return response()->json(['data' => new ProductoResource($producto)]);
     }
 
-    public function destroy(Request $request, Producto $producto): Response
-    {
+    public function destroy(
+        Request $request,
+        Producto $producto,
+        VerificarPinAutorizacionAction $verificarPin,
+    ): Response {
         $this->ensureCanManage($request);
 
         if ($producto->sku === 'SYS-CUSTOM' || $producto->tipo === TipoProducto::Especial) {
@@ -245,10 +258,58 @@ final readonly class ProductoController
             );
         }
 
+        /** @var array{pin_autorizacion: string} $validated */
+        $validated = $request->validate([
+            'pin_autorizacion' => ['required', 'string', 'min:4', 'max:16'],
+        ]);
+
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+        $verificarPin->execute($usuario, $validated['pin_autorizacion'], 'eliminar_producto:'.$producto->id);
+
         $producto->delete();
         CatalogoCacheVersion::bump();
 
         return response()->noContent();
+    }
+
+    public function restore(Request $request, int $producto): JsonResponse
+    {
+        $this->ensureCanManage($request);
+
+        /** @var Producto $eliminado */
+        $eliminado = Producto::onlyTrashed()->findOrFail($producto);
+
+        DB::transaction(static function () use ($eliminado): void {
+            $eliminado->activo = true;
+            $eliminado->restore();
+
+            $now = now()->format('Y-m-d H:i:sP');
+
+            $combosPorGrupo = DB::table('catalogo.combo_grupo_opciones')
+                ->join('catalogo.combo_grupos', 'catalogo.combo_grupos.id', '=', 'catalogo.combo_grupo_opciones.combo_grupo_id')
+                ->where('catalogo.combo_grupo_opciones.producto_id', $eliminado->id)
+                ->pluck('catalogo.combo_grupos.combo_producto_id');
+
+            $combosPorItem = DB::table('catalogo.combo_items')
+                ->where('componente_producto_id', $eliminado->id)
+                ->pluck('combo_producto_id');
+
+            $comboIds = $combosPorGrupo->merge($combosPorItem)->unique()->values()->all();
+            if ($comboIds !== []) {
+                DB::table('catalogo.productos')
+                    ->whereIn('id', $comboIds)
+                    ->update(['actualizado_en' => $now]);
+            }
+        });
+
+        CatalogoCacheVersion::bump();
+
+        $eliminado->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes']);
+
+        return response()->json([
+            'data' => new ProductoResource($eliminado),
+        ]);
     }
 
     public function toggleAgotado(

@@ -51,7 +51,7 @@ final readonly class OrdenAlertaController
         $turnoHorarioId = $turno?->horario_id;
 
         if ($turno === null) {
-            $etag = "W/\"wa-none-h{$handoffVersion}-c{$catalogoVersion}-m{$menuKey}-th0\"";
+            $etag = "W/\"wa-none-h{$handoffVersion}-c{$catalogoVersion}-m{$menuKey}-th0-cv0\"";
             $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
             if ($this->etagMatches($request, $etag)) {
                 return response('', 304)->withHeaders($headers);
@@ -64,6 +64,7 @@ final readonly class OrdenAlertaController
                     'turno_caja_id' => null,
                     'turno_horario_id' => null,
                     'catalogo_version' => $catalogoVersion,
+                    'caja_version' => 0,
                     'menu_vigente_ids' => $menuVigenteIds,
                     'pendientes_whatsapp' => 0,
                     'pendientes_pago_whatsapp' => 0,
@@ -78,7 +79,8 @@ final readonly class OrdenAlertaController
         }
 
         $version = PosAlertVersion::current($turno->id);
-        $etag = "W/\"wa-t{$turno->id}-v{$version}-h{$handoffVersion}-c{$catalogoVersion}-m{$menuKey}-th{$turnoHorarioId}\"";
+        $cajaVersion = PosAlertVersion::currentCaja($turno->id);
+        $etag = "W/\"wa-t{$turno->id}-v{$version}-h{$handoffVersion}-c{$catalogoVersion}-m{$menuKey}-th{$turnoHorarioId}-cv{$cajaVersion}\"";
         $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
 
         if ($this->etagMatches($request, $etag)) {
@@ -130,6 +132,7 @@ final readonly class OrdenAlertaController
                 'turno_caja_id' => $turno->id,
                 'turno_horario_id' => $turnoHorarioId,
                 'catalogo_version' => $catalogoVersion,
+                'caja_version' => $cajaVersion,
                 'menu_vigente_ids' => $menuVigenteIds,
                 'pendientes_whatsapp' => $totalPendientes,
                 'pendientes_pago_whatsapp' => $pendientesPago,

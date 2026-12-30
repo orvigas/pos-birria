@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Seguridad\Http\Controllers;
 
+use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Http\Resources\UsuarioResource;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
@@ -121,8 +122,11 @@ final readonly class UsuarioController
         return (new UsuarioResource($usuario))->response();
     }
 
-    public function destroy(Request $request, Usuario $usuario): Response
-    {
+    public function destroy(
+        Request $request,
+        Usuario $usuario,
+        VerificarPinAutorizacionAction $verificarPin,
+    ): Response {
         $actor = $this->ensureCanManage($request);
 
         if ($actor->id === $usuario->id) {
@@ -132,6 +136,13 @@ final readonly class UsuarioController
                 'No puedes eliminar tu propio usuario mientras tienes sesión activa.',
             );
         }
+
+        /** @var array{pin_autorizacion: string} $validated */
+        $validated = $request->validate([
+            'pin_autorizacion' => ['required', 'string', 'min:4', 'max:16'],
+        ]);
+
+        $verificarPin->execute($actor, $validated['pin_autorizacion'], 'eliminar_usuario:'.$usuario->id);
 
         $usuario->delete();
 
