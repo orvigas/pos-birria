@@ -52,6 +52,7 @@ describe('CajaView: cierre con ventas offline pendientes (TKT-060)', () => {
     const aviso = wrapper.get('[data-testid="cierre-bloqueado"]').text()
     expect(aviso).toContain('2 venta(s) sin sincronizar')
     expect(aviso).toContain('Órdenes')
+    expect(aviso).toContain('"Sync offline"')
     expect(aviso).toContain('PIN de supervisor')
 
     await botonCerrar.element.closest('form')!.dispatchEvent(new Event('submit'))

@@ -127,6 +127,11 @@ export interface OrdenDetalle extends TicketOrden {
   }>
 }
 
+/** El servidor exige referencia en los métodos con requiere_referencia. */
+export function faltaReferencia(metodos: MetodoPagoPos[], metodoId: number | null, referencia: string): boolean {
+  return referencia.trim() === '' && metodos.some((m) => m.id === metodoId && m.requiere_referencia)
+}
+
 export function pesosACentavos(valor: string | number): number {
   const num = typeof valor === 'number' ? valor : Number.parseFloat(valor || '0')
   if (!Number.isFinite(num)) return 0
@@ -162,7 +167,9 @@ const INTENTO_INCIERTO =
 
 /** 4xx que no va a cambiar reintentando: sesión, timeout y límite de peticiones quedan fuera. */
 function esRechazoDefinitivo(err: unknown): boolean {
-  if (!(err instanceof ApiError) || err.errorCode === 'TURNO_NO_ABIERTO') return false // se sincroniza al abrir turno
+  // Sin cuerpo de problema la respuesta no viene de la API (p. ej. un 404 del proxy)
+  if (!(err instanceof ApiError) || !err.problem) return false
+  if (err.errorCode === 'TURNO_NO_ABIERTO') return false // se sincroniza al abrir turno
   return err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
 }
 
@@ -443,6 +450,12 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         error.value = mensaje
         throw new Error(mensaje)
       }
+      if (sinRed && canalActual.value?.requiere_mesa && mesaId.value === null) {
+        // El servidor rechaza este canal sin mesa: nada quedó registrado y no se debe encolar.
+        intentoIncierto = null
+        error.value = 'Elige una mesa para este canal antes de guardar la venta.'
+        throw new Error(error.value)
+      }
       if (sinRed && !cuponAplicado.value) {
         const record: PendingSaleRecord = {
           clientUuid,
@@ -488,6 +501,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
           await posDb.pending_sales.update(item.clientUuid, {
             attempts: item.attempts + 1,
             lastError: err instanceof Error ? err.message : 'Error de sincronización',
+            errorCode: err instanceof ApiError ? err.errorCode : null,
             rechazada: esRechazoDefinitivo(err),
           })
         }
@@ -499,8 +513,12 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
-  /** Solo borra la venta encolada cuando la API confirma que auditó el descarte. */
-  async function descartarPendiente(clientUuid: string, motivo: string, pin?: string): Promise<boolean> {
+  /** Solo borra la venta encolada cuando la API confirma el descarte o que la venta ya está registrada. */
+  async function descartarPendiente(
+    clientUuid: string,
+    motivo: string,
+    pin?: string,
+  ): Promise<boolean | 'ya-registrada'> {
     error.value = null
     if (syncing.value) {
       error.value = 'Espera a que termine la sincronización antes de descartar.'
@@ -536,6 +554,11 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       pendientes.value = await posDb.pending_sales.toArray()
       return true
     } catch (err) {
+      if (err instanceof ApiError && err.errorCode === 'VENTA_YA_REGISTRADA') {
+        await posDb.pending_sales.delete(clientUuid)
+        pendientes.value = await posDb.pending_sales.toArray()
+        return 'ya-registrada'
+      }
       error.value = err instanceof Error ? err.message : 'No se pudo descartar la venta.'
       return false
     } finally {
