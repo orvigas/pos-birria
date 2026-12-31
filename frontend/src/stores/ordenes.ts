@@ -156,6 +156,7 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 }
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
+const SIN_CONEXION_AUTORIZACION = 'El precio libre y los descuentos requieren conexión para autorizarse.'
 
 /** 4xx que no va a cambiar reintentando: sesión, timeout y límite de peticiones quedan fuera. */
 function esRechazoDefinitivo(err: unknown): boolean {
@@ -183,6 +184,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   const cuponError = ref<string | null>(null)
   const validandoCupon = ref(false)
   const notas = ref('')
+  /** PIN de supervisor: vive solo en memoria, nunca se guarda en IndexedDB. */
+  const pinAutorizacion = ref('')
+  /** Se conserva mientras dure el carrito para que un reintento no duplique la venta. */
+  let carritoUuid: string | null = null
 
   const ordenes = ref<OrdenDetalle[]>([])
   const pendientes = ref<PendingSaleRecord[]>([])
@@ -208,6 +213,18 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   }
 
   const auth = useAuthStore()
+
+  const requiereAutorizacion = computed(
+    () =>
+      !auth.hasPermission('pos.ordenes.cancelar') &&
+      (carrito.value.some((i) => i.precio_unitario_custom_mxn !== undefined) ||
+        (!cuponAplicado.value && totalesCarrito.value.descuentoCentavos > 0)),
+  )
+
+  function olvidarIntento(): void {
+    pinAutorizacion.value = ''
+    carritoUuid = null
+  }
 
   async function sincronizarCatalogosPos(): Promise<void> {
     if (!auth.token) return
@@ -258,6 +275,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
     if (carrito.value.length === 0) {
       quitarCupon()
+      olvidarIntento()
       return
     }
 
@@ -280,6 +298,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cuponAplicado.value = null
     cuponError.value = null
     notas.value = ''
+    olvidarIntento()
   }
 
   function quitarCupon(): void {
@@ -328,7 +347,9 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
     loading.value = true
     error.value = null
-    const clientUuid = crypto.randomUUID()
+    const clientUuid = (carritoUuid ??= crypto.randomUUID())
+    const conAutorizacion = requiereAutorizacion.value
+    const pin = conAutorizacion ? pinAutorizacion.value : ''
     const { totalCentavos } = totalesCarrito.value
 
     const payload = {
@@ -364,7 +385,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
         idempotencyKey: clientUuid,
-        body: payload,
+        body: pin ? { ...payload, pin_autorizacion: pin } : payload,
       })
       ultimaOrden.value = res.data
       ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
@@ -375,7 +396,13 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       return { encoladaOffline: false, orden: res.data }
     } catch (err) {
     // Si es fallo de red / offline, encolar en Dexie pending_sales (solo sin cupón)
-      if (!cuponAplicado.value && (err instanceof TypeError || !navigator.onLine)) {
+      const sinRed = err instanceof TypeError || !navigator.onLine
+      // Una venta que necesita supervisor no se encola: el PIN no puede guardarse.
+      if (sinRed && conAutorizacion) {
+        error.value = SIN_CONEXION_AUTORIZACION
+        throw new Error(SIN_CONEXION_AUTORIZACION)
+      }
+      if (sinRed && !cuponAplicado.value) {
         const record: PendingSaleRecord = {
           clientUuid,
           payload,
@@ -643,6 +670,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cuponError,
     validandoCupon,
     notas,
+    pinAutorizacion,
+    requiereAutorizacion,
     ordenes,
     pendientes,
     pendientesCount,

@@ -89,6 +89,7 @@ class OrdenController
          *     descuento_mxn?: ?string,
          *     cupon_codigo?: ?string,
          *     notas?: ?string,
+         *     pin_autorizacion?: ?string,
          *     items: list<array{
          *         producto_id: int,
          *         menu_id?: ?int,
@@ -103,7 +104,7 @@ class OrdenController
          * } $validated
          */
         $validated = $request->validated();
-        $result = $action->execute($usuario, $terminalId, $validated);
+        $result = $action->execute($usuario, $terminalId, $validated, exigirAutorizacion: true);
         $orden = $result['orden'];
 
         $response = (new OrdenResource($orden))

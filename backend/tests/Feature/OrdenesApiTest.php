@@ -124,6 +124,7 @@ class OrdenesApiTest extends TestCase
             'client_uuid' => $clientUuid,
             'canal_venta_id' => $canal->id,
             'referencia_cliente' => 'Juan Perez',
+            'pin_autorizacion' => '4321',
             'items' => [
                 [
                     'producto_id' => $combo->id,

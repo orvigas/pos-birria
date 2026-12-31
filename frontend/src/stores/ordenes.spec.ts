@@ -560,3 +560,136 @@ describe('ordenes store & thermal printer helpers', () => {
     expect(extractMapsUrl('Sin mapa')).toBeNull()
   })
 })
+
+describe('PIN para precio libre y descuento manual (TKT-060)', () => {
+  const queue = new Map<string, PendingSaleRecord>()
+
+  const especial = {
+    producto_id: 90,
+    nombre: 'Encargo',
+    menu_id: null,
+    cantidad: 1,
+    precio_unitario_mxn: '30.00',
+    nombre_custom: 'Encargo',
+    precio_unitario_custom_mxn: '30.00',
+    modificador_ids: [],
+    modificadores_nombres: [],
+    opciones_combo: [],
+  }
+  const normal = { ...especial, producto_id: 1, nombre_custom: undefined, precio_unitario_custom_mxn: undefined }
+
+  const creada = () => new Response(JSON.stringify({ data: { id: 1 } }), { status: 201 })
+  const cuerpos = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.map((c) => JSON.parse(String((c[1] as RequestInit).body)) as Record<string, unknown>)
+
+  function preparar(permisos = ['pos.ordenes.crear', 'pos.ordenes.cobrar']) {
+    useAuthStore().usuario = { id: 1, nombre: 'U', email: 'u@test.com', activo: true, roles: [], permisos }
+    const store = useOrdenesStore()
+    store.canalVentaId = 1
+    return store
+  }
+
+  function sinConexion() {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+    queue.clear()
+    useAuthStore().token = 'tok-ord'
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    vi.spyOn(posDb.pending_sales, 'put').mockImplementation(((rec: PendingSaleRecord) => {
+      queue.set(rec.clientUuid, rec)
+      return Promise.resolve(rec.clientUuid)
+    }) as never)
+    vi.spyOn(posDb.pending_sales, 'toArray').mockImplementation((() => Promise.resolve([...queue.values()])) as never)
+  })
+
+  it.each([
+    ['ítem de precio libre', especial, '0.00'],
+    ['descuento manual', normal, '5.00'],
+  ])('cajero sin red con %s: error, nada en la cola y el carrito se conserva', async (_caso, item, descuento) => {
+    const store = preparar()
+    store.agregarAlCarrito(item)
+    store.descuentoMxn = descuento
+    store.pinAutorizacion = '4321'
+    sinConexion()
+
+    await expect(store.enviarOrden()).rejects.toThrow('requieren conexión')
+
+    expect(queue.size).toBe(0)
+    expect(store.carrito).toHaveLength(1)
+    expect(store.error).toContain('requieren conexión')
+  })
+
+  it('fallo de red con PIN: no encola, conserva el carrito y reintenta con el mismo client_uuid', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '4321'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    expect(queue.size).toBe(0)
+    expect(store.carrito).toHaveLength(1)
+    expect(store.pinAutorizacion).toBe('4321')
+    expect(store.error).toContain('requieren conexión')
+
+    fetchSpy.mockResolvedValueOnce(creada())
+    await store.enviarOrden()
+
+    const [primero, segundo] = cuerpos(fetchSpy)
+    expect(primero!.pin_autorizacion).toBe('4321')
+    expect(segundo!.client_uuid).toBe(primero!.client_uuid)
+
+    // Al registrarse se borra el PIN y la siguiente venta estrena client_uuid
+    expect(store.pinAutorizacion).toBe('')
+    store.agregarAlCarrito(normal)
+    fetchSpy.mockResolvedValueOnce(creada())
+    await store.enviarOrden()
+    expect(cuerpos(fetchSpy)[2]!.client_uuid).not.toBe(primero!.client_uuid)
+  })
+
+  it('vaciar el carrito ítem por ítem olvida el PIN y el client_uuid', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '4321'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    store.actualizarCantidad(store.carrito[0]!.uid, -1)
+    expect(store.pinAutorizacion).toBe('')
+
+    store.agregarAlCarrito(especial)
+    fetchSpy.mockResolvedValueOnce(creada())
+    await store.enviarOrden()
+    const [primero, segundo] = cuerpos(fetchSpy)
+    expect(segundo!.client_uuid).not.toBe(primero!.client_uuid)
+  })
+
+  it('quien puede cancelar no necesita PIN: no lo envía y sin red sí encola', async () => {
+    const store = preparar(['pos.ordenes.crear', 'pos.ordenes.cancelar'])
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '4321'
+    expect(store.requiereAutorizacion).toBe(false)
+    sinConexion()
+
+    await expect(store.enviarOrden()).resolves.toMatchObject({ encoladaOffline: true })
+
+    expect(JSON.stringify([...queue.values()])).not.toContain('pin_autorizacion')
+    expect(queue.size).toBe(1)
+  })
+
+  it('un carrito sin precio libre ni descuento no envía el PIN ni lo guarda al encolar', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(normal)
+    store.pinAutorizacion = '4321'
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    await store.enviarOrden()
+
+    expect(queue.size).toBe(1)
+    expect(JSON.stringify([...queue.values()])).not.toContain('4321')
+  })
+})

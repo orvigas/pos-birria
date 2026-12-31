@@ -40,6 +40,7 @@ const productoConfig = ref<ProductoEnMenu | null>(null)
 const modalConfigError = ref<string | null>(null)
 const customNombre = ref('')
 const customPrecio = ref('')
+const customPin = ref('')
 const modsSeleccionados = ref<number[]>([])
 const opcionesComboSel = ref<Record<number, number[]>>({})
 
@@ -121,6 +122,8 @@ const puedeCambiarDisponibilidad = computed(() =>
   auth.hasPermission('catalogo.productos.disponibilidad'),
 )
 
+const pidePin = computed(() => !auth.hasPermission('pos.ordenes.cancelar'))
+
 async function toggleAgotadoProducto(prod: ProductoEnMenu): Promise<void> {
   if (!system.isOnline || togglingAgotadoId.value !== null) return
   togglingAgotadoId.value = prod.id
@@ -163,6 +166,7 @@ function seleccionarProducto(prod: ProductoEnMenu): void {
   modalConfigError.value = null
   customNombre.value = ''
   customPrecio.value = ''
+  customPin.value = ''
   modsSeleccionados.value = []
   opcionesComboSel.value = {}
   for (const g of prod.combo_grupos) {
@@ -195,9 +199,16 @@ function confirmarConfigProducto(): void {
   modalConfigError.value = null
 
   if (prod.tipo === 'especial') {
-    if (!customNombre.value.trim() || pesosACentavos(customPrecio.value) < 0) {
+    if (!customNombre.value.trim() || pesosACentavos(customPrecio.value) <= 0) {
       modalConfigError.value = 'Ingresa una descripción y un precio válido.'
       return
+    }
+    if (pidePin.value) {
+      if (customPin.value.length < 4) {
+        modalConfigError.value = 'Ingresa el PIN de supervisor.'
+        return
+      }
+      ordenes.pinAutorizacion = customPin.value
     }
     ordenes.agregarAlCarrito({
       producto_id: prod.id,
@@ -403,6 +414,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         <span>{{ ordenes.error || catalogo.error }}</span>
       </p>
+      <label v-if="ordenes.requiereAutorizacion" class="flex flex-wrap items-center gap-2 rounded-xl border border-stone-700 bg-stone-900 px-4 py-2.5 text-xs text-stone-300">
+        <span>Autorización de supervisor (requiere conexión)</span>
+        <input v-model="ordenes.pinAutorizacion" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+      </label>
 
       <!-- Selector de Menús -->
       <nav v-if="catalogo.menusDisponibles.length > 0" class="flex flex-wrap gap-2" aria-label="Menús del catálogo">
@@ -705,6 +720,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
         <template v-if="productoConfig.tipo === 'especial'">
           <input v-model="customNombre" type="text" placeholder="Descripción del pedido especial" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           <input v-model="customPrecio" type="number" step="0.01" placeholder="Precio MXN" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+          <template v-if="pidePin">
+            <input v-model="customPin" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+            <p class="text-xs text-amber-300/80">El precio libre requiere conexión a internet para validar el PIN.</p>
+          </template>
         </template>
 
         <template v-else>

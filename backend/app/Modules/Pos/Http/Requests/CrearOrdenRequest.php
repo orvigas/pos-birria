@@ -31,6 +31,7 @@ class CrearOrdenRequest extends FormRequest
             'descuento_mxn' => ['nullable', 'numeric', 'min:0'],
             'cupon_codigo' => ['nullable', 'string', 'max:32'],
             'notas' => ['nullable', 'string', 'max:500'],
+            'pin_autorizacion' => ['nullable', 'string', 'min:4', 'max:16'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.producto_id' => ['required', 'integer', Rule::exists(Producto::class, 'id')->whereNull('eliminado_en')],
             'items.*.menu_id' => ['nullable', 'integer', Rule::exists(Menu::class, 'id')->whereNull('eliminado_en')],
