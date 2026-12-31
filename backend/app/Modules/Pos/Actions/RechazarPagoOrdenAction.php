@@ -130,7 +130,7 @@ final readonly class RechazarPagoOrdenAction
                 'motivo' => $motivo,
             ]);
 
-            $locked->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago']);
+            $locked->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago']);
 
             $contacto = $locked->contactoWhatsapp;
             $waId = $contacto?->wa_id;

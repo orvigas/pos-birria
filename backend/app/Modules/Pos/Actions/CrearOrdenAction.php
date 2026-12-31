@@ -77,7 +77,7 @@ final readonly class CrearOrdenAction
         // Idempotencia estricta por client_uuid antes de abrir transacción
         $existente = Orden::query()
             ->where('client_uuid', $data['client_uuid'])
-            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo'])
+            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo'])
             ->first();
 
         if ($existente !== null) {
@@ -87,7 +87,7 @@ final readonly class CrearOrdenAction
         return DB::transaction(function () use ($usuario, $terminalId, $data, $tienePagos): array {
             $existenteTx = Orden::query()
                 ->where('client_uuid', $data['client_uuid'])
-                ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo'])
+                ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo'])
                 ->first();
 
             if ($existenteTx !== null) {
