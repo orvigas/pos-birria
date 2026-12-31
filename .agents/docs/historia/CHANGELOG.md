@@ -4,7 +4,7 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 
 ## [Sin publicar]
 
-`TKT-062`: no perder ni duplicar ventas al cobrar.
+`TKT-062` y `TKT-063`: no perder ni duplicar ventas al cobrar, y enviar solas las que quedan en cola.
 
 > **Notas de publicación:** publicar fuera del horario de venta. Los equipos que ya tienen la app instalada toman esta versión al cerrarla y volverla a abrir. Sin migraciones ni cambios en `deploy/`.
 
@@ -12,6 +12,9 @@ Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep 
 - Crear, cobrar y sincronizar órdenes se interrumpen a los 10 s; la venta nueva queda en la cola con el mismo `client_uuid`.
 - El carrito, su `client_uuid` y la marca de intento incierto sobreviven a una recarga (sin el PIN).
 - Una versión nueva de la PWA ya no recarga la pantalla a media venta.
+
+### Added
+- Las ventas en cola se envían solas cada 30 s, al abrir la app, al iniciar sesión y al volver la red. Las rechazadas y los usuarios sin permiso de venta quedan fuera del envío automático.
 
 ### Changed
 - El botón de cobro muestra `Cobrando…` y `Cancelar` se bloquea mientras se envía.

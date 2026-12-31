@@ -91,11 +91,11 @@
 ### Vender sin internet (Offline)
 - Si el indicador muestra **`Offline`**, puedes seguir tomando pedidos y cobrando. La venta queda guardada **en ese dispositivo** y el POS lo avisa.
 - Sin conexión **no** hay cupones ni (para cajeros) precio libre o envío manual.
-- Al recuperar conexión, abre **`Órdenes`**. Si sigue visible **`Sync offline (n)`**, púlsalo: no siempre se envían solas. No se duplican.
-- No borres los datos del navegador mientras haya ventas sin sincronizar. Si no hay turno abierto, quedan en espera: abre turno y pulsa **`Sync offline`**.
+- Con conexión, las ventas en cola **se envían solas** cada 30 segundos, y también al abrir la app. Para no esperar, abre **`Órdenes`** y pulsa **`Sync offline (n)`**. No se duplican. Las **rechazadas** no se reenvían solas.
+- No borres los datos del navegador mientras haya ventas sin sincronizar. Si no hay turno abierto, quedan en espera: abre turno y se envían solas.
 
 ### Si el internet está lento o la app se recarga
-- Al cobrar verás **`Cobrando…`**. Si el servidor no responde en 10 segundos, la venta queda guardada para sincronizar: ve a **`Órdenes`** y pulsa **`Sync offline`**. No la captures de nuevo. Este caso no se sincroniza solo aunque tengas señal.
+- Al cobrar verás **`Cobrando…`**. Si el servidor no responde en 10 segundos, la venta queda guardada en la cola y **se envía sola**. No la captures de nuevo; puedes confirmarlo en **`Órdenes`**.
 - Con **cupón** o **PIN de supervisor** la venta no se puede guardar así: el carrito se conserva y debes revisar **`Órdenes`** antes de volver a cobrar.
 - Si recargas la pantalla o se cierra la app, el carrito se recupera. El PIN se vuelve a pedir. Se descarta si entra otro usuario o si el turno ya se cerró.
 - Si aparece **`Hay una versión nueva`**, termina la venta: se instala sola.
