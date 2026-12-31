@@ -124,8 +124,9 @@ class OrdenController
         /** @var Usuario $usuario */
         $usuario = $request->user();
 
+        // input() y no validated(): las reglas payload.* descartarían las demás claves de la venta.
         /** @var array<array-key, mixed> $payload */
-        $payload = $request->validated('payload');
+        $payload = $request->input('payload');
         $clientUuid = (string) $request->validated('client_uuid');
 
         $action->execute(
@@ -133,6 +134,11 @@ class OrdenController
             clientUuid: $clientUuid,
             motivo: (string) $request->validated('motivo'),
             payload: $payload,
+            datosCola: [
+                'created_at' => $request->filled('created_at') ? (string) $request->validated('created_at') : null,
+                'total_centavos' => $request->filled('total_centavos') ? (int) $request->validated('total_centavos') : null,
+                'last_error' => $request->filled('last_error') ? (string) $request->validated('last_error') : null,
+            ],
             pinAutorizacion: $request->filled('pin_autorizacion') ? (string) $request->validated('pin_autorizacion') : null,
         );
 

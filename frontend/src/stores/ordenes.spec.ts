@@ -34,6 +34,7 @@ describe('useOrdenesStore actions', () => {
       queue.delete(String(key))
       return Promise.resolve()
     }) as never)
+    vi.spyOn(posDb.pending_sales, 'get').mockImplementation(((key: string) => Promise.resolve(queue.get(key))) as never)
     const store = useOrdenesStore()
     expect(pesosACentavos('')).toBe(0)
     expect(pesosACentavos('12.34')).toBe(1234)
@@ -347,7 +348,7 @@ describe('cola de ventas offline (TKT-059)', () => {
   })
 
   it('descartarPendiente envía motivo, PIN y payload, y borra solo con 200', async () => {
-    queue.set('v1', venta('v1'))
+    queue.set('v1', { ...venta('v1'), totalCentavos: 7000, lastError: 'x'.repeat(1500) })
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify({ data: { client_uuid: 'v1', descartada: true } }), { status: 200 }))
@@ -362,6 +363,9 @@ describe('cola de ventas offline (TKT-059)', () => {
       motivo: 'Se cobró aparte',
       pin_autorizacion: '8899',
       payload: { client_uuid: 'v1', items: [] },
+      created_at: '2026-12-30T18:30:00.000Z',
+      total_centavos: 7000,
+      last_error: 'x'.repeat(1000),
     })
     expect(queue.has('v1')).toBe(false)
     expect(store.pendientes).toEqual([])
@@ -394,6 +398,45 @@ describe('cola de ventas offline (TKT-059)', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(queue.has('v1')).toBe(true)
+  })
+
+  it('TURNO_NO_ABIERTO no marca la venta como rechazada', async () => {
+    queue.set('v1', venta('v1'))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ detail: 'Abre un turno', error_code: 'TURNO_NO_ABIERTO' }), { status: 409 }),
+    )
+
+    await useOrdenesStore().sincronizarPendientes()
+
+    expect(queue.get('v1')).toMatchObject({ rechazada: false, lastError: 'Abre un turno' })
+  })
+
+  it('no sincroniza mientras un descarte está en curso y libera el candado al terminar', async () => {
+    queue.set('v1', { ...venta('v1'), rechazada: true })
+    let responder!: (res: Response) => void
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise<Response>((resolve) => (responder = resolve)))
+    const store = useOrdenesStore()
+
+    const descarte = store.descartarPendiente('v1', 'x')
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    await expect(store.sincronizarPendientes()).resolves.toBe(0)
+
+    expect(fetchSpy.mock.calls.map(([url]) => String(url)).filter((url) => url.endsWith('/pos/ordenes'))).toEqual([])
+    responder(new Response('{}', { status: 500 }))
+    await expect(descarte).resolves.toBe(false)
+    expect(store.syncing).toBe(false)
+  })
+
+  it('la sincronización omite una venta que ya salió de la cola', async () => {
+    queue.set('v1', venta('v1'))
+    vi.spyOn(posDb.pending_sales, 'get').mockResolvedValue(undefined)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    await expect(useOrdenesStore().sincronizarPendientes()).resolves.toBe(0)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('guarda el total de la venta al encolarla', async () => {

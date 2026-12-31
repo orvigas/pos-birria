@@ -134,6 +134,69 @@ class Tkt059VentaOfflineTest extends TestCase
         $this->assertSinDescarte();
     }
 
+    public function test_audita_hora_total_y_error_de_la_venta(): void
+    {
+        $this->postJson(self::URL, $this->body([
+            'pin_autorizacion' => '8899',
+            'created_at' => '2026-12-30T18:30:00.000Z',
+            'total_centavos' => 7000,
+            'last_error' => 'El precio cambió',
+        ]))->assertOk();
+
+        $log = AuditLog::query()->where('accion', 'descartar_venta_offline')->sole();
+        $this->assertSame('2026-12-30T18:30:00.000Z', $log->payload['created_at']);
+        $this->assertSame(7000, $log->payload['total_centavos']);
+        $this->assertSame('El precio cambió', $log->payload['last_error']);
+    }
+
+    public function test_payload_de_otra_venta_se_rechaza(): void
+    {
+        $body = $this->body(['pin_autorizacion' => '8899']);
+        $body['payload']['client_uuid'] = (string) Str::uuid();
+
+        $this->postJson(self::URL, $body)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['payload.client_uuid']);
+
+        $this->assertSinDescarte();
+    }
+
+    public function test_payload_sin_items_o_con_mas_de_200_se_rechaza(): void
+    {
+        foreach ([[], array_fill(0, 201, ['producto_id' => 1, 'cantidad' => 1])] as $items) {
+            $body = $this->body(['pin_autorizacion' => '8899']);
+            $body['payload']['items'] = $items;
+
+            $this->postJson(self::URL, $body)
+                ->assertStatus(422)
+                ->assertJsonValidationErrors(['payload.items']);
+        }
+
+        $this->assertSinDescarte();
+    }
+
+    public function test_payload_de_mas_de_64_kb_se_rechaza(): void
+    {
+        $body = $this->body(['pin_autorizacion' => '8899']);
+        $body['payload']['notas'] = str_repeat('a', 65536);
+
+        $this->postJson(self::URL, $body)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['payload']);
+
+        $this->assertSinDescarte();
+    }
+
+    public function test_terminal_inexistente_no_rompe_el_descarte(): void
+    {
+        $this->withHeader('X-Terminal-ID', '999999')
+            ->postJson(self::URL, $this->body(['pin_autorizacion' => '8899']))
+            ->assertOk();
+
+        $log = AuditLog::query()->where('accion', 'descartar_venta_offline')->sole();
+        $this->assertNull($log->terminal_id);
+    }
+
     private function assertSinDescarte(): void
     {
         $this->assertSame(0, AuditLog::query()->where('accion', 'descartar_venta_offline')->count());

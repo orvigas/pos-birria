@@ -159,7 +159,8 @@ const POS_CATALOGOS_KEY = 'pos-catalogos'
 
 /** 4xx que no va a cambiar reintentando: sesión, timeout y límite de peticiones quedan fuera. */
 function esRechazoDefinitivo(err: unknown): boolean {
-  return err instanceof ApiError && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
+  if (!(err instanceof ApiError) || err.errorCode === 'TURNO_NO_ABIERTO') return false // se sincroniza al abrir turno
+  return err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
 }
 
 export const useOrdenesStore = defineStore('ordenes', () => {
@@ -403,6 +404,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       const cola = await posDb.pending_sales.toArray()
       for (const item of cola) {
         try {
+          if (!(await posDb.pending_sales.get(item.clientUuid))) continue
           const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
             method: 'POST',
             token: auth.token,
@@ -435,6 +437,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       error.value = 'Espera a que termine la sincronización antes de descartar.'
       return false
     }
+    syncing.value = true
 
     try {
       const item = await posDb.pending_sales.get(clientUuid)
@@ -452,6 +455,9 @@ export const useOrdenesStore = defineStore('ordenes', () => {
           motivo,
           ...(pin ? { pin_autorizacion: pin } : {}),
           payload: item.payload,
+          created_at: item.createdAt,
+          total_centavos: item.totalCentavos ?? null,
+          last_error: item.lastError?.slice(0, 1000) ?? null,
         },
       })
       if (res?.data?.client_uuid !== clientUuid) {
@@ -463,6 +469,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'No se pudo descartar la venta.'
       return false
+    } finally {
+      syncing.value = false
     }
   }
 

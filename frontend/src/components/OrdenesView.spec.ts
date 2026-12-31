@@ -184,6 +184,21 @@ describe('OrdenesView', () => {
       expect(wrapper.text()).toContain('Venta offline descartada.')
     })
 
+    it('bloquea "Volver" mientras descarta', async () => {
+      const { wrapper, store } = await montar(['pos.ordenes.cancelar'])
+      let terminar!: (ok: boolean) => void
+      vi.spyOn(store, 'descartarPendiente').mockImplementation(() => new Promise<boolean>((r) => (terminar = r)))
+
+      await boton(wrapper, 'Descartar')!.trigger('click')
+      await wrapper.find('[data-testid="descarte-motivo"]').setValue('Duplicada')
+      await boton(wrapper, 'Confirmar descarte')!.trigger('click')
+
+      expect(boton(wrapper, 'Volver')!.attributes('disabled')).toBeDefined()
+      terminar(false)
+      await flushPromises()
+      expect(boton(wrapper, 'Volver')!.attributes('disabled')).toBeUndefined()
+    })
+
     it('no pide PIN a quien puede cancelar órdenes y permite volver sin descartar', async () => {
       const { wrapper, store } = await montar(['pos.ordenes.cancelar'])
       const descartar = vi.spyOn(store, 'descartarPendiente').mockResolvedValue(true)

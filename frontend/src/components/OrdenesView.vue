@@ -1476,7 +1476,7 @@ async function sincronizarAhora(): Promise<void> {
           </label>
           <p v-if="ordenesStore.error" data-testid="descarte-error" class="text-xs text-red-300">{{ ordenesStore.error }}</p>
           <div class="flex justify-end gap-2">
-            <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="abrirDescarte(null)">
+            <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer disabled:opacity-50" :disabled="descartando" @click="abrirDescarte(null)">
               Volver
             </button>
             <button type="button" :disabled="!puedeConfirmarDescarte" class="min-h-11 rounded-xl bg-red-700 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-50" @click="confirmarDescarte(ventaDescartando)">
