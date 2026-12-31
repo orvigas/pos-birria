@@ -354,3 +354,80 @@ describe('OrdenesView', () => {
     })
   })
 })
+
+describe('OrdenesView — fallos al cobrar', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  async function abrirCobro() {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useOrdenesStore()
+    vi.spyOn(store, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+    store.catalogos.metodos_pago = [
+      { id: 1, codigo: 'EFECTIVO', nombre: 'Efectivo', requiere_referencia: false, es_efectivo: true },
+    ]
+    const wrapper = shallowMount(OrdenesView, { global: { plugins: [pinia] } })
+    store.ordenes = [
+      {
+        id: 1,
+        folio: 'ORD-1',
+        total_mxn: '45.00',
+        estado: { codigo: 'ABIERTA', nombre: 'Abierta' },
+        pagos: [],
+        items: [],
+      } as unknown as OrdenDetalle,
+    ]
+    await flushPromises()
+    store.loading = false
+    store.error = 'error viejo'
+    await wrapper.findAll('button').find((b) => b.text().trim().startsWith('Cobrar'))!.trigger('click')
+    const confirmar = () => wrapper.findAll('button').find((b) => b.text().includes('Confirmar Cobro'))!
+    return { wrapper, store, confirmar }
+  }
+
+  it('muestra el error dentro del modal, que sigue abierto', async () => {
+    const { wrapper, store, confirmar } = await abrirCobro()
+    expect(wrapper.find('[data-testid="error-cobro-orden"]').exists()).toBe(false)
+    vi.spyOn(store, 'registrarPagos').mockImplementation(async () => {
+      store.error = 'Saldo descuadrado'
+      throw new Error('Saldo descuadrado')
+    })
+
+    await confirmar().trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="error-cobro-orden"]').text()).toContain('Saldo descuadrado')
+    expect(confirmar().exists()).toBe(true)
+  })
+
+  it('un fallo sin mensaje tampoco queda en silencio', async () => {
+    const { wrapper, store, confirmar } = await abrirCobro()
+    vi.spyOn(store, 'registrarPagos').mockRejectedValue(new Error('inesperado'))
+
+    await confirmar().trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="error-cobro-orden"]').text()).toContain('No se pudo cobrar la orden')
+  })
+
+  it('si se cobra pero la impresión revienta, se avisa', async () => {
+    localStorage.clear()
+    vi.spyOn(printer, 'loadPrinterSettings').mockReturnValue({
+      ...printer.loadPrinterSettings(),
+      autoPrintOnCharge: true,
+    })
+    const { wrapper, store, confirmar } = await abrirCobro()
+    vi.spyOn(store, 'registrarPagos').mockResolvedValue({ id: 1, folio: 'ORD-1', total_mxn: '45.00' } as never)
+    vi.spyOn(printer, 'imprimirTicket').mockRejectedValue(new Error('BLE desconectado'))
+
+    await confirmar().trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Orden ORD-1 cobrada')
+    expect(wrapper.text()).toContain('No se pudo imprimir el ticket')
+  })
+})

@@ -548,6 +548,7 @@ async function confirmarCancelacion(): Promise<void> {
 }
 
 function abrirCobro(orden: OrdenDetalle): void {
+  ordenesStore.error = null
   ordenCobrando.value = orden
   const efectivo = ordenesStore.catalogos.metodos_pago.find((m) => m.es_efectivo) ?? ordenesStore.catalogos.metodos_pago[0]
   metodoPagoId.value = efectivo?.id ?? null
@@ -574,20 +575,26 @@ async function confirmarCobro(): Promise<void> {
     const cobrada = await ordenesStore.registrarPagos(ordenCobrando.value.id, pagos)
     mensaje.value = `Orden ${cobrada.folio} cobrada ($${cobrada.total_mxn}).`
     ordenCobrando.value = null
+    // El cobro ya quedó registrado: un fallo al imprimir se avisa aparte
     if (printerSettings.value.autoPrintOnCharge) {
       printerError.value = null
       lastFailedTicket.value = null
-      const printRes = await imprimirTicket(cobrada, printerSettings.value)
-      await refreshPrinterDetection()
-      if (!printRes.ok || printRes.fallbackUsed) {
-        printerError.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
-        if (!printRes.ok && printRes.methodUsed !== 'html') {
-          lastFailedTicket.value = cobrada
+      try {
+        const printRes = await imprimirTicket(cobrada, printerSettings.value)
+        await refreshPrinterDetection()
+        if (!printRes.ok || printRes.fallbackUsed) {
+          printerError.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+          if (!printRes.ok && printRes.methodUsed !== 'html') {
+            lastFailedTicket.value = cobrada
+          }
         }
+      } catch {
+        printerError.value = 'No se pudo imprimir el ticket automáticamente.'
+        lastFailedTicket.value = cobrada
       }
     }
   } catch {
-    // Error visible en ordenesStore.error
+    ordenesStore.error ||= 'No se pudo cobrar la orden.'
   }
 }
 
@@ -1483,6 +1490,9 @@ async function sincronizarAhora(): Promise<void> {
         </div>
 
         <p v-if="cobroSinReferencia" role="status" class="text-xs text-amber-300">Captura la referencia del pago.</p>
+        <p v-if="ordenesStore.error" role="alert" data-testid="error-cobro-orden" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
+          {{ ordenesStore.error }}
+        </p>
 
         <div class="flex justify-end gap-2">
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="ordenCobrando = null">

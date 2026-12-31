@@ -303,7 +303,8 @@ async function guardarComandaAbierta(): Promise<void> {
       ? 'Sin conexión: comanda guardada en cola offline.'
       : `Comanda abierta ${res.orden?.folio} registrada.`
   } catch {
-    // Error en ordenes.error
+    // El store deja el motivo en ordenes.error; esto cubre lo que no haya pasado por él
+    ordenes.error ||= 'No se pudo registrar la venta.'
   }
 }
 
@@ -339,16 +340,21 @@ async function confirmarCobroInmediato(): Promise<void> {
       ultimaOrdenCobrada.value = res.orden
       avisoImpresion.value = null
       aviso.value = `Venta ${res.orden.folio} cobrada ($${res.orden.total_mxn}).`
-      const settings = loadPrinterSettings()
-      if (settings.autoPrintOnCharge) {
-        const printRes = await imprimirTicket(res.orden, settings)
-        if (!printRes.ok || printRes.fallbackUsed) {
-          avisoImpresion.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+      // La venta ya está cobrada: un fallo al imprimir se avisa aparte
+      try {
+        const settings = loadPrinterSettings()
+        if (settings.autoPrintOnCharge) {
+          const printRes = await imprimirTicket(res.orden, settings)
+          if (!printRes.ok || printRes.fallbackUsed) {
+            avisoImpresion.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+          }
         }
+      } catch {
+        avisoImpresion.value = 'No se pudo imprimir el ticket automáticamente.'
       }
     }
   } catch {
-    // Error visible en ordenes.error
+    ordenes.error ||= 'No se pudo registrar la venta.'
   }
 }
 
@@ -684,6 +690,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <span>Total</span>
           <span class="tabular-nums text-birria-dorado">${{ totalTexto }} MXN</span>
         </div>
+
+        <p v-if="ordenes.error && !modalCobro" role="alert" data-testid="error-carrito" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
+          {{ ordenes.error }}
+        </p>
 
         <div class="grid grid-cols-2 gap-2">
           <button

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { posDb } from '../db/dexie'
+import { aDatosPlanos, posDb } from '../db/dexie'
 import { apiFetch, apiFetchConditional, ApiError } from '../services/api'
 import { useAuthStore } from './auth'
 import { useCajaStore } from './caja'
@@ -628,7 +628,7 @@ export const useCatalogoStore = defineStore('catalogo', () => {
         try {
           await posDb.catalog.put({
             key: CACHE_KEY,
-            payload: updatedSnapshot,
+            payload: aDatosPlanos(updatedSnapshot),
             updatedAt: new Date().toISOString(),
           })
         } catch {
