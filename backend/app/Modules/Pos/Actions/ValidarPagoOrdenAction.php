@@ -105,6 +105,9 @@ final readonly class ValidarPagoOrdenAction
                 'expira_en' => null,
             ]);
 
+            // registrarDentroDeTransaccion recarga los ítems; TiempoEsperaService necesita el SKU
+            $locked->load('items.producto:id,sku');
+
             $rango = $tiempoEstimadoMin !== null
                 ? $this->tiempoEspera->rangoDesdeMinutos($tiempoEstimadoMin)
                 : $this->tiempoEspera->calcularParaOrden($locked);

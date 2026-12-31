@@ -10,13 +10,16 @@ use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\CanalVenta;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\Orden;
+use App\Modules\Pos\Models\OrdenComprobantePago;
 use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\OutboxEvent;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -69,6 +72,24 @@ class Tkt058OrdenesOutboxTest extends TestCase
             'motivo_rechazo' => 'Comprobante ilegible',
             'cancelar_orden' => false,
         ])->assertOk();
+    }
+
+    public function test_validar_pago_sin_tiempo_estimado_con_dos_items(): void
+    {
+        Queue::fake([NotificarWhatsAppOrdenJob::class]);
+        $orden = $this->ordenPendientePagoConDosItems();
+        OrdenComprobantePago::query()->create([
+            'orden_id' => $orden->id,
+            'disco' => 'local',
+            'ruta' => 'comprobantes/t058.png',
+            'mime_type' => 'image/png',
+            'tamano_bytes' => 10,
+            'hash_sha256' => hash('sha256', (string) $orden->id),
+            'wa_media_id' => 'media-'.$orden->id,
+            'estado' => 'pendiente',
+        ]);
+
+        $this->postJson("/api/v1/pos/ordenes/{$orden->id}/validar-pago")->assertOk();
     }
 
     public function test_pendientes_desempata_por_id(): void
