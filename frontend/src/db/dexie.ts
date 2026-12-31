@@ -13,6 +13,9 @@ export interface PendingSaleRecord {
   createdAt: string
   attempts: number
   lastError?: string
+  /** El servidor respondió con un rechazo definitivo; permite descartarla. */
+  rechazada?: boolean
+  totalCentavos?: number
 }
 
 export interface ActiveShiftRecord {

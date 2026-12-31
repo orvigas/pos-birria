@@ -8,10 +8,12 @@ use App\Modules\Pos\Actions\ActualizarEstadoOperativoOrdenAction;
 use App\Modules\Pos\Actions\CancelarItemOrdenAction;
 use App\Modules\Pos\Actions\CancelarOrdenAction;
 use App\Modules\Pos\Actions\CrearOrdenAction;
+use App\Modules\Pos\Actions\DescartarVentaOfflineAction;
 use App\Modules\Pos\Actions\RegistrarPagosOrdenAction;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Http\Requests\CancelarOrdenRequest;
 use App\Modules\Pos\Http\Requests\CrearOrdenRequest;
+use App\Modules\Pos\Http\Requests\DescartarVentaOfflineRequest;
 use App\Modules\Pos\Http\Requests\RegistrarPagosOrdenRequest;
 use App\Modules\Pos\Http\Resources\OrdenResource;
 use App\Modules\Pos\Models\Orden;
@@ -113,6 +115,28 @@ class OrdenController
         }
 
         return $response;
+    }
+
+    public function descartarVentaOffline(
+        DescartarVentaOfflineRequest $request,
+        DescartarVentaOfflineAction $action,
+    ): JsonResponse {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+
+        /** @var array<array-key, mixed> $payload */
+        $payload = $request->validated('payload');
+        $clientUuid = (string) $request->validated('client_uuid');
+
+        $action->execute(
+            solicitante: $usuario,
+            clientUuid: $clientUuid,
+            motivo: (string) $request->validated('motivo'),
+            payload: $payload,
+            pinAutorizacion: $request->filled('pin_autorizacion') ? (string) $request->validated('pin_autorizacion') : null,
+        );
+
+        return response()->json(['data' => ['client_uuid' => $clientUuid, 'descartada' => true]]);
     }
 
     public function show(Request $request, Orden $orden): JsonResponse

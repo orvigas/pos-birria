@@ -161,6 +161,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/reparto/tracking-token', [RepartoController::class, 'regenerarTokenTracking'])->name('reparto.tracking-token');
             Route::post('/reparto/ubicacion', [RepartoController::class, 'registrarUbicacion'])->name('reparto.ubicacion');
 
+            Route::post('/ventas-offline/descartar', [OrdenController::class, 'descartarVentaOffline'])->name('ventas-offline.descartar');
+
             Route::prefix('ordenes')->name('ordenes.')->group(function (): void {
                 Route::get('/', [OrdenController::class, 'index'])->name('index');
                 Route::post('/', [OrdenController::class, 'store'])->name('store');

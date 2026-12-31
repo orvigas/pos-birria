@@ -62,6 +62,7 @@ import {
   type OrdenDetalle,
   type PagoInput,
 } from '../stores/ordenes'
+import type { PendingSaleRecord } from '../db/dexie'
 import { useWhatsappHandoffStore } from '../stores/whatsappHandoff'
 import { useRepartoStore } from '../stores/reparto'
 
@@ -602,9 +603,57 @@ async function imprimirEscPos(orden: OrdenDetalle): Promise<void> {
   }
 }
 
+const ventaDescartando = ref<PendingSaleRecord | null>(null)
+const motivoDescarte = ref('')
+const pinDescarte = ref('')
+const descartando = ref(false)
+const requierePinDescarte = computed(() => !authStore.hasPermission('pos.ordenes.cancelar'))
+const puedeConfirmarDescarte = computed(
+  () =>
+    !descartando.value &&
+    motivoDescarte.value.trim() !== '' &&
+    (!requierePinDescarte.value || pinDescarte.value.length >= 4),
+)
+
+function horaPendiente(iso: string): string {
+  return new Date(iso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+function totalPendiente(venta: PendingSaleRecord): string {
+  const pagos = (venta.payload as { pagos?: PagoInput[] }).pagos
+  const centavos = venta.totalCentavos ?? pagos?.reduce((suma, p) => suma + pesosACentavos(p.monto_mxn), 0)
+  return centavos === undefined ? 'Total no disponible' : `$${centavosAPesos(centavos)}`
+}
+
+function abrirDescarte(venta: PendingSaleRecord | null): void {
+  ventaDescartando.value = venta
+  motivoDescarte.value = ''
+  pinDescarte.value = ''
+  ordenesStore.error = null
+}
+
+async function confirmarDescarte(venta: PendingSaleRecord): Promise<void> {
+  descartando.value = true
+  const ok = await ordenesStore.descartarPendiente(
+    venta.clientUuid,
+    motivoDescarte.value.trim(),
+    requierePinDescarte.value ? pinDescarte.value : undefined,
+  )
+  descartando.value = false
+  if (ok) {
+    abrirDescarte(null)
+    mensaje.value = 'Venta offline descartada.'
+  }
+}
+
 async function sincronizarAhora(): Promise<void> {
   const count = await ordenesStore.sincronizarPendientes()
-  mensaje.value = count > 0 ? `Se sincronizaron ${count} venta(s) offline.` : 'No hay ventas pendientes por sincronizar.'
+  const sincronizado = count > 0 ? `Se sincronizaron ${count} venta(s) offline.` : ''
+  const restantes = ordenesStore.pendientesCount
+  mensaje.value =
+    restantes > 0
+      ? `${sincronizado} Quedan ${restantes} venta(s) pendiente(s) sin sincronizar.`.trim()
+      : sincronizado || 'No hay ventas pendientes por sincronizar.'
   await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
 }
 </script>
@@ -965,6 +1014,36 @@ async function sincronizarAhora(): Promise<void> {
     <p v-if="ordenesStore.error" class="rounded-xl border border-red-700/60 bg-red-950/50 px-4 py-2.5 text-xs text-red-200">
       {{ ordenesStore.error }}
     </p>
+
+    <div v-if="ordenesStore.pendientesCount > 0" class="rounded-2xl border border-amber-700/60 bg-amber-950/40 p-4">
+      <h3 class="text-xs font-bold text-amber-200">Ventas sin sincronizar</h3>
+      <ul class="mt-2 divide-y divide-amber-900/60">
+        <li
+          v-for="venta in ordenesStore.pendientes"
+          :key="venta.clientUuid"
+          data-testid="venta-pendiente"
+          class="flex items-center justify-between gap-3 py-2 text-xs"
+        >
+          <div class="min-w-0">
+            <p class="text-stone-100">
+              {{ horaPendiente(venta.createdAt) }} · <span class="font-bold">{{ totalPendiente(venta) }}</span>
+            </p>
+            <p v-if="venta.lastError" class="break-words" :class="venta.rechazada ? 'text-red-300' : 'text-stone-400'">
+              {{ venta.lastError }}
+            </p>
+          </div>
+          <button
+            v-if="venta.rechazada"
+            type="button"
+            :disabled="ordenesStore.syncing"
+            class="min-h-11 shrink-0 rounded-xl border border-red-700/70 px-3 font-bold text-red-200 cursor-pointer disabled:opacity-50"
+            @click="abrirDescarte(venta)"
+          >
+            Descartar
+          </button>
+        </li>
+      </ul>
+    </div>
 
     <div v-if="ordenesStore.ordenes.length === 0" class="rounded-2xl border border-stone-800 bg-stone-900/60 p-8 text-center text-sm text-stone-400">
       Aún no hay órdenes registradas en este turno.
@@ -1375,6 +1454,36 @@ async function sincronizarAhora(): Promise<void> {
           </button>
         </div>
       </div>
+      </div>
+    </Teleport>
+    <!-- Modal Descartar venta offline -->
+    <Teleport to="body">
+      <div v-if="ventaDescartando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div class="w-full max-w-md rounded-2xl border border-red-800/60 bg-stone-900 p-5 space-y-4">
+          <h3 class="text-base font-bold text-red-200">
+            Descartar venta de {{ totalPendiente(ventaDescartando) }} · {{ horaPendiente(ventaDescartando.createdAt) }}
+          </h3>
+          <p class="text-xs text-stone-400">
+            La venta no se registrará en el sistema; solo quedará en la bitácora. Si ya recibiste el dinero, anótalo en el motivo.
+          </p>
+          <label class="block text-xs text-stone-300">
+            Motivo del descarte
+            <input v-model="motivoDescarte" data-testid="descarte-motivo" type="text" maxlength="500" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+          </label>
+          <label v-if="requierePinDescarte" class="block text-xs text-stone-300">
+            PIN de Supervisor
+            <input v-model="pinDescarte" data-testid="descarte-pin" type="password" inputmode="numeric" placeholder="••••" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+          </label>
+          <p v-if="ordenesStore.error" data-testid="descarte-error" class="text-xs text-red-300">{{ ordenesStore.error }}</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="abrirDescarte(null)">
+              Volver
+            </button>
+            <button type="button" :disabled="!puedeConfirmarDescarte" class="min-h-11 rounded-xl bg-red-700 px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-50" @click="confirmarDescarte(ventaDescartando)">
+              Confirmar descarte
+            </button>
+          </div>
+        </div>
       </div>
     </Teleport>
     <!-- Modal Asignar Repartidor -->
