@@ -50,7 +50,6 @@ const pagoRecibido1 = ref('')
 const pagoRef1 = ref('')
 const pagoMixto = ref(false)
 const pagoMetodo2 = ref<number | null>(null)
-const pagoMonto2 = ref('')
 const pagoRef2 = ref('')
 const cuponInput = ref('')
 
@@ -94,6 +93,14 @@ watch(
 )
 
 const totalTexto = computed(() => centavosAPesos(ordenes.totalesCarrito.totalCentavos))
+// En pago mixto el segundo monto es el saldo del total: la suma siempre cuadra
+const pagoMonto2 = computed(() =>
+  centavosAPesos(Math.max(0, ordenes.totalesCarrito.totalCentavos - pesosACentavos(pagoMonto1.value))),
+)
+const mixtoInvalido = computed(() => {
+  const primero = pesosACentavos(pagoMonto1.value)
+  return pagoMixto.value && (primero <= 0 || primero >= ordenes.totalesCarrito.totalCentavos)
+})
 
 const modificadoresDisponibles = computed(() => catalogo.snapshot?.modificadores ?? [])
 
@@ -250,7 +257,6 @@ function abrirModalCobro(): void {
   pagoRef1.value = ''
   pagoMixto.value = false
   pagoMetodo2.value = tarjeta?.id ?? null
-  pagoMonto2.value = '0.00'
   pagoRef2.value = ''
   modalCobro.value = true
 }
@@ -786,7 +792,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
             <select v-model="pagoMetodo2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
               <option v-for="mp in ordenes.catalogos.metodos_pago" :key="mp.id" :value="mp.id">{{ mp.nombre }}</option>
             </select>
-            <input v-model="pagoMonto2" type="number" step="0.01" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+            <input :value="pagoMonto2" type="number" readonly aria-label="Monto 2 (saldo restante)" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-400" />
             <input v-model="pagoRef2" type="text" placeholder="Referencia pago 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           </template>
         </div>
@@ -795,7 +801,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenes.loading" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer" @click="confirmarCobroInmediato">
+          <button type="button" :disabled="ordenes.loading || mixtoInvalido" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
             <Printer class="h-4 w-4 shrink-0" />
             <span>Cobrar e Imprimir</span>
           </button>
