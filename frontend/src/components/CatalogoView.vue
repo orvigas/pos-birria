@@ -177,6 +177,7 @@ function seleccionarProducto(prod: ProductoEnMenu): void {
 function cerrarModalConfig(): void {
   productoConfig.value = null
   modalConfigError.value = null
+  customPin.value = ''
 }
 
 function conteoOpcionGrupo(grupoId: number, productoId: number): number {
@@ -282,6 +283,7 @@ function abrirModalCobro(): void {
   pagoMixto.value = false
   pagoMetodo2.value = tarjeta?.id ?? null
   pagoRef2.value = ''
+  ordenes.error = null
   modalCobro.value = true
 }
 
@@ -836,6 +838,8 @@ async function reimprimirUltimoTicket(): Promise<void> {
         <p v-if="montoInvalido" role="status" class="text-xs text-amber-300">
           Los montos deben sumar el total; el cambio va en "Recibido" (no menor al monto).
         </p>
+
+        <input v-if="ordenes.requiereAutorizacion" v-model="ordenes.pinAutorizacion" data-testid="pin-cobro" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
 
         <p v-if="ordenes.error" role="alert" data-testid="error-cobro" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
           {{ ordenes.error }}

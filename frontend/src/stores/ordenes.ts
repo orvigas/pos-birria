@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { posDb, type PendingSaleRecord } from '../db/dexie'
 import { ApiError, apiFetch, apiFetchConditional } from '../services/api'
 import { validarCuponPos, type CuponValidado } from '../services/marketing'
@@ -232,9 +232,19 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
   function olvidarIntento(): void {
     pinAutorizacion.value = ''
-    // Vaciar y rearmar el carrito no debe saltarse el aviso de un intento incierto.
+    // Tras un intento incierto, rearmar el carrito (aun igual) cuenta como contenido distinto.
     if (intentoIncierto === null) carritoUuid = null
+    else intentoIncierto = ''
   }
+
+  // El PIN de supervisor no sobrevive a un cierre de sesión ni a un cambio de usuario.
+  watch(
+    () => auth.usuario?.id,
+    () => {
+      pinAutorizacion.value = ''
+    },
+    { flush: 'sync' },
+  )
 
   async function sincronizarCatalogosPos(): Promise<void> {
     if (!auth.token) return
@@ -424,8 +434,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       if (enviado && esResultadoIncierto(err)) intentoIncierto = contenido
       // Una venta que necesita supervisor no se encola: el PIN no puede guardarse.
       if (sinRed && conAutorizacion) {
-        error.value = SIN_CONEXION_AUTORIZACION
-        throw new Error(SIN_CONEXION_AUTORIZACION)
+        const mensaje =
+          intentoIncierto === null ? SIN_CONEXION_AUTORIZACION : `${SIN_CONEXION_AUTORIZACION} ${INTENTO_INCIERTO}`
+        error.value = mensaje
+        throw new Error(mensaje)
       }
       if (sinRed && !cuponAplicado.value) {
         const record: PendingSaleRecord = {

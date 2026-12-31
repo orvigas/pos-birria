@@ -396,6 +396,21 @@ describe('CatalogoView — precio libre con PIN (TKT-060)', () => {
     expect(ordenes.pinAutorizacion).toBe('4321')
   })
 
+  it('permite corregir el PIN desde el modal de cobro y no lo abre con un error anterior', async () => {
+    const { wrapper, ordenes, modal, agregar } = await abrirModalEspecial(false)
+    await modal().find('input[placeholder="Precio MXN"]').setValue('30')
+    await modal().find('input[placeholder="PIN de supervisor"]').setValue('1111')
+    await agregar()
+
+    ordenes.error = 'Error viejo de otra operación'
+    await wrapper.findAll('button').find((b) => b.text().includes('Cobrar Ahora'))!.trigger('click')
+    expect(ordenes.error).toBeNull()
+    expect(wrapper.find('[data-testid="error-cobro"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="pin-cobro"]').setValue('4321')
+    expect(ordenes.pinAutorizacion).toBe('4321')
+  })
+
   it('no pide PIN a quien puede cancelar, pero exige un precio mayor a cero', async () => {
     const { wrapper, ordenes, modal, agregar } = await abrirModalEspecial(true)
     expect(modal().find('input[placeholder="PIN de supervisor"]').exists()).toBe(false)
@@ -408,6 +423,7 @@ describe('CatalogoView — precio libre con PIN (TKT-060)', () => {
     await modal().find('input[placeholder="Precio MXN"]').setValue('30')
     await agregar()
     expect(ordenes.carrito).toHaveLength(1)
+    await wrapper.findAll('button').find((b) => b.text().includes('Cobrar Ahora'))!.trigger('click')
     expect(wrapper.find('input[placeholder="PIN de supervisor"]').exists()).toBe(false)
   })
 })

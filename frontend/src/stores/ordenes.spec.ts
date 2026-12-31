@@ -727,6 +727,57 @@ describe('PIN para precio libre y descuento manual (TKT-060)', () => {
     await expect(store.enviarOrden()).rejects.toThrow('pudo haberse registrado')
   })
 
+  it.each([
+    ['ítem por ítem', (s: ReturnType<typeof useOrdenesStore>) => s.actualizarCantidad(s.carrito[0]!.uid, -1)],
+    ['con Vaciar', (s: ReturnType<typeof useOrdenesStore>) => s.limpiarCarrito()],
+  ])('vaciar %s y rearmar el mismo ítem tras un intento incierto avisa y no hace POST', async (_caso, vaciar) => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    vaciar(store)
+    store.agregarAlCarrito(especial)
+    fetchSpy.mockResolvedValueOnce(lista())
+    await expect(store.enviarOrden()).rejects.toThrow('pudo haberse registrado')
+    expect(fetchSpy.mock.calls.filter((c) => (c[1] as RequestInit).method === 'POST')).toHaveLength(1)
+
+    fetchSpy.mockResolvedValueOnce(creada())
+    await store.enviarOrden()
+    const [primero, segundo] = fetchSpy.mock.calls
+      .filter((c) => (c[1] as RequestInit).method === 'POST')
+      .map((c) => JSON.parse(String((c[1] as RequestInit).body)))
+    expect(segundo.client_uuid).not.toBe(primero.client_uuid)
+  })
+
+  it('solo pide revisar Órdenes por falta de conexión si la petición llegó a salir', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    sinConexion()
+    await expect(store.enviarOrden()).rejects.toThrow()
+    expect(store.error).toContain('requieren conexión')
+    expect(store.error).not.toContain('Órdenes')
+
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(store.enviarOrden()).rejects.toThrow()
+    expect(store.error).toContain('requieren conexión')
+    expect(store.error).toContain('Revisa Órdenes antes de cobrar de nuevo')
+  })
+
+  it.each([
+    ['al cerrar sesión', null],
+    ['al cambiar de usuario', { id: 2, nombre: 'Otro', email: 'o@test.com', activo: true, roles: [], permisos: [] }],
+  ])('borra el PIN de supervisor %s', (_caso, usuario) => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '4321'
+
+    useAuthStore().usuario = usuario
+
+    expect(store.pinAutorizacion).toBe('')
+  })
+
   it('un rechazo definitivo no registró nada: se puede cambiar el carrito y reintentar sin aviso', async () => {
     const store = preparar()
     store.agregarAlCarrito(especial)
