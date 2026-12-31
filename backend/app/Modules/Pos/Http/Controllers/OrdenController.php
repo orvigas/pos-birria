@@ -36,7 +36,7 @@ class OrdenController
         }
 
         $query = Orden::query()
-            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago', 'reparto.repartidor'])
+            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago', 'reparto.repartidor'])
             ->orderByDesc('creado_en')
             ->orderByDesc('id');
 
@@ -123,7 +123,7 @@ class OrdenController
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para consultar órdenes.');
         }
 
-        $orden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago', 'reparto.repartidor']);
+        $orden->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago', 'reparto.repartidor']);
 
         return (new OrdenResource($orden))->response();
     }
