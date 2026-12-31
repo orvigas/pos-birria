@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, shallowMount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import * as printer from '../services/printer'
 import { useAuthStore } from '../stores/auth'
@@ -211,8 +211,40 @@ describe('OrdenesView', () => {
       await boton(wrapper, 'Descartar')!.trigger('click')
       const modal = wrapper.get('[data-testid="descarte-modal"]').text()
       for (const texto of esperados) expect(modal).toContain(texto)
-      expect(modal).toContain('Si ya cobraste, primero vuelve a capturar la venta en Catálogo y después descarta ésta.')
+      expect(modal).toContain('Si ya cobraste, primero descarta ésta y después vuelve a capturar la venta en Catálogo.')
+      expect(modal).not.toContain('primero vuelve a capturar')
       expect(modal).not.toContain('anótalo en el motivo')
+    })
+
+    it('tras descartar deja "Por volver a capturar" hasta que se cierre, aun al cambiar de pestaña', async () => {
+      const { wrapper, store } = await montar(['pos.ordenes.cancelar'])
+      useCatalogoStore().snapshot = { productos: [{ id: 17, nombre: 'Molote de Birria' }] } as never
+      store.catalogos.metodos_pago = [
+        { id: 1, codigo: 'EFECTIVO', nombre: 'Efectivo', es_efectivo: true, requiere_referencia: false },
+      ]
+      expect(wrapper.find('[data-testid="por-recapturar"]').exists()).toBe(false)
+      store.porRecapturar = [
+        {
+          ...pendientes[1]!,
+          payload: { items: [{ producto_id: 17, cantidad: 3 }], pagos: [{ metodo_pago_id: 1, monto_mxn: '90.00' }] },
+        },
+      ]
+      store.pendientes = []
+      await flushPromises()
+
+      const otra = shallowMount(OrdenesView, { global: { plugins: [getActivePinia()!] } })
+      await flushPromises()
+      for (const vista of [wrapper, otra]) {
+        const aviso = vista.get('[data-testid="por-recapturar"]').text()
+        expect(aviso).toContain('Por volver a capturar')
+        expect(aviso).toContain('3 × Molote de Birria')
+        expect(aviso).toContain('Efectivo $90.00')
+        expect(aviso).toContain('solo si ya recibiste el dinero')
+      }
+
+      await boton(wrapper, 'Entendido')!.trigger('click')
+      expect(store.porRecapturar).toEqual([])
+      expect(wrapper.find('[data-testid="por-recapturar"]').exists()).toBe(false)
     })
 
     it('indica que un supervisor puede sincronizar la venta que requiere PIN', async () => {
@@ -220,11 +252,14 @@ describe('OrdenesView', () => {
       expect(wrapper.text()).not.toContain('Un supervisor puede iniciar sesión')
       store.pendientes = [{ ...pendientes[1]!, errorCode: 'PIN_AUTORIZACION_REQUERIDO' }]
       await flushPromises()
-      const texto = 'Un supervisor puede iniciar sesión en este dispositivo y presionar "Sync offline"'
+      const texto =
+        'No la vuelvas a capturar ni la descartes: pide a un supervisor que inicie sesión en este dispositivo y presione "Sync offline".'
 
       expect(wrapper.find('[data-testid="venta-pendiente"]').text()).toContain(texto)
       await boton(wrapper, 'Descartar')!.trigger('click')
-      expect(wrapper.get('[data-testid="descarte-modal"]').text()).toContain(texto)
+      const modal = wrapper.get('[data-testid="descarte-modal"]').text()
+      expect(modal).toContain(texto)
+      expect(modal).not.toContain('Si ya cobraste')
     })
 
     it('avisa y recarga las órdenes si la venta ya estaba registrada', async () => {

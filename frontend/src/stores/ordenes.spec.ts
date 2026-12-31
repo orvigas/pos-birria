@@ -386,6 +386,7 @@ describe('cola de ventas offline (TKT-059)', () => {
     expect(store.pendientes).toEqual([])
     expect(store.error).toBeNull()
     expect(store.syncing).toBe(false)
+    expect(store.porRecapturar).toEqual([])
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
@@ -438,6 +439,9 @@ describe('cola de ventas offline (TKT-059)', () => {
     })
     expect(queue.has('v1')).toBe(false)
     expect(store.pendientes).toEqual([])
+    expect(store.porRecapturar.map((v) => v.clientUuid)).toEqual(['v1'])
+    store.descartarAvisoRecaptura('v1')
+    expect(store.porRecapturar).toEqual([])
   })
 
   it.each([
@@ -454,6 +458,7 @@ describe('cola de ventas offline (TKT-059)', () => {
 
     expect(queue.has('v1')).toBe(true)
     expect(store.error).toBeTruthy()
+    expect(store.porRecapturar).toEqual([])
   })
 
   it('descartarPendiente no llama a la API si la venta ya no está en la cola o se está sincronizando', async () => {

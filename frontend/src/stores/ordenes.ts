@@ -207,6 +207,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
   const ordenes = ref<OrdenDetalle[]>([])
   const pendientes = ref<PendingSaleRecord[]>([])
+  /** Ventas descartadas que quizá haya que recapturar; vive aquí para sobrevivir al cambio de pestaña. */
+  const porRecapturar = ref<PendingSaleRecord[]>([])
   const loading = ref(false)
   const syncing = ref(false)
   const error = ref<string | null>(null)
@@ -550,6 +552,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       if (res?.data?.client_uuid !== clientUuid) {
         throw new Error('El servidor no confirmó el descarte.')
       }
+      porRecapturar.value.push(item)
       await posDb.pending_sales.delete(clientUuid)
       pendientes.value = await posDb.pending_sales.toArray()
       return true
@@ -564,6 +567,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     } finally {
       syncing.value = false
     }
+  }
+
+  function descartarAvisoRecaptura(clientUuid: string): void {
+    porRecapturar.value = porRecapturar.value.filter((v) => v.clientUuid !== clientUuid)
   }
 
   function consultarOrdenes(qs: string) {
@@ -765,6 +772,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     ordenes,
     pendientes,
     pendientesCount,
+    porRecapturar,
+    descartarAvisoRecaptura,
     totalesCarrito,
     canalActual,
     loading,

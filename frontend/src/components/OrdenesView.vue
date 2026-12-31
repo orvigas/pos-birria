@@ -663,7 +663,7 @@ function detallePendiente(venta: PendingSaleRecord): { items: string[]; pagos: s
 }
 
 const AVISO_PIN_PENDIENTE =
-  'Un supervisor puede iniciar sesión en este dispositivo y presionar "Sync offline" para registrarla.'
+  'No la vuelvas a capturar ni la descartes: pide a un supervisor que inicie sesión en este dispositivo y presione "Sync offline".'
 
 function abrirDescarte(venta: PendingSaleRecord | null): void {
   ventaDescartando.value = venta
@@ -683,7 +683,7 @@ async function confirmarDescarte(venta: PendingSaleRecord): Promise<void> {
   if (ok === 'ya-registrada') {
     abrirDescarte(null)
     await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
-    mensaje.value = 'La venta ya estaba registrada en el servidor; se quitó de la cola. Si la volviste a capturar, cancela la nueva para no duplicarla.'
+    mensaje.value = 'La venta ya estaba registrada en el servidor; se quitó de la cola. No la vuelvas a capturar.'
   } else if (ok) {
     abrirDescarte(null)
     mensaje.value = 'Venta offline descartada.'
@@ -1058,6 +1058,30 @@ async function sincronizarAhora(): Promise<void> {
     <p v-if="ordenesStore.error" class="rounded-xl border border-red-700/60 bg-red-950/50 px-4 py-2.5 text-xs text-red-200">
       {{ ordenesStore.error }}
     </p>
+
+    <div
+      v-for="venta in ordenesStore.porRecapturar"
+      :key="venta.clientUuid"
+      data-testid="por-recapturar"
+      role="status"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-600/70 bg-amber-950/60 p-4 text-xs text-amber-100"
+    >
+      <div class="min-w-0">
+        <h3 class="font-bold">Por volver a capturar · {{ horaPendiente(venta.createdAt) }} · {{ totalPendiente(venta) }}</h3>
+        <ul class="break-words">
+          <li v-for="(linea, i) in detallePendiente(venta).items" :key="i">{{ linea }}</li>
+        </ul>
+        <p v-if="detallePendiente(venta).pagos.length" class="tabular-nums">{{ detallePendiente(venta).pagos.join(' · ') }}</p>
+        <p class="text-amber-200">Captúrala de nuevo en Catálogo solo si ya recibiste el dinero.</p>
+      </div>
+      <button
+        type="button"
+        class="min-h-11 shrink-0 rounded-xl border border-amber-500/60 px-3 font-bold cursor-pointer"
+        @click="ordenesStore.descartarAvisoRecaptura(venta.clientUuid)"
+      >
+        Entendido
+      </button>
+    </div>
 
     <div v-if="ordenesStore.pendientesCount > 0" class="rounded-2xl border border-amber-700/60 bg-amber-950/40 p-4">
       <h3 class="text-xs font-bold text-amber-200">Ventas sin sincronizar</h3>
@@ -1525,7 +1549,7 @@ async function sincronizarAhora(): Promise<void> {
             </p>
           </div>
           <p class="text-xs text-stone-400">
-            La venta no se registrará en el sistema; solo quedará en la bitácora. Si ya cobraste, primero vuelve a capturar la venta en Catálogo y después descarta ésta.
+            La venta no se registrará en el sistema; solo quedará en la bitácora. <template v-if="ventaDescartando.errorCode !== 'PIN_AUTORIZACION_REQUERIDO'">Si ya cobraste, primero descarta ésta y después vuelve a capturar la venta en Catálogo.</template>
           </p>
           <p v-if="ventaDescartando.errorCode === 'PIN_AUTORIZACION_REQUERIDO'" class="text-xs text-amber-200">{{ AVISO_PIN_PENDIENTE }}</p>
           <label class="block text-xs text-stone-300">
