@@ -124,3 +124,196 @@ describe('CatalogoView — modal de combos', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 })
+
+describe('CatalogoView — pago mixto', () => {
+  async function abrirCobroMixto() {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    vi.spyOn(useAuthStore(), 'hasPermission').mockReturnValue(false)
+    const catalogo = useCatalogoStore()
+    vi.spyOn(catalogo, 'hidratarDesdeDexie').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'sincronizarCatalogo').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'inicializarMenuPorTurno').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'iniciarReloj').mockImplementation(() => {})
+    vi.spyOn(catalogo, 'detenerReloj').mockImplementation(() => {})
+    const ordenes = useOrdenesStore()
+    vi.spyOn(ordenes, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+    vi.spyOn(ordenes, 'sincronizarCatalogosPos').mockResolvedValue(undefined as never)
+    const enviarSpy = vi.spyOn(ordenes, 'enviarOrden').mockResolvedValue({ encoladaOffline: true, orden: null })
+    ordenes.catalogos.metodos_pago = [
+      { id: 1, codigo: 'EFECTIVO', nombre: 'Efectivo', es_efectivo: true, requiere_referencia: false },
+      { id: 2, codigo: 'TARJETA', nombre: 'Tarjeta', es_efectivo: false, requiere_referencia: true },
+    ]
+    ordenes.canalVentaId = 1
+    ordenes.agregarAlCarrito({
+      producto_id: 17,
+      nombre: 'Molote de Birria',
+      menu_id: null,
+      cantidad: 5,
+      precio_unitario_mxn: '30.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+
+    const wrapper = shallowMount(CatalogoView, { global: { plugins: [pinia] } })
+    const boton = (texto: string) => wrapper.findAll('button').find((b) => b.text().includes(texto))!
+    await boton('Cobrar Ahora').trigger('click')
+    await wrapper.find('input[type="checkbox"]').setValue(true)
+
+    const monto1 = wrapper.find('input[placeholder="Monto aplicado"]')
+    const monto2 = () => wrapper.find<HTMLInputElement>('input[placeholder="Monto 2"]')
+    const confirmar = () => boton('Cobrar e Imprimir')
+    return { wrapper, enviarSpy, monto1, monto2, confirmar }
+  }
+
+  it('calcula el segundo monto como total menos el primero, en solo lectura', async () => {
+    const { enviarSpy, monto1, monto2, confirmar } = await abrirCobroMixto()
+
+    await monto1.setValue('100')
+
+    expect(monto2().element.value).toBe('50.00')
+    expect(monto2().attributes('readonly')).toBeDefined()
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+
+    await confirmar().trigger('click')
+    expect(enviarSpy).toHaveBeenCalledOnce()
+    const pagos = enviarSpy.mock.calls[0]![0]!
+    expect(pagos.map((p) => Number(p.monto_mxn))).toEqual([100, 50])
+    expect(pagos[1]!.metodo_pago_id).toBe(2)
+  })
+
+  it('deshabilita confirmar si el primer monto no deja saldo para el segundo', async () => {
+    const { enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+
+    for (const valor of ['150', '200', '0', '-10', '']) {
+      await monto1.setValue(valor)
+      expect(confirmar().attributes('disabled'), `monto 1 = "${valor}"`).toBeDefined()
+    }
+    await confirmar().trigger('click')
+    expect(enviarSpy).not.toHaveBeenCalled()
+
+  })
+
+  it('en mixto, "Recibido" sigue al monto 1 y no genera cambio falso', async () => {
+    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+    const recibido = wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]')
+
+    await monto1.setValue('100')
+
+    expect(Number(recibido.element.value)).toBe(100)
+    expect(wrapper.text()).toContain('Cambio: $0.00')
+    await confirmar().trigger('click')
+    expect(Number(enviarSpy.mock.calls[0]![0]![0]!.monto_recibido_mxn)).toBe(100)
+  })
+
+  it('en mixto, respeta un recibido capturado después del monto 1', async () => {
+    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+
+    await monto1.setValue('100')
+    await wrapper.find('input[placeholder="Recibido"]').setValue('200')
+
+    expect(wrapper.text()).toContain('Cambio: $100.00')
+    await confirmar().trigger('click')
+    expect(Number(enviarSpy.mock.calls[0]![0]![0]!.monto_recibido_mxn)).toBe(200)
+  })
+
+  it('al activar mixto con un monto ya capturado, "Recibido" toma ese monto', async () => {
+    const { wrapper, monto1 } = await abrirCobroMixto()
+    const mixto = wrapper.find('input[type="checkbox"]')
+    await mixto.setValue(false)
+
+    await monto1.setValue('100')
+    await mixto.setValue(true)
+
+    expect(Number(wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]').element.value)).toBe(100)
+  })
+
+  it('en pago único, confirmar exige que el monto aplicado sea igual al total', async () => {
+    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+    await wrapper.find('input[type="checkbox"]').setValue(false)
+
+    for (const valor of ['100', '200', '']) {
+      await monto1.setValue(valor)
+      expect(confirmar().attributes('disabled'), `monto = "${valor}"`).toBeDefined()
+    }
+    await confirmar().trigger('click')
+    expect(enviarSpy).not.toHaveBeenCalled()
+
+    // El cambio se expresa con el monto recibido
+    await monto1.setValue('150')
+    await wrapper.find('input[placeholder="Recibido"]').setValue('200')
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).toContain('Cambio: $50.00')
+  })
+
+  it('al quitar el pago mixto, restaura monto y recibido al total', async () => {
+    const { wrapper, monto1, confirmar } = await abrirCobroMixto()
+
+    await monto1.setValue('100')
+    await wrapper.find('input[type="checkbox"]').setValue(false)
+
+    expect(Number((monto1.element as HTMLInputElement).value)).toBe(150)
+    expect(Number(wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]').element.value)).toBe(150)
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+  })
+
+  const AVISO = 'Los montos deben sumar el total'
+
+  it('en pago único, confirmar exige que "Recibido" cubra el monto aplicado', async () => {
+    const { wrapper, confirmar } = await abrirCobroMixto()
+    await wrapper.find('input[type="checkbox"]').setValue(false)
+    const recibido = wrapper.find('input[placeholder="Recibido"]')
+
+    for (const valor of ['100', '0', '149.99']) {
+      await recibido.setValue(valor)
+      expect(confirmar().attributes('disabled'), `recibido = "${valor}"`).toBeDefined()
+      expect(wrapper.text()).toContain(AVISO)
+    }
+
+    for (const valor of ['', '150']) {
+      await recibido.setValue(valor)
+      expect(confirmar().attributes('disabled'), `recibido = "${valor}"`).toBeUndefined()
+      expect(wrapper.text()).not.toContain(AVISO)
+    }
+  })
+
+  it('en mixto, confirmar exige que "Recibido" cubra el monto 1', async () => {
+    const { wrapper, monto1, confirmar } = await abrirCobroMixto()
+    await monto1.setValue('100')
+    const recibido = wrapper.find('input[placeholder="Recibido"]')
+
+    for (const valor of ['99.99', '0']) {
+      await recibido.setValue(valor)
+      expect(confirmar().attributes('disabled'), `recibido = "${valor}"`).toBeDefined()
+      expect(wrapper.text()).toContain(AVISO)
+    }
+
+    await recibido.setValue('100')
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).not.toContain(AVISO)
+  })
+
+  it('envía monto y recibido con exactamente dos decimales', async () => {
+    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+
+    await monto1.setValue('100.004')
+    await wrapper.find('input[placeholder="Recibido"]').setValue('200.006')
+    await confirmar().trigger('click')
+
+    const pagos = enviarSpy.mock.calls[0]![0]!
+    expect(pagos[0]).toMatchObject({ monto_mxn: '100.00', monto_recibido_mxn: '200.01' })
+    expect(pagos[1]!.monto_mxn).toBe('50.00')
+  })
+
+  it('con "Recibido" vacío envía el monto aplicado como recibido', async () => {
+    const { wrapper, enviarSpy, confirmar } = await abrirCobroMixto()
+    await wrapper.find('input[type="checkbox"]').setValue(false)
+
+    await wrapper.find('input[placeholder="Recibido"]').setValue('')
+    await confirmar().trigger('click')
+
+    expect(enviarSpy.mock.calls[0]![0]![0]).toMatchObject({ monto_mxn: '150.00', monto_recibido_mxn: '150.00' })
+  })
+})

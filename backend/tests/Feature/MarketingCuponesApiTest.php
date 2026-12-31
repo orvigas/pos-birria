@@ -10,12 +10,14 @@ use App\Modules\Finanzas\Actions\GenerarResumenFinancieroAction;
 use App\Modules\Marketing\Models\CampanaPromocional;
 use App\Modules\Marketing\Models\Cupon;
 use App\Modules\Marketing\Services\CuponService;
+use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\CanalVenta;
 use App\Modules\Pos\Models\EstadoOrden;
 use App\Modules\Pos\Models\MetodoPago;
 use App\Modules\Pos\Models\MotivoCancelacion;
 use App\Modules\Pos\Models\Orden;
+use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
@@ -24,6 +26,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -386,5 +389,128 @@ class MarketingCuponesApiTest extends TestCase
         $this->assertSame(Cupon::ESTADO_EMITIDO, $cuponLiberado->estado);
         $this->assertNull($cuponLiberado->orden_id);
         $this->assertNull($cuponLiberado->descuento_aplicado_mxn);
+    }
+
+    public function test_cancelar_regalo_no_descuenta_alimentos(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 30, 12, 0, 0, 'America/Mexico_City'));
+        [$orden, $cupon, $comida, $regalo] = $this->crearOrdenConCupon(minEntreSemana: 1, minFinSemana: 1);
+
+        $res = $this->cancelarItem($orden, $regalo)->assertOk();
+
+        $precio = (float) $this->platillo->precio_base_mxn;
+        $res->assertJsonPath('data.descuento_mxn', '0.00')
+            ->assertJsonPath('data.total_mxn', number_format($precio * 2, 2, '.', ''));
+        $this->assertCuponLiberado($cupon);
+        foreach ($comida as $item) {
+            $this->assertSame(EstadoOrdenItem::Activo, $item->fresh()?->estado);
+        }
+    }
+
+    public function test_bajar_del_minimo_libera_cupon_y_cancela_regalo(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 30, 12, 0, 0, 'America/Mexico_City'));
+        [$orden, $cupon, $comida, $regalo] = $this->crearOrdenConCupon(minEntreSemana: 2, minFinSemana: 2);
+
+        $res = $this->cancelarItem($orden, $comida[0])->assertOk();
+
+        $precio = number_format((float) $this->platillo->precio_base_mxn, 2, '.', '');
+        $res->assertJsonPath('data.descuento_mxn', '0.00')
+            ->assertJsonPath('data.subtotal_mxn', $precio)
+            ->assertJsonPath('data.total_mxn', $precio);
+        $this->assertCuponLiberado($cupon);
+        $this->assertSame(EstadoOrdenItem::Cancelado, $regalo->fresh()?->estado);
+        $this->assertDatabaseHas('pos.orden_item_cancelaciones', ['orden_item_id' => $regalo->id]);
+        $this->assertDatabaseHas('pos.outbox_events', ['event_type' => 'pos.orden_item.cancelado', 'aggregate_id' => $regalo->id]);
+        $estados = collect($res->json('data.items'))->pluck('estado', 'id');
+        $this->assertSame(EstadoOrdenItem::Cancelado->value, $estados[$regalo->id]);
+    }
+
+    public function test_cancelar_todos_los_items_cancela_la_orden(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 30, 12, 0, 0, 'America/Mexico_City'));
+        [$orden, $cupon, $comida, $regalo] = $this->crearOrdenConCupon(minEntreSemana: 0, minFinSemana: 0);
+
+        $this->cancelarItem($orden, $comida[0])->assertOk();
+        $this->assertSame(Cupon::ESTADO_RESERVADO, $cupon->fresh()?->estado);
+
+        $this->cancelarItem($orden, $comida[1])->assertOk()
+            ->assertJsonPath('data.descuento_mxn', '0.00')
+            ->assertJsonPath('data.total_mxn', '0.00');
+
+        $this->assertCuponLiberado($cupon);
+        $this->assertSame(EstadoOrdenItem::Cancelado, $regalo->fresh()?->estado);
+        $this->assertSame('CANCELADA', $orden->fresh()?->estado?->codigo);
+        $this->assertSame(Orden::OPERATIVO_CANCELADA, $orden->fresh()?->estado_operativo);
+        $this->assertDatabaseHas('pos.orden_cancelaciones', ['orden_id' => $orden->id, 'reingresa_stock' => false]);
+        $this->assertDatabaseHas('pos.outbox_events', ['event_type' => 'pos.orden.cancelada', 'aggregate_id' => $orden->id]);
+    }
+
+    public function test_el_minimo_al_cancelar_usa_el_dia_de_la_cdmx_y_no_el_utc(): void
+    {
+        // Viernes 19:00 CST = sábado 01:00 UTC: aplica el mínimo entre semana.
+        Carbon::setTestNow(Carbon::create(2027, 1, 1, 19, 0, 0, 'America/Mexico_City'));
+        [$orden, $cupon, $comida, $regalo] = $this->crearOrdenConCupon(minEntreSemana: 1, minFinSemana: 2);
+
+        $this->cancelarItem($orden, $comida[0])->assertOk()
+            ->assertJsonPath('data.descuento_mxn', number_format((float) $this->regalo->precio_base_mxn, 2, '.', ''));
+
+        $this->assertSame(Cupon::ESTADO_RESERVADO, $cupon->fresh()?->estado);
+        $this->assertSame(EstadoOrdenItem::Activo, $regalo->fresh()?->estado);
+    }
+
+    /**
+     * Orden con dos líneas de un platillo más el regalo; los mínimos son múltiplos del precio del platillo.
+     *
+     * @return array{0: Orden, 1: Cupon, 2: array<int, OrdenItem>, 3: OrdenItem}
+     */
+    private function crearOrdenConCupon(int $minEntreSemana, int $minFinSemana): array
+    {
+        $precio = (float) $this->platillo->precio_base_mxn;
+        $campana = CampanaPromocional::query()->create([
+            'codigo' => 'test-cancel-'.Str::lower(Str::random(4)),
+            'nombre' => 'Cancelación Test',
+            'tipo' => CampanaPromocional::TIPO_DINAMICA_FACEBOOK,
+            'producto_regalo_id' => $this->regalo->id,
+            'consumo_minimo_entre_semana_mxn' => number_format($precio * $minEntreSemana, 2, '.', ''),
+            'consumo_minimo_fin_semana_mxn' => number_format($precio * $minFinSemana, 2, '.', ''),
+            'vigencia_dias_cupon' => 10,
+            'activo' => true,
+        ]);
+        $cupon = app(CuponService::class)->emitirCuponManual($campana);
+
+        Sanctum::actingAs($this->cajero);
+        $ordenId = (int) $this->withHeader('X-Terminal-ID', (string) $this->terminal->id)
+            ->postJson('/api/v1/pos/ordenes', [
+                'client_uuid' => (string) Str::uuid(),
+                'canal_venta_id' => $this->canal->id,
+                'cupon_codigo' => $cupon->codigo,
+                'items' => [
+                    ['producto_id' => $this->platillo->id, 'cantidad' => 1],
+                    ['producto_id' => $this->platillo->id, 'cantidad' => 1],
+                ],
+            ])->assertCreated()->json('data.id');
+
+        $items = OrdenItem::query()->where('orden_id', $ordenId)->orderBy('id')->get();
+
+        return [Orden::query()->findOrFail($ordenId), $cupon, [$items[0], $items[1]], $items[2]];
+    }
+
+    private function cancelarItem(Orden $orden, OrdenItem $item): TestResponse
+    {
+        return $this->withHeader('X-Terminal-ID', (string) $this->terminal->id)
+            ->postJson("/api/v1/pos/ordenes/{$orden->id}/items/{$item->id}/cancelacion", [
+                'motivo_id' => MotivoCancelacion::query()->firstOrFail()->id,
+                'pin_autorizacion' => '4321',
+                'reingresa_stock' => false,
+            ]);
+    }
+
+    private function assertCuponLiberado(Cupon $cupon): void
+    {
+        $liberado = $cupon->fresh();
+        $this->assertSame(Cupon::ESTADO_EMITIDO, $liberado?->estado);
+        $this->assertNull($liberado->orden_id);
+        $this->assertNull($liberado->descuento_aplicado_mxn);
     }
 }

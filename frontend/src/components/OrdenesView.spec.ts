@@ -3,6 +3,7 @@ import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import * as printer from '../services/printer'
+import { useAuthStore } from '../stores/auth'
 import { useOrdenesStore, type OrdenDetalle } from '../stores/ordenes'
 import OrdenesView from './OrdenesView.vue'
 
@@ -80,5 +81,140 @@ describe('OrdenesView', () => {
 
     expect(wrapper.text()).toContain('Detección activa: Auto: BLE conectada (BT-58)')
     expect(wrapper.text()).toContain('Autorizada (lista) · POS-58 USB')
+  })
+
+  describe('TKT-059: cola de ventas offline', () => {
+    const pendientes = [
+      {
+        clientUuid: 'ok',
+        payload: { pagos: [{ monto_mxn: '50.00' }, { monto_mxn: '20.50' }] },
+        createdAt: '2026-12-30T18:30:00.000Z',
+        attempts: 1,
+        lastError: 'Failed to fetch',
+        rechazada: false,
+      },
+      {
+        clientUuid: 'mala',
+        payload: {},
+        createdAt: '2026-12-30T19:45:00.000Z',
+        attempts: 2,
+        lastError: 'El precio cambió',
+        rechazada: true,
+        totalCentavos: 9000,
+      },
+    ]
+
+    async function montar(permisos: string[] = []) {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      useAuthStore().usuario = { id: 1, nombre: 'U', email: 'u@test.com', activo: true, roles: [], permisos }
+      const store = useOrdenesStore()
+      vi.spyOn(store, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+      const wrapper = shallowMount(OrdenesView, { global: { plugins: [pinia], stubs: { teleport: true } } })
+      store.pendientes = structuredClone(pendientes)
+      await flushPromises()
+      return { wrapper, store }
+    }
+
+    const boton = (wrapper: Awaited<ReturnType<typeof montar>>['wrapper'], texto: string) =>
+      wrapper.findAll('button').find((b) => b.text() === texto)
+
+    it('lista hora, total y error, y ofrece Descartar solo en las rechazadas', async () => {
+      const { wrapper } = await montar()
+      const filas = wrapper.findAll('[data-testid="venta-pendiente"]')
+      const hora = (iso: string) => new Date(iso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+
+      expect(filas).toHaveLength(2)
+      expect(filas[0]!.text()).toContain(hora(pendientes[0]!.createdAt))
+      expect(filas[0]!.text()).toContain('$70.50')
+      expect(filas[0]!.text()).toContain('Failed to fetch')
+      expect(filas[0]!.text()).not.toContain('Descartar')
+      expect(filas[1]!.text()).toContain('$90.00')
+      expect(filas[1]!.text()).toContain('El precio cambió')
+      expect(filas[1]!.text()).toContain('Descartar')
+    })
+
+    it('muestra "Total no disponible" si la venta antigua no trae pagos', async () => {
+      const { wrapper, store } = await montar()
+      store.pendientes = [{ clientUuid: 'x', payload: {}, createdAt: '2026-12-30T19:45:00.000Z', attempts: 0 }]
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="venta-pendiente"]').text()).toContain('Total no disponible')
+    })
+
+    it.each([
+      [0, 2, 'Quedan 2 venta(s) pendiente(s) sin sincronizar.'],
+      [1, 1, 'Se sincronizaron 1 venta(s) offline. Quedan 1 venta(s) pendiente(s) sin sincronizar.'],
+      [2, 0, 'Se sincronizaron 2 venta(s) offline.'],
+      [0, 0, 'No hay ventas pendientes por sincronizar.'],
+    ])('con %i sincronizadas y %i restantes avisa correctamente', async (sincronizadas, restantes, aviso) => {
+      const { wrapper, store } = await montar()
+      vi.spyOn(store, 'cargarOrdenes').mockResolvedValue(undefined)
+      vi.spyOn(store, 'sincronizarPendientes').mockImplementation(async () => {
+        store.pendientes = structuredClone(pendientes).slice(0, restantes)
+        return sincronizadas
+      })
+
+      await wrapper.findAll('button').find((b) => b.text().startsWith('Sync offline'))!.trigger('click')
+      await flushPromises()
+
+      expect(wrapper.text()).toContain(aviso)
+    })
+
+    it('pide motivo y PIN al cajero, y cierra al descartar', async () => {
+      const { wrapper, store } = await montar()
+      const descartar = vi.spyOn(store, 'descartarPendiente').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+      await boton(wrapper, 'Descartar')!.trigger('click')
+      expect(boton(wrapper, 'Confirmar descarte')!.attributes('disabled')).toBeDefined()
+      await wrapper.find('[data-testid="descarte-motivo"]').setValue('  Se cobró aparte ')
+      expect(boton(wrapper, 'Confirmar descarte')!.attributes('disabled')).toBeDefined()
+      await wrapper.find('[data-testid="descarte-pin"]').setValue('8899')
+
+      store.error = 'PIN de autorización inválido.'
+      await boton(wrapper, 'Confirmar descarte')!.trigger('click')
+      await flushPromises()
+      expect(descartar).toHaveBeenLastCalledWith('mala', 'Se cobró aparte', '8899')
+      expect(wrapper.find('[data-testid="descarte-error"]').text()).toBe('PIN de autorización inválido.')
+
+      await boton(wrapper, 'Confirmar descarte')!.trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-testid="descarte-motivo"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Venta offline descartada.')
+    })
+
+    it('bloquea "Volver" mientras descarta', async () => {
+      const { wrapper, store } = await montar(['pos.ordenes.cancelar'])
+      let terminar!: (ok: boolean) => void
+      vi.spyOn(store, 'descartarPendiente').mockImplementation(() => new Promise<boolean>((r) => (terminar = r)))
+
+      await boton(wrapper, 'Descartar')!.trigger('click')
+      await wrapper.find('[data-testid="descarte-motivo"]').setValue('Duplicada')
+      await boton(wrapper, 'Confirmar descarte')!.trigger('click')
+
+      expect(boton(wrapper, 'Volver')!.attributes('disabled')).toBeDefined()
+      terminar(false)
+      await flushPromises()
+      expect(boton(wrapper, 'Volver')!.attributes('disabled')).toBeUndefined()
+    })
+
+    it('no pide PIN a quien puede cancelar órdenes y permite volver sin descartar', async () => {
+      const { wrapper, store } = await montar(['pos.ordenes.cancelar'])
+      const descartar = vi.spyOn(store, 'descartarPendiente').mockResolvedValue(true)
+
+      await boton(wrapper, 'Descartar')!.trigger('click')
+      expect(wrapper.find('[data-testid="descarte-pin"]').exists()).toBe(false)
+      await boton(wrapper, 'Volver')!.trigger('click')
+      expect(wrapper.find('[data-testid="descarte-motivo"]').exists()).toBe(false)
+      expect(descartar).not.toHaveBeenCalled()
+
+      await boton(wrapper, 'Descartar')!.trigger('click')
+      await wrapper.find('[data-testid="descarte-motivo"]').setValue('Duplicada')
+      await boton(wrapper, 'Confirmar descarte')!.trigger('click')
+      await flushPromises()
+
+      expect(descartar).toHaveBeenCalledWith('mala', 'Duplicada', undefined)
+    })
   })
 })

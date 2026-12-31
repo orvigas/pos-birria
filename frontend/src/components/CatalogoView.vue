@@ -50,7 +50,6 @@ const pagoRecibido1 = ref('')
 const pagoRef1 = ref('')
 const pagoMixto = ref(false)
 const pagoMetodo2 = ref<number | null>(null)
-const pagoMonto2 = ref('')
 const pagoRef2 = ref('')
 const cuponInput = ref('')
 
@@ -94,6 +93,27 @@ watch(
 )
 
 const totalTexto = computed(() => centavosAPesos(ordenes.totalesCarrito.totalCentavos))
+// En pago mixto el segundo monto es el saldo del total: la suma siempre cuadra
+const pagoMonto2 = computed(() =>
+  centavosAPesos(Math.max(0, ordenes.totalesCarrito.totalCentavos - pesosACentavos(pagoMonto1.value))),
+)
+// La suma aplicada debe ser igual al total; el cambio se expresa en el monto recibido
+const montoInvalido = computed(() => {
+  const primero = pesosACentavos(pagoMonto1.value)
+  const total = ordenes.totalesCarrito.totalCentavos
+  // Vacío = se recibe justo lo aplicado; un 0 capturado sí cuenta
+  if (String(pagoRecibido1.value) !== '' && pesosACentavos(pagoRecibido1.value) < primero) return true
+  return pagoMixto.value ? primero <= 0 || primero >= total : primero !== total
+})
+// En mixto "Recibido" sigue al monto 1 (sin cambio falso) hasta que se capture otro
+watch([pagoMonto1, pagoMixto], ([monto, mixto], [, eraMixto]) => {
+  if (mixto) {
+    pagoRecibido1.value = monto
+  } else if (eraMixto) {
+    pagoMonto1.value = totalTexto.value
+    pagoRecibido1.value = totalTexto.value
+  }
+})
 
 const modificadoresDisponibles = computed(() => catalogo.snapshot?.modificadores ?? [])
 
@@ -250,7 +270,6 @@ function abrirModalCobro(): void {
   pagoRef1.value = ''
   pagoMixto.value = false
   pagoMetodo2.value = tarjeta?.id ?? null
-  pagoMonto2.value = '0.00'
   pagoRef2.value = ''
   modalCobro.value = true
 }
@@ -268,11 +287,15 @@ async function guardarComandaAbierta(): Promise<void> {
 
 async function confirmarCobroInmediato(): Promise<void> {
   if (pagoMetodo1.value === null) return
+  // Siempre dos decimales, para que el servidor no trunque distinto a lo validado aquí
+  const monto1 = centavosAPesos(pesosACentavos(pagoMonto1.value))
+  const recibido1 =
+    String(pagoRecibido1.value) === '' ? monto1 : centavosAPesos(pesosACentavos(pagoRecibido1.value))
   const pagos: PagoInput[] = [
     {
       metodo_pago_id: pagoMetodo1.value,
-      monto_mxn: pagoMonto1.value,
-      monto_recibido_mxn: pagoRecibido1.value || pagoMonto1.value,
+      monto_mxn: monto1,
+      monto_recibido_mxn: recibido1,
       referencia: pagoRef1.value.trim() || undefined,
     },
   ]
@@ -786,16 +809,20 @@ async function reimprimirUltimoTicket(): Promise<void> {
             <select v-model="pagoMetodo2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
               <option v-for="mp in ordenes.catalogos.metodos_pago" :key="mp.id" :value="mp.id">{{ mp.nombre }}</option>
             </select>
-            <input v-model="pagoMonto2" type="number" step="0.01" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+            <input :value="pagoMonto2" type="number" readonly aria-label="Monto 2 (saldo restante)" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-400" />
             <input v-model="pagoRef2" type="text" placeholder="Referencia pago 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           </template>
         </div>
+
+        <p v-if="montoInvalido" role="status" class="text-xs text-amber-300">
+          Los montos deben sumar el total; el cambio va en "Recibido" (no menor al monto).
+        </p>
 
         <div class="flex justify-end gap-2">
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenes.loading" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer" @click="confirmarCobroInmediato">
+          <button type="button" :disabled="ordenes.loading || montoInvalido" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
             <Printer class="h-4 w-4 shrink-0" />
             <span>Cobrar e Imprimir</span>
           </button>

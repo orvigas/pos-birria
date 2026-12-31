@@ -130,6 +130,14 @@ final readonly class RegistrarPagosOrdenAction
             );
         }
 
+        if (bccomp($totalPagado, $totalOrden, 2) > 0) {
+            throw new DomainProblemException(
+                422,
+                'MONTO_PAGOS_DESCUADRADO',
+                "La suma de pagos ({$totalPagado}) excede el total de la orden ({$totalOrden}). El cambio se registra en el monto recibido.",
+            );
+        }
+
         foreach ($filasPago as $fila) {
             OrdenPago::query()->create($fila);
         }

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { posDb, type PendingSaleRecord } from '../db/dexie'
-import { apiFetch, apiFetchConditional } from '../services/api'
+import { ApiError, apiFetch, apiFetchConditional } from '../services/api'
 import { validarCuponPos, type CuponValidado } from '../services/marketing'
 import type { TicketOrden } from '../services/printer'
 import { useAuthStore } from './auth'
@@ -156,6 +156,12 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 }
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
+
+/** 4xx que no va a cambiar reintentando: sesión, timeout y límite de peticiones quedan fuera. */
+function esRechazoDefinitivo(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.errorCode === 'TURNO_NO_ABIERTO') return false // se sincroniza al abrir turno
+  return err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
+}
 
 export const useOrdenesStore = defineStore('ordenes', () => {
   const catalogos = ref<PosCatalogosPayload>({
@@ -323,6 +329,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     loading.value = true
     error.value = null
     const clientUuid = crypto.randomUUID()
+    const { totalCentavos } = totalesCarrito.value
 
     const payload = {
       client_uuid: clientUuid,
@@ -374,6 +381,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
           payload,
           createdAt: new Date().toISOString(),
           attempts: 0,
+          totalCentavos,
         }
         await posDb.pending_sales.put(record)
         pendientes.value = await posDb.pending_sales.toArray()
@@ -396,6 +404,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       const cola = await posDb.pending_sales.toArray()
       for (const item of cola) {
         try {
+          if (!(await posDb.pending_sales.get(item.clientUuid))) continue
           const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
             method: 'POST',
             token: auth.token,
@@ -410,11 +419,56 @@ export const useOrdenesStore = defineStore('ordenes', () => {
           await posDb.pending_sales.update(item.clientUuid, {
             attempts: item.attempts + 1,
             lastError: err instanceof Error ? err.message : 'Error de sincronización',
+            rechazada: esRechazoDefinitivo(err),
           })
         }
       }
       pendientes.value = await posDb.pending_sales.toArray()
       return sincronizadas
+    } finally {
+      syncing.value = false
+    }
+  }
+
+  /** Solo borra la venta encolada cuando la API confirma que auditó el descarte. */
+  async function descartarPendiente(clientUuid: string, motivo: string, pin?: string): Promise<boolean> {
+    error.value = null
+    if (syncing.value) {
+      error.value = 'Espera a que termine la sincronización antes de descartar.'
+      return false
+    }
+    syncing.value = true
+
+    try {
+      const item = await posDb.pending_sales.get(clientUuid)
+      if (!item) {
+        pendientes.value = await posDb.pending_sales.toArray()
+        error.value = 'La venta ya no está en la cola.'
+        return false
+      }
+      const res = await apiFetch<{ data?: { client_uuid?: string } } | null>('/pos/ventas-offline/descartar', {
+        method: 'POST',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: {
+          client_uuid: clientUuid,
+          motivo,
+          ...(pin ? { pin_autorizacion: pin } : {}),
+          payload: item.payload,
+          created_at: item.createdAt,
+          total_centavos: item.totalCentavos ?? null,
+          last_error: item.lastError?.slice(0, 1000) ?? null,
+        },
+      })
+      if (res?.data?.client_uuid !== clientUuid) {
+        throw new Error('El servidor no confirmó el descarte.')
+      }
+      await posDb.pending_sales.delete(clientUuid)
+      pendientes.value = await posDb.pending_sales.toArray()
+      return true
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'No se pudo descartar la venta.'
+      return false
     } finally {
       syncing.value = false
     }
@@ -607,6 +661,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     quitarCupon,
     enviarOrden,
     sincronizarPendientes,
+    descartarPendiente,
     cargarOrdenes,
     registrarPagos,
     cancelarOrden,
