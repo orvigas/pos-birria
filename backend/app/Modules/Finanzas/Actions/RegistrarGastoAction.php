@@ -9,6 +9,7 @@ use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Finanzas\Models\Gasto;
 use App\Modules\Finanzas\Models\GastoCajaMovimiento;
+use App\Modules\Pos\Actions\VerificarSaldoRetiroAction;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Enums\TipoCajaMovimiento;
 use App\Modules\Pos\Models\CajaMovimiento;
@@ -21,6 +22,7 @@ final readonly class RegistrarGastoAction
 {
     public function __construct(
         private AuditContextResolver $contextResolver,
+        private VerificarSaldoRetiroAction $verificarSaldo,
     ) {}
 
     /**
@@ -80,6 +82,8 @@ final readonly class RegistrarGastoAction
                         'No hay un turno de caja abierto para descontar este gasto en efectivo.',
                     );
                 }
+
+                $this->verificarSaldo->execute($turno, $monto);
 
                 $movimiento = CajaMovimiento::query()->create([
                     'turno_caja_id' => $turno->id,

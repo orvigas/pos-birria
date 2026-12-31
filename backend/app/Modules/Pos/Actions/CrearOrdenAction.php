@@ -101,7 +101,9 @@ final readonly class CrearOrdenAction
                 return ['orden' => $existenteTx, 'created' => false];
             }
 
-            $turno = $this->turnoAbierto($terminalId);
+            // FOR SHARE: el cierre (FOR UPDATE) espera a esta orden y la cuenta, o esta orden
+            // espera al cierre y ya no encuentra el turno abierto. Debe ser el primer bloqueo.
+            $turno = $this->turnoAbierto($terminalId, bloquear: true);
 
             /** @var ?CanalVenta $canal */
             $canal = CanalVenta::query()->where('activo', true)->find($data['canal_venta_id']);
@@ -456,12 +458,13 @@ final readonly class CrearOrdenAction
         });
     }
 
-    private function turnoAbierto(int $terminalId): TurnoCaja
+    private function turnoAbierto(int $terminalId, bool $bloquear = false): TurnoCaja
     {
         /** @var ?TurnoCaja $turno */
         $turno = TurnoCaja::query()
             ->where('terminal_id', $terminalId)
             ->where('estado', EstadoTurnoCaja::Abierto)
+            ->when($bloquear, static fn ($q) => $q->sharedLock())
             ->first();
 
         return $turno ?? throw new DomainProblemException(

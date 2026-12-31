@@ -23,6 +23,7 @@ use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -231,6 +232,61 @@ class Tkt060ControlesCajaTest extends TestCase
         $this->ordenEnEstado('CANCELADA');
 
         $this->cerrar()->assertOk();
+    }
+
+    public function test_gasto_pagado_de_caja_no_puede_superar_el_efectivo_esperado(): void
+    {
+        $this->gastoDeCaja('500.01')
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'SALDO_INSUFICIENTE');
+
+        $this->assertSame(0, Gasto::query()->count());
+        $this->assertSame(0, CajaMovimiento::query()->count());
+
+        $this->gastoDeCaja('500.00')->assertCreated();
+        $this->assertSame(1, CajaMovimiento::query()->count());
+    }
+
+    public function test_crear_orden_bloquea_el_turno_abierto_dentro_de_la_transaccion(): void
+    {
+        $nivelBase = DB::transactionLevel();
+        $consultas = [];
+        DB::listen(function ($query) use (&$consultas): void {
+            $consultas[] = [$query->sql, DB::transactionLevel()];
+        });
+
+        $this->crear($this->cajero, $this->ordenNormal())->assertCreated();
+
+        $bloqueo = null;
+        $insercion = null;
+        foreach ($consultas as $i => [$sql, $nivel]) {
+            // El filtro por estado junto al FOR SHARE es lo que revalida el turno tras esperar al cierre.
+            if (str_contains($sql, '"pos"."turnos_caja"') && str_contains($sql, '"estado" = ?') && str_ends_with($sql, 'for share')) {
+                $this->assertGreaterThan($nivelBase, $nivel);
+                $bloqueo ??= $i;
+            }
+            if (str_starts_with($sql, 'insert into "pos"."ordenes"')) {
+                $insercion ??= $i;
+            }
+        }
+
+        $this->assertNotNull($bloqueo, 'No se bloqueó el turno con FOR SHARE.');
+        $this->assertNotNull($insercion);
+        $this->assertLessThan($insercion, $bloqueo);
+    }
+
+    private function gastoDeCaja(string $monto): TestResponse
+    {
+        return $this->actingAs($this->gerente, 'sanctum')->postJson('/api/v1/finanzas/gastos', [
+            'fecha' => now('America/Mexico_City')->toDateString(),
+            'concepto' => 'Compra de gas',
+            'categoria_id' => GastoCategoria::query()->firstOrFail()->id,
+            'tipo_gasto_id' => GastoTipo::query()->firstOrFail()->id,
+            'periodicidad_id' => Periodicidad::query()->firstOrFail()->id,
+            'metodo_pago_id' => MetodoPago::query()->where('codigo', 'EFECTIVO')->firstOrFail()->id,
+            'monto_mxn' => $monto,
+            'pagado_de_caja' => true,
+        ]);
     }
 
     private function ordenEnEstado(string $codigo): Orden
