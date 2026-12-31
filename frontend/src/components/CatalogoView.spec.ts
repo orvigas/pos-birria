@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { shallowMount } from '@vue/test-utils'
+import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore, type SyncProducto } from '../stores/catalogo'
 import { useOrdenesStore } from '../stores/ordenes'
 import CatalogoView from './CatalogoView.vue'
+import * as printer from '../services/printer'
+import { posDb } from '../db/dexie'
 
 describe('CatalogoView — modal de combos', () => {
   const comboMolotes: SyncProducto = {
@@ -461,5 +463,96 @@ describe('CatalogoView — precio libre con PIN (TKT-060)', () => {
     expect(ordenes.carrito).toHaveLength(1)
     await wrapper.findAll('button').find((b) => b.text().includes('Cobrar Ahora'))!.trigger('click')
     expect(wrapper.find('input[placeholder="PIN de supervisor"]').exists()).toBe(false)
+  })
+})
+
+describe('CatalogoView — fallos al guardar o cobrar', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+  })
+
+  function montar() {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const catalogo = useCatalogoStore()
+    vi.spyOn(catalogo, 'hidratarDesdeDexie').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'sincronizarCatalogo').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'inicializarMenuPorTurno').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'iniciarReloj').mockImplementation(() => {})
+    vi.spyOn(catalogo, 'detenerReloj').mockImplementation(() => {})
+    const ordenes = useOrdenesStore()
+    vi.spyOn(ordenes, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+    vi.spyOn(ordenes, 'sincronizarCatalogosPos').mockResolvedValue(undefined as never)
+    ordenes.catalogos.canales_venta = [{ id: 1, codigo: 'LLEVAR', nombre: 'Para llevar', requiere_mesa: false }]
+    ordenes.catalogos.metodos_pago = [
+      { id: 1, codigo: 'EFECTIVO', nombre: 'Efectivo', requiere_referencia: false, es_efectivo: true },
+    ]
+    ordenes.canalVentaId = 1
+    ordenes.agregarAlCarrito({
+      producto_id: 1,
+      nombre: 'Taco',
+      menu_id: 1,
+      cantidad: 1,
+      precio_unitario_mxn: '30.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+    const wrapper = shallowMount(CatalogoView, { global: { plugins: [pinia] } })
+    const boton = (texto: string) => wrapper.findAll('button').find((b) => b.text().includes(texto))!
+    return { wrapper, ordenes, boton }
+  }
+
+  it('cobro: el modal y el carrito siguen y el error se ve', async () => {
+    vi.spyOn(posDb.pending_sales, 'put').mockRejectedValue(new Error('idb'))
+    const { wrapper, ordenes, boton } = montar()
+
+    await boton('Cobrar Ahora').trigger('click')
+    await boton('Cobrar e Imprimir').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="error-cobro"]').text()).toContain('No se pudo guardar la venta')
+    expect(ordenes.carrito).toHaveLength(1)
+  })
+
+  it('comanda abierta: el error se ve junto a los botones', async () => {
+    vi.spyOn(posDb.pending_sales, 'put').mockRejectedValue(new Error('idb'))
+    const { wrapper, ordenes, boton } = montar()
+
+    await boton('Comanda Abierta').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="error-carrito"]').text()).toContain('No se pudo guardar la venta')
+    expect(ordenes.carrito).toHaveLength(1)
+  })
+
+  it.each(['Comanda Abierta', 'Cobrar e Imprimir'])('%s: ningún fallo queda en silencio', async (accion) => {
+    const { wrapper, ordenes, boton } = montar()
+    vi.spyOn(ordenes, 'enviarOrden').mockRejectedValue(new Error('inesperado'))
+
+    if (accion === 'Cobrar e Imprimir') await boton('Cobrar Ahora').trigger('click')
+    await boton(accion).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('No se pudo registrar la venta')
+  })
+
+  it('si la venta se cobra pero la impresión revienta, se avisa', async () => {
+    const { wrapper, ordenes, boton } = montar()
+    vi.spyOn(ordenes, 'enviarOrden').mockResolvedValue({
+      encoladaOffline: false,
+      orden: { id: 1, folio: 'ORD-1', total_mxn: '30.00' } as never,
+    })
+    vi.spyOn(printer, 'loadPrinterSettings').mockReturnValue({ autoPrintOnCharge: true } as never)
+    vi.spyOn(printer, 'imprimirTicket').mockRejectedValue(new Error('BLE desconectado'))
+
+    await boton('Cobrar Ahora').trigger('click')
+    await boton('Cobrar e Imprimir').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Venta ORD-1 cobrada')
+    expect(wrapper.text()).toContain('No se pudo imprimir el ticket')
   })
 })

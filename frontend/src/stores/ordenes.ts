@@ -162,6 +162,8 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
 const SIN_CONEXION_AUTORIZACION = 'El precio libre y los descuentos requieren conexión para autorizarse.'
+const NO_GUARDADA =
+  'No se pudo guardar la venta en este equipo. El carrito se conserva; inténtalo de nuevo.'
 const INTENTO_INCIERTO =
   'El intento anterior pudo haberse registrado. Revisa Órdenes antes de cobrar de nuevo.'
 
@@ -375,7 +377,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
   async function enviarOrden(pagos?: PagoInput[]): Promise<{ encoladaOffline: boolean; orden: OrdenDetalle | null }> {
     if (carrito.value.length === 0 || canalVentaId.value === null) {
-      throw new Error('Agrega al menos un producto y selecciona un canal de venta.')
+      error.value = 'Agrega al menos un producto y selecciona un canal de venta.'
+      throw new Error(error.value)
     }
 
     loading.value = true
@@ -415,7 +418,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
 
     const clientUuid = (carritoUuid ??= crypto.randomUUID())
-    const payload = { client_uuid: clientUuid, ...venta }
+    // Copia plana: la misma que viaja a la API y la única que IndexedDB puede clonar
+    const payload = { client_uuid: clientUuid, ...(JSON.parse(contenido) as typeof venta) }
     let enviado = false
 
     try {
@@ -466,8 +470,14 @@ export const useOrdenesStore = defineStore('ordenes', () => {
           attempts: 0,
           totalCentavos,
         }
-        await posDb.pending_sales.put(record)
-        pendientes.value = await posDb.pending_sales.toArray()
+        try {
+          await posDb.pending_sales.put(record)
+        } catch {
+          error.value = intentoIncierto === null ? NO_GUARDADA : `${NO_GUARDADA} ${INTENTO_INCIERTO}`
+          throw new Error(error.value)
+        }
+        // La venta ya está guardada: que falle la relectura no la convierte en error
+        pendientes.value = await posDb.pending_sales.toArray().catch(() => [...pendientes.value, record])
         intentoIncierto = null
         limpiarCarrito()
         return { encoladaOffline: true, orden: null }
