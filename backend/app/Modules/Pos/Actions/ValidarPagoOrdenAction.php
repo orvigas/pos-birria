@@ -162,12 +162,12 @@ final readonly class ValidarPagoOrdenAction
 
         PosAlertVersion::bump($result['orden']->turno_caja_id);
 
-        if ($result['wa_id'] !== null && $result['wa_id'] !== '') {
-            $this->sessionRepository->clearSiPerteneceAOrden($result['wa_id'], $result['orden']->id);
-        }
-
         if ($result['wa_id'] !== null && $result['mensaje'] !== null) {
             NotificarWhatsAppOrdenJob::dispatch($result['wa_id'], $result['mensaje'])->onQueue('whatsapp');
+        }
+
+        if ($result['wa_id'] !== null && $result['wa_id'] !== '') {
+            $this->sessionRepository->clearSiPerteneceAOrden($result['wa_id'], $result['orden']->id);
         }
 
         return $result['orden'];

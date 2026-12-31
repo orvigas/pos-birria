@@ -156,7 +156,7 @@ final readonly class RechazarPagoOrdenAction
         // Si se cancela la orden, limpiamos la sesión; si se permite reenvío, aseguramos esperando_comprobante
         if ($result['wa_id'] !== null && $result['wa_id'] !== '') {
             if ($cancelarOrden) {
-                $this->sessionRepository->clear($result['wa_id']);
+                $this->sessionRepository->clearSiPerteneceAOrden($result['wa_id'], $result['orden']->id);
             } else {
                 $contactoOrden = $result['orden']->contactoWhatsapp;
                 $this->sessionRepository->resetForResendComprobante(

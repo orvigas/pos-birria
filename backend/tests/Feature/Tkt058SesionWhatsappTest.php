@@ -18,11 +18,15 @@ use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
 use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 class Tkt058SesionWhatsappTest extends TestCase
@@ -55,6 +59,21 @@ class Tkt058SesionWhatsappTest extends TestCase
         $this->assertNotSame('esperando_comprobante', $this->sessions->load(self::WA_ID)['state']);
     }
 
+    public function test_fallo_al_limpiar_la_sesion_no_impide_notificar_el_pago(): void
+    {
+        [$orden, $cajero] = $this->ordenWhatsappPendiente();
+        Exceptions::fake();
+        $cache = Mockery::mock(Cache::getFacadeRoot());
+        $cache->shouldReceive('lock')->andThrow(new RuntimeException('Cache caída'));
+        Cache::swap($cache);
+
+        Sanctum::actingAs($cajero);
+        $this->postJson("/api/v1/pos/ordenes/{$orden->id}/validar-pago")->assertServerError();
+
+        Exceptions::assertReported(static fn (RuntimeException $e): bool => $e->getMessage() === 'Cache caída');
+        Queue::assertPushed(NotificarWhatsAppOrdenJob::class);
+    }
+
     public function test_cancelar_orden_whatsapp_limpia_la_sesion(): void
     {
         [$orden, $cajero] = $this->ordenWhatsappPendiente();
@@ -80,8 +99,24 @@ class Tkt058SesionWhatsappTest extends TestCase
         $this->assertSame($otra->id, $this->sessions->load(self::WA_ID)['pending_orden_id']);
     }
 
+    public function test_rechazar_y_cancelar_conserva_sesion_de_otro_pedido(): void
+    {
+        [$orden, $cajero] = $this->ordenWhatsappPendiente();
+        [$otra] = $this->ordenWhatsappPendiente($orden->turnoCaja, $cajero);
+        $this->sembrarSesion($otra->id);
+
+        Sanctum::actingAs($cajero);
+        $this->postJson("/api/v1/pos/ordenes/{$orden->id}/rechazar-pago", [
+            'motivo_rechazo' => 'Comprobante inválido',
+            'cancelar_orden' => true,
+        ])->assertOk();
+
+        $this->assertSame($otra->id, $this->sessions->load(self::WA_ID)['pending_orden_id']);
+    }
+
     public function test_sesion_bloqueada_por_el_bot_no_hace_fallar_la_limpieza(): void
     {
+        Exceptions::fake();
         $this->sembrarSesion(58);
         $lock = Cache::lock('wa:lock:'.$this->sessions->phoneHash(self::WA_ID), 30);
         $this->assertTrue($lock->get());
@@ -89,6 +124,7 @@ class Tkt058SesionWhatsappTest extends TestCase
         $this->sessions->clearSiPerteneceAOrden(self::WA_ID, 58);
 
         $this->assertSame(58, $this->sessions->load(self::WA_ID)['pending_orden_id']);
+        Exceptions::assertReported(LockTimeoutException::class);
         $lock->release();
     }
 
