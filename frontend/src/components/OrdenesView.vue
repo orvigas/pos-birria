@@ -62,6 +62,7 @@ import {
   type OrdenDetalle,
   type PagoInput,
 } from '../stores/ordenes'
+import { useSystemStore } from '../stores/system'
 import type { PendingSaleRecord } from '../db/dexie'
 import { useWhatsappHandoffStore } from '../stores/whatsappHandoff'
 import { useRepartoStore } from '../stores/reparto'
@@ -492,6 +493,9 @@ const reingresaStock = ref(true)
 const detalleCancelacion = ref('')
 
 const ordenCobrando = ref<OrdenDetalle | null>(null)
+const system = useSystemStore()
+watch(ordenCobrando, (orden) => system.marcarCobro('ordenes', orden !== null))
+onUnmounted(() => system.marcarCobro('ordenes', false))
 const metodoPagoId = ref<number | null>(null)
 const montoRecibido = ref('')
 const referenciaPago = ref('')
@@ -1495,11 +1499,11 @@ async function sincronizarAhora(): Promise<void> {
         </p>
 
         <div class="flex justify-end gap-2">
-          <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="ordenCobrando = null">
+          <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" :disabled="ordenesStore.loading" @click="ordenCobrando = null">
             Cancelar
           </button>
           <button type="button" :disabled="ordenesStore.loading || cobroSinReferencia" class="min-h-11 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobro">
-            Confirmar Cobro
+            {{ ordenesStore.loading ? 'Cobrando…' : 'Confirmar Cobro' }}
           </button>
         </div>
       </div>

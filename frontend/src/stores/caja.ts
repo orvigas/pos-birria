@@ -85,6 +85,8 @@ export function calcularDiferenciaMxn(esperadoMxn: string, contadoMxn: string): 
 
 export const useCajaStore = defineStore('caja', () => {
   const turnoActivo = ref<TurnoCajaItem | null>(null)
+  /** Id del turno según el servidor; `undefined` mientras no se haya podido consultar. */
+  const turnoVerificado = ref<number | null | undefined>(undefined)
   const ultimoCierre = ref<TurnoCajaItem | null>(null)
   const movimientos = ref<CajaMovimientoItem[]>([])
   const movimientosLoading = ref(false)
@@ -136,6 +138,7 @@ export const useCajaStore = defineStore('caja', () => {
         terminalId: auth.terminal.id,
       })
       turnoActivo.value = response.data
+      turnoVerificado.value = response.data?.id ?? null
       if (!response.data) {
         movimientos.value = []
       }
@@ -196,6 +199,7 @@ export const useCajaStore = defineStore('caja', () => {
         },
       })
       turnoActivo.value = response.data
+      turnoVerificado.value = response.data?.id ?? null
       ultimoCierre.value = null
       await syncShiftToDexie(response.data)
       return true
@@ -298,6 +302,7 @@ export const useCajaStore = defineStore('caja', () => {
       })
       ultimoCierre.value = response.data
       turnoActivo.value = null
+      turnoVerificado.value = null
       movimientos.value = []
       await syncShiftToDexie(null)
       return true
@@ -323,6 +328,7 @@ export const useCajaStore = defineStore('caja', () => {
 
   return {
     turnoActivo,
+    turnoVerificado,
     ultimoCierre,
     movimientos,
     movimientosLoading,

@@ -76,6 +76,8 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-059](./TKT-059-integridad-del-cobro.md) | Integridad del cobro | Fase 1 | Documentado |
 | [TKT-060](./TKT-060-controles-de-caja.md) | Controles de caja | Fase 1 | Documentado |
 | [TKT-061](./TKT-061-rendimiento-indices-cupones.md) | Índices y búsqueda de cupones | Fase 1 | Documentado |
+| [TKT-062](./TKT-062-cobro-resiliente.md) | No perder ni duplicar ventas al cobrar | Fase 1 | Documentado |
+| [TKT-063](./TKT-063-sync-automatica.md) | Las ventas en cola se envían solas | Fase 1 | Documentado |
 
 ---
 

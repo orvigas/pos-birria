@@ -244,7 +244,7 @@ function irAOrdenesDesdeBanner(): void {
 function onOnline(): void {
   system.syncOnlineState()
   if (auth.isAuthenticated) {
-    void ordenes.sincronizarPendientes()
+    void ordenes.sincronizarAutomatico()
     void pollWhatsappAlerts()
   }
 }
@@ -269,6 +269,7 @@ watch(
         void caja.cargarTurnoActivo()
       }
       startAlertsPolling()
+      void ordenes.sincronizarAutomatico()
     } else {
       stopAlertsPolling()
       waPendientesCount.value = 0
@@ -290,6 +291,8 @@ onMounted(() => {
     negocioNombre.value = cfg.nombre
   })
   if (auth.isAuthenticated) {
+    void ordenes.restaurarBorrador()
+    void ordenes.sincronizarAutomatico()
     if (canSeeCaja.value && !caja.turnoActivo) {
       void caja.cargarTurnoActivo()
     }
@@ -443,6 +446,14 @@ onUnmounted(() => {
         </div>
       </div>
     </header>
+
+    <p
+      v-if="system.actualizacionPendiente"
+      role="status"
+      class="border-b border-amber-500/40 bg-amber-950/80 px-4 py-2 text-center text-xs font-semibold text-amber-100"
+    >
+      Hay una versión nueva. Se instalará sola al terminar la venta.
+    </p>
 
     <div
       v-if="pushFeedback"

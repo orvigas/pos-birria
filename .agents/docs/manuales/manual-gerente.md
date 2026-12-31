@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.23.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.24.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -16,7 +16,7 @@ Tu PIN de supervisor autoriza:
 
 ### Ventas offline que dependen de ti
 - Si una venta guardada sin conexión fue rechazada porque **pide PIN de supervisor**, no se descarta: **inicia sesión en ese dispositivo** y en `Órdenes` pulsa **`Sync offline`**.
-- Si una venta offline lleva precio libre y la capturaste tú pero la sincroniza un cajero, se rechaza por PIN: sincronízala tú.
+- Las ventas en cola **se envían solas** con la sesión que esté abierta. Si una lleva precio libre, la capturaste tú y en ese momento hay un cajero en el dispositivo, se rechaza por PIN: inicia sesión y pulsa **`Sync offline`**.
 - Para los demás rechazos, el orden es **descartar y luego recapturar**, y solo si el dinero se recibió. El aviso de recaptura se pierde al recargar.
 - Antes del cierre, revisa que ningún dispositivo tenga ventas sin sincronizar (el bloqueo solo ve el equipo donde se cierra) y que no queden órdenes `ABIERTA` o `EN_COCINA`.
 

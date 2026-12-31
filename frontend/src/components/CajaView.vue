@@ -450,7 +450,7 @@ async function handleCerrarTurno() {
             class="mt-3 flex items-start gap-2 rounded-xl border border-red-700/70 bg-red-950/60 px-3 py-2 text-xs font-semibold text-red-200"
           >
             <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
-            <span v-if="ordenes.pendientesCount > 0">No puedes cerrar el turno: hay {{ ordenes.pendientesCount }} venta(s) sin sincronizar en este dispositivo. Ve a la pestaña Órdenes y pulsa el botón "Sync offline" (no siempre se envían solas al recuperar la conexión); las rechazadas se descartan con PIN de supervisor.</span>
+            <span v-if="ordenes.pendientesCount > 0">No puedes cerrar el turno: hay {{ ordenes.pendientesCount }} venta(s) sin sincronizar en este dispositivo. Con conexión se envían solas cada 30 segundos; para no esperar, ve a la pestaña Órdenes y pulsa "Sync offline". Las rechazadas se descartan con PIN de supervisor.</span>
             <span v-else>No se pudieron revisar las ventas sin sincronizar de este dispositivo, así que no se puede cerrar el turno. Recarga la página.</span>
           </p>
           <form class="mt-4 space-y-3" @submit.prevent="handleCerrarTurno">
