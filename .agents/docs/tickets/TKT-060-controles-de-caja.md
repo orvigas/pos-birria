@@ -1,6 +1,6 @@
 # TKT-060: Controles de caja
 
-- **Estado:** En Arquitectura
+- **Estado:** Documentado
 - **Fase:** Fase 1
 - **Módulos afectados:** pos, seguridad, frontend
 - **Solicitado / Validado:** 2026-12-30
@@ -12,11 +12,13 @@
 Cerrar vías de robo hormiga y de descuadre de caja.
 
 ## Criterios de Aceptación
-- [ ] Precio libre y descuento manual desde el POS requieren PIN de supervisor para un cajero.
-- [ ] El precio libre debe ser mayor a 0.
-- [ ] Sin conexión, un cajero no puede usar precio libre.
-- [ ] Un retiro no puede superar el efectivo esperado.
-- [ ] No se cierra turno con órdenes `ABIERTA` o `EN_COCINA`, ni con ventas offline pendientes en el dispositivo.
+- [x] Precio libre y descuento manual desde el POS requieren PIN de supervisor para un cajero.
+- [x] El precio libre debe ser mayor a 0.
+- [x] Sin conexión, un cajero no puede usar precio libre.
+- [x] Un retiro no puede superar el efectivo esperado.
+- [x] No se cierra turno con órdenes `ABIERTA` o `EN_COCINA`, ni con ventas offline pendientes en el dispositivo.
+
+QA aprobado el 2026-12-30 (release `v1.23.0`).
 
 ## Impacto en Base de Datos (5FN) y POS
 

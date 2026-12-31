@@ -1,12 +1,12 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.16.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.23.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
 ## 1. Gestión de Usuarios, Roles y PIN (`Admin → Usuarios y PIN`)
 1. **Alta de usuario y múltiples roles:** captura nombre, correo electrónico, contraseña inicial, estado activo/inactivo y selecciona **uno o varios roles** (`cajero`, `gerente`, `administrador`, `repartidor`). Por ejemplo, puedes combinar `cajero + repartidor` o `gerente + repartidor` para turnos con poco personal, o asignar únicamente `repartidor` para que el usuario entre directo a la vista móvil de entregas sin ver Caja ni Admin.
-2. **Asignación y rotación de PIN:** asigna un PIN numérico a gerentes y administradores para autorizar cancelaciones y movimientos de caja. El PIN siempre se guarda hasheado y nunca es visible en texto plano.
+2. **Asignación y rotación de PIN:** asigna un PIN numérico a gerentes y administradores para autorizar cancelaciones, movimientos de caja, precio libre, envío manual y descarte de ventas offline rechazadas. El PIN siempre se guarda hasheado y nunca es visible en texto plano.
 3. **Principio de menor privilegio:** otorga `cajero` al personal de ventanilla, `gerente` a encargados de turno/inventario y reserva `administrador` para la dirección del negocio.
 4. **Cambio de rol o permisos:** tras modificar roles, indica al usuario cerrar sesión e iniciar nuevamente para refrescar sus permisos en el POS.
 
@@ -94,6 +94,12 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - **Despliegue, Respaldos y Rollback:** consulta el procedimiento completo en [despliegue-produccion.md](../devops/despliegue-produccion.md).
   - Respaldos automáticos de la base de datos, el correo, las fotos de productos y los comprobantes (`03:00 America/Mexico_City`, cifrados con `age` hacia Cloudflare R2): diarios (8 días), semanales los domingos (29) y mensuales el día 1 (186). Si fallan, Healthchecks avisa por correo.
   - Cualquier release a producción requiere autorización explícita antes de integrar `develop → main`.
+- **Cómo publicar el release `v1.23.0`:**
+  1. Cierra todos los turnos de caja antes del despliegue.
+  2. Antes de desplegar, abre **cada dispositivo** con conexión y pulsa **`Sync offline`** en `Órdenes` hasta que no queden pendientes.
+  3. Verifica que exista un respaldo `pg_dump` reciente (el release agrega índices a la base).
+  4. Después del despliegue, **recarga cada dispositivo** para que tome la versión nueva.
+- **Aviso sobre versiones anteriores:** antes de `v1.23.0` las ventas hechas sin conexión **no se guardaban** (la app no mostraba error). Revisa la caja de los días con cortes de internet: ese dinero puede no estar registrado.
 
 ![Landing Pública dinámica (birriaelmuneco.com) — Portada oficial](./imagenes/15a-landing-hero.png)
 

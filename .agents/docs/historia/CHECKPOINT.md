@@ -1,7 +1,8 @@
 # CHECKPOINT — `pos-birria`
 
-- **Fecha:** 2026-12-28
-- **En producción (`main`):** `v1.21.0` (en `develop` preparando `v1.22.0` con `TKT-057` autodetección de impresora térmica)
+- **Fecha:** 2026-12-30
+- **En `main`:** `v1.22.0` más fixes urgentes posteriores (`93aae5b`). El estado del VPS no se verificó en esta actualización.
+- **Listo para publicar (requiere autorización del usuario):** `v1.23.0`, Fase A (`TKT-058` a `TKT-061`), QA aprobado, en `develop` + rama `docs/fase-a-v1.23.0`.
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
@@ -16,10 +17,12 @@
 - **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
+- **`v1.23.0`:** turnos cerrados, `Sync offline` en todos los dispositivos antes y recarga de cada uno después; respaldo `pg_dump`. Los 4 PDF `v1.23.0` están generados y **sin enviar**.
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).
 - `deploy/backup.sh` se copia a mano.
 
 ## Pendientes
+0. **Tickets futuros (Fase A):** pagos aceptados en `PENDIENTE_PAGO` de un turno cerrado; `lock_timeout` en migraciones; sincronización automática al montar o abrir turno; persistir el aviso de recaptura; mensaje en español al cobrar una orden abierta sin red. No probado en QA: WhatsApp E2E, canal Mesa, impresión, móvil, `pg_dump` y rollback.
 1. **Insumos y recetas:** capturarlos en `Admin → Inventario` y `Admin → Recetas` usando la guía `.agents/docs/manuales/plantilla-insumos-y-recetas.md` para que reportes y costeo sean reales (`insumos = 0`, `recetas = 0`).
 2. **Restauración completa:** los respaldos se descargaron y descifraron, pero no se han restaurado en un servidor limpio.
 3. **IA:** vigilar en pedidos reales las frases ambiguas (p. ej. «con quesito de más»).

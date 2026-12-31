@@ -603,6 +603,18 @@ El DDL de las secciones 3 a 5 es el diseño original. **La definición vigente e
 | `seguridad.personal_access_tokens`, `seguridad.push_subscriptions` | Sesiones y notificaciones Push |
 | `public.cache`, `public.cache_locks`, `public.jobs`, `public.job_batches`, `public.failed_jobs` | Infraestructura de Laravel |
 
+## Índices transaccionales (`v1.23.0`, `TKT-061`)
+
+Migración aditiva `2026_12_30_000002_agregar_indices_transaccionales` (`CREATE INDEX CONCURRENTLY`, fuera de transacción; retira antes un índice `INVALID`). Sin cambios de tablas ni columnas.
+
+| Índice | Definición |
+|---|---|
+| `idx_pos_orden_items_orden_id` | `pos.orden_items (orden_id)` |
+| `idx_pos_orden_pagos_orden_id` | `pos.orden_pagos (orden_id)` |
+| `idx_pos_oim_orden_item_id` | `pos.orden_item_modificadores (orden_item_id)` |
+| `idx_pos_ordenes_estado_cobrado_en` | `pos.ordenes (estado_id, cobrado_en DESC) WHERE cobrado_en IS NOT NULL` |
+| `idx_inv_movimientos_tipo_creado_en` | `inventario.movimientos (tipo, creado_en DESC)` |
+
 ## Migraciones y datos iniciales (desde `v1.12.0`)
 
 - El esquema completo vive en `backend/database/migrations/0001_01_01_000000_esquema_inicial.php`. Todo cambio posterior va en una migración nueva.
