@@ -11,7 +11,7 @@
 
 ### Dual Frontend (Vue 3 + TypeScript + Tailwind v4)
 - **POS PWA (`frontend/` → `https://pos.birriaelmuneco.com`, `noindex, nofollow`):**
-  - Vue 3 (Composition API) + Pinia + Tailwind v4 + **`@lucide/vue`** + `vite-plugin-pwa` (`injectManifest` con `src/sw.ts` para Web Push VAPID) + **Dexie.js** (`catalog`, `pending_sales`, `active_shift` con `horarioId`) + asistente interactivo offline (`minisearch` + `driver.js`).
+  - Vue 3 (Composition API) + Pinia + Tailwind v4 + **`@lucide/vue`** + `vite-plugin-pwa` (`injectManifest` con `src/sw.ts` para Web Push VAPID) + **Dexie.js** (`catalog`, `pending_sales`, `active_shift` con `horarioId`, `cart_draft`; actualización en modo `prompt`, aplicada solo sin venta en curso) + asistente interactivo offline (`minisearch` + `driver.js`).
   - Catálogo agrupado y filtrable por Menú + Categoría + Búsqueda, alertas tiempo real (Weak `ETag`/`304`, Web Audio y Web Push), validación manual de comprobantes WhatsApp (visor con zoom/rotación) e impresión térmica configurable **58mm** (defecto, `ESC d 4`) y **80mm** (`@media print` + WebSerial ESC/POS).
 - **Landing Pública (`landing/` → `https://birriaelmuneco.com` + `www` 308 → apex):**
   - Vue 3 + Tailwind v4 + **`@lucide/vue`** + fuentes locales `@fontsource` (0 CDN externo) + Nginx unprivileged; consume `GET /api/v1/publico/catalogo` y `/publico/configuracion` (menús expandibles con horarios, galería multi-imagen en modal, promociones y mini-carrito hacia WhatsApp) e incluye `sw.js` kill-switch.

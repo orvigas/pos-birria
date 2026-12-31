@@ -185,3 +185,9 @@
 - Origen: auditoría de arquitectura y producto. Detalle en el [plan](../planes/2026-12-30-fase-a.md) y en [CHANGELOG.md](./CHANGELOG.md).
 - QA rechazó la primera entrega: la venta offline nunca se guardaba (`DataCloneError` al clonar un proxy de Vue en IndexedDB), un defecto preexistente desde `TKT-007` que las pruebas no veían porque simulaban `put`. Se corrigió y QA aprobó.
 - Decisiones: una venta offline rechazada se **descarta y luego se recaptura** (evita duplicados); las rechazadas por PIN las sincroniza un supervisor; el límite de saldo aplica también a gastos de Finanzas pagados de caja.
+
+### 2026-12-31 — `v1.24.0`: cobro resiliente y envío automático de la cola (`TKT-062`, `TKT-063`)
+- Origen: riesgos de dinero detectados en una auditoría de UX del POS.
+- Cobro, consulta y sincronización se cortan a los 10 s; el carrito sobrevive a una recarga; la actualización de la PWA espera a que no haya venta en curso.
+- Las ventas en cola se envían solas. El envío automático omite las rechazadas y no corre sin permiso de venta, para que un 403 no las marque como rechazadas.
+- Solo cambia `frontend/`: sin migraciones ni cambios en `deploy/`.

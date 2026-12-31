@@ -2,7 +2,7 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
-## [Sin publicar]
+## [1.24.0] - 2026-12-31
 
 `TKT-062` y `TKT-063`: no perder ni duplicar ventas al cobrar, y enviar solas las que quedan en cola.
 
