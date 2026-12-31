@@ -36,10 +36,28 @@ export interface ActiveShiftRecord {
   openingAmountCents: number
 }
 
+/** Venta en curso, para sobrevivir a una recarga. El PIN de supervisor nunca forma parte. */
+export interface CartDraftRecord {
+  key: string
+  usuarioId: number | null
+  turnoId: number | null
+  carrito: unknown[]
+  canalVentaId: number | null
+  mesaId: number | null
+  referenciaCliente: string
+  descuentoMxn: string
+  notas: string
+  cuponCodigo: string
+  cupon: unknown
+  clientUuid: string | null
+  intentoIncierto: string | null
+}
+
 export class PosBirriaDatabase extends Dexie {
   catalog!: EntityTable<CatalogCacheRecord, 'key'>
   pending_sales!: EntityTable<PendingSaleRecord, 'clientUuid'>
   active_shift!: EntityTable<ActiveShiftRecord, 'id'>
+  cart_draft!: EntityTable<CartDraftRecord, 'key'>
 
   constructor(name = 'pos-birria-db') {
     super(name)
@@ -48,6 +66,7 @@ export class PosBirriaDatabase extends Dexie {
       pending_sales: 'clientUuid, createdAt, attempts',
       active_shift: 'id, terminalId, openedAt',
     })
+    this.version(2).stores({ cart_draft: 'key' })
   }
 }
 

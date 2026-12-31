@@ -2,6 +2,20 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [Sin publicar]
+
+`TKT-062`: no perder ni duplicar ventas al cobrar.
+
+> **Notas de publicación:** publicar fuera del horario de venta. Los equipos que ya tienen la app instalada toman esta versión al cerrarla y volverla a abrir. Sin migraciones ni cambios en `deploy/`.
+
+### Fixed
+- Crear, cobrar y sincronizar órdenes se interrumpen a los 10 s; la venta nueva queda en la cola con el mismo `client_uuid`.
+- El carrito, su `client_uuid` y la marca de intento incierto sobreviven a una recarga (sin el PIN).
+- Una versión nueva de la PWA ya no recarga la pantalla a media venta.
+
+### Changed
+- El botón de cobro muestra `Cobrando…` y `Cancelar` se bloquea mientras se envía.
+
 ## [1.23.0] - 2026-12-30
 
 Fase A: integridad del cobro, controles de caja y correcciones (`TKT-058` a `TKT-061`).

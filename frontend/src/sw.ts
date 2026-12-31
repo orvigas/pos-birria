@@ -45,7 +45,10 @@ interface SwScope {
 
 const sw = self as unknown as SwScope
 
-sw.skipWaiting()
+// La versión nueva espera a que la app avise que no hay una venta en curso (ver main.ts)
+sw.addEventListener('message', (event: Event) => {
+  if ((event as Event & { data?: { type?: string } }).data?.type === 'SKIP_WAITING') sw.skipWaiting()
+})
 clientsClaim()
 cleanupOutdatedCaches()
 precacheAndRoute((self as unknown as SwScope).__WB_MANIFEST)

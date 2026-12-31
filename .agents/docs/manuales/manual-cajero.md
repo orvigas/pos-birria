@@ -94,6 +94,12 @@
 - Al recuperar conexión, abre **`Órdenes`**. Si sigue visible **`Sync offline (n)`**, púlsalo: no siempre se envían solas. No se duplican.
 - No borres los datos del navegador mientras haya ventas sin sincronizar. Si no hay turno abierto, quedan en espera: abre turno y pulsa **`Sync offline`**.
 
+### Si el internet está lento o la app se recarga
+- Al cobrar verás **`Cobrando…`**. Si el servidor no responde en 10 segundos, la venta queda guardada para sincronizar: ve a **`Órdenes`** y pulsa **`Sync offline`**. No la captures de nuevo. Este caso no se sincroniza solo aunque tengas señal.
+- Con **cupón** o **PIN de supervisor** la venta no se puede guardar así: el carrito se conserva y debes revisar **`Órdenes`** antes de volver a cobrar.
+- Si recargas la pantalla o se cierra la app, el carrito se recupera. El PIN se vuelve a pedir. Se descarta si entra otro usuario o si el turno ya se cerró.
+- Si aparece **`Hay una versión nueva`**, termina la venta: se instala sola.
+
 ### Ventas rechazadas por el servidor
 En `Órdenes → Ventas sin sincronizar` ves hora, total, productos, pagos y el motivo (por ejemplo, producto agotado).
 

@@ -45,6 +45,8 @@ const modsSeleccionados = ref<number[]>([])
 const opcionesComboSel = ref<Record<number, number[]>>({})
 
 const modalCobro = ref(false)
+watch(modalCobro, (abierto) => system.marcarCobro('catalogo', abierto))
+onUnmounted(() => system.marcarCobro('catalogo', false))
 const pagoMetodo1 = ref<number | null>(null)
 const pagoMonto1 = ref('')
 const pagoRecibido1 = ref('')
@@ -866,12 +868,12 @@ async function reimprimirUltimoTicket(): Promise<void> {
         </p>
 
         <div class="flex justify-end gap-2">
-          <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
+          <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" :disabled="ordenes.loading" @click="modalCobro = false">
             Cancelar
           </button>
           <button type="button" :disabled="ordenes.loading || montoInvalido || avisoCobroIncompleto !== null" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
             <Printer class="h-4 w-4 shrink-0" />
-            <span>Cobrar e Imprimir</span>
+            <span>{{ ordenes.loading ? 'Cobrando…' : 'Cobrar e Imprimir' }}</span>
           </button>
         </div>
       </div>
