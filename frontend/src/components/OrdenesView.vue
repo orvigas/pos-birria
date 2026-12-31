@@ -56,7 +56,7 @@ import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import {
   centavosAPesos,
-  pesosACentavos,
+  faltaReferencia, pesosACentavos,
   useOrdenesStore,
   type EstadoOperativoOrden,
   type OrdenDetalle,
@@ -65,12 +65,14 @@ import {
 import type { PendingSaleRecord } from '../db/dexie'
 import { useWhatsappHandoffStore } from '../stores/whatsappHandoff'
 import { useRepartoStore } from '../stores/reparto'
+import { useCatalogoStore } from '../stores/catalogo'
 
 const authStore = useAuthStore()
 const ordenesStore = useOrdenesStore()
 const cajaStore = useCajaStore()
 const handoffStore = useWhatsappHandoffStore()
 const repartoStore = useRepartoStore()
+const catalogoStore = useCatalogoStore()
 const showHandoffDrawer = ref(false)
 const showMapaReparto = ref(false)
 const ordenAsignandoReparto = ref<OrdenDetalle | null>(null)
@@ -505,6 +507,8 @@ onMounted(async () => {
   await refreshPrinterDetection()
   if (isUnmounted) return
   await ordenesStore.hidratarCatalogosPos()
+  // Nombres de producto para detallar las ventas sin sincronizar
+  if (!catalogoStore.snapshot) await catalogoStore.hidratarDesdeDexie()
   await ordenesStore.sincronizarCatalogosPos()
   await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
 })
@@ -550,6 +554,10 @@ function abrirCobro(orden: OrdenDetalle): void {
   montoRecibido.value = orden.total_mxn
   referenciaPago.value = ''
 }
+
+const cobroSinReferencia = computed(() =>
+  faltaReferencia(ordenesStore.catalogos.metodos_pago, metodoPagoId.value, referenciaPago.value),
+)
 
 async function confirmarCobro(): Promise<void> {
   if (!ordenCobrando.value || metodoPagoId.value === null) return
@@ -633,6 +641,30 @@ function totalPendiente(venta: PendingSaleRecord): string {
   return centavos === undefined ? 'Total no disponible' : `$${centavosAPesos(centavos)}`
 }
 
+/** Lo vendido y lo cobrado, para poder recapturar una venta que no llegó al servidor. */
+function detallePendiente(venta: PendingSaleRecord): { items: string[]; pagos: string[] } {
+  const { items = [], pagos = [] } = venta.payload as {
+    items?: Array<{ producto_id: number; cantidad: number; nombre_custom?: string }>
+    pagos?: PagoInput[]
+  }
+  return {
+    items: items.map((i) => {
+      const nombre =
+        i.nombre_custom ||
+        catalogoStore.snapshot?.productos.find((p) => p.id === i.producto_id)?.nombre ||
+        `Producto #${i.producto_id}`
+      return `${i.cantidad} × ${nombre}`
+    }),
+    pagos: pagos.map((p) => {
+      const metodo = ordenesStore.catalogos.metodos_pago.find((m) => m.id === p.metodo_pago_id)
+      return `${metodo?.nombre ?? `Método #${p.metodo_pago_id}`} $${centavosAPesos(pesosACentavos(p.monto_mxn))}`
+    }),
+  }
+}
+
+const AVISO_PIN_PENDIENTE =
+  'No la vuelvas a capturar ni la descartes: pide a un supervisor que inicie sesión en este dispositivo y presione "Sync offline".'
+
 function abrirDescarte(venta: PendingSaleRecord | null): void {
   ventaDescartando.value = venta
   motivoDescarte.value = ''
@@ -648,7 +680,11 @@ async function confirmarDescarte(venta: PendingSaleRecord): Promise<void> {
     requierePinDescarte.value ? pinDescarte.value : undefined,
   )
   descartando.value = false
-  if (ok) {
+  if (ok === 'ya-registrada') {
+    abrirDescarte(null)
+    await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
+    mensaje.value = 'La venta ya estaba registrada en el servidor; se quitó de la cola. No la vuelvas a capturar.'
+  } else if (ok) {
     abrirDescarte(null)
     mensaje.value = 'Venta offline descartada.'
   }
@@ -1023,6 +1059,30 @@ async function sincronizarAhora(): Promise<void> {
       {{ ordenesStore.error }}
     </p>
 
+    <div
+      v-for="venta in ordenesStore.porRecapturar"
+      :key="venta.clientUuid"
+      data-testid="por-recapturar"
+      role="status"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-600/70 bg-amber-950/60 p-4 text-xs text-amber-100"
+    >
+      <div class="min-w-0">
+        <h3 class="font-bold">Por volver a capturar · {{ horaPendiente(venta.createdAt) }} · {{ totalPendiente(venta) }}</h3>
+        <ul class="break-words">
+          <li v-for="(linea, i) in detallePendiente(venta).items" :key="i">{{ linea }}</li>
+        </ul>
+        <p v-if="detallePendiente(venta).pagos.length" class="tabular-nums">{{ detallePendiente(venta).pagos.join(' · ') }}</p>
+        <p class="text-amber-200">Captúrala de nuevo en Catálogo solo si ya recibiste el dinero.</p>
+      </div>
+      <button
+        type="button"
+        class="min-h-11 shrink-0 rounded-xl border border-amber-500/60 px-3 font-bold cursor-pointer"
+        @click="ordenesStore.descartarAvisoRecaptura(venta.clientUuid)"
+      >
+        Entendido
+      </button>
+    </div>
+
     <div v-if="ordenesStore.pendientesCount > 0" class="rounded-2xl border border-amber-700/60 bg-amber-950/40 p-4">
       <h3 class="text-xs font-bold text-amber-200">Ventas sin sincronizar</h3>
       <ul class="mt-2 divide-y divide-amber-900/60">
@@ -1036,9 +1096,16 @@ async function sincronizarAhora(): Promise<void> {
             <p class="text-stone-100">
               {{ horaPendiente(venta.createdAt) }} · <span class="font-bold">{{ totalPendiente(venta) }}</span>
             </p>
+            <ul class="break-words text-stone-300">
+              <li v-for="(linea, i) in detallePendiente(venta).items" :key="i">{{ linea }}</li>
+            </ul>
+            <p v-if="detallePendiente(venta).pagos.length" class="break-words tabular-nums text-stone-400">
+              {{ detallePendiente(venta).pagos.join(' · ') }}
+            </p>
             <p v-if="venta.lastError" class="break-words" :class="venta.rechazada ? 'text-red-300' : 'text-stone-400'">
               {{ venta.lastError }}
             </p>
+            <p v-if="venta.errorCode === 'PIN_AUTORIZACION_REQUERIDO'" class="text-amber-200">{{ AVISO_PIN_PENDIENTE }}</p>
           </div>
           <button
             v-if="venta.rechazada"
@@ -1415,11 +1482,13 @@ async function sincronizarAhora(): Promise<void> {
           </label>
         </div>
 
+        <p v-if="cobroSinReferencia" role="status" class="text-xs text-amber-300">Captura la referencia del pago.</p>
+
         <div class="flex justify-end gap-2">
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="ordenCobrando = null">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenesStore.loading" class="min-h-11 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer" @click="confirmarCobro">
+          <button type="button" :disabled="ordenesStore.loading || cobroSinReferencia" class="min-h-11 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobro">
             Confirmar Cobro
           </button>
         </div>
@@ -1467,13 +1536,22 @@ async function sincronizarAhora(): Promise<void> {
     <!-- Modal Descartar venta offline -->
     <Teleport to="body">
       <div v-if="ventaDescartando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-        <div class="w-full max-w-md rounded-2xl border border-red-800/60 bg-stone-900 p-5 space-y-4">
+        <div data-testid="descarte-modal" class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-red-800/60 bg-stone-900 p-5 space-y-4">
           <h3 class="text-base font-bold text-red-200">
             Descartar venta de {{ totalPendiente(ventaDescartando) }} · {{ horaPendiente(ventaDescartando.createdAt) }}
           </h3>
+          <div class="text-xs text-stone-200">
+            <ul>
+              <li v-for="(linea, i) in detallePendiente(ventaDescartando).items" :key="i">{{ linea }}</li>
+            </ul>
+            <p v-if="detallePendiente(ventaDescartando).pagos.length" class="mt-1 tabular-nums">
+              {{ detallePendiente(ventaDescartando).pagos.join(' · ') }}
+            </p>
+          </div>
           <p class="text-xs text-stone-400">
-            La venta no se registrará en el sistema; solo quedará en la bitácora. Si ya recibiste el dinero, anótalo en el motivo.
+            La venta no se registrará en el sistema; solo quedará en la bitácora. <template v-if="ventaDescartando.errorCode !== 'PIN_AUTORIZACION_REQUERIDO'">Si ya cobraste, primero descarta ésta y después vuelve a capturar la venta en Catálogo.</template>
           </p>
+          <p v-if="ventaDescartando.errorCode === 'PIN_AUTORIZACION_REQUERIDO'" class="text-xs text-amber-200">{{ AVISO_PIN_PENDIENTE }}</p>
           <label class="block text-xs text-stone-300">
             Motivo del descarte
             <input v-model="motivoDescarte" data-testid="descarte-motivo" type="text" maxlength="500" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />

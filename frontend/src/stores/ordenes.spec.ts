@@ -109,6 +109,7 @@ describe('useOrdenesStore actions', () => {
       opciones_combo: [],
     })
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    store.mesaId = 1
     const envioOffline = await store.enviarOrden()
     expect(envioOffline.encoladaOffline).toBe(true)
     expect(store.carrito).toHaveLength(0)
@@ -348,6 +349,74 @@ describe('cola de ventas offline (TKT-059)', () => {
     expect(queue.get('v1')?.rechazada).toBe(false)
   })
 
+  it.each([404, 422])('un HTTP %i sin cuerpo de problema no marca la venta como rechazada', async (status) => {
+    queue.set('v1', venta('v1'))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>Not found</html>', { status }))
+
+    await useOrdenesStore().sincronizarPendientes()
+
+    expect(queue.get('v1')).toMatchObject({ rechazada: false, attempts: 1 })
+  })
+
+  it('guarda el error_code del rechazo', async () => {
+    queue.set('v1', venta('v1'))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ detail: 'PIN', error_code: 'PIN_AUTORIZACION_REQUERIDO' }), { status: 403 }),
+    )
+
+    await useOrdenesStore().sincronizarPendientes()
+
+    expect(queue.get('v1')).toMatchObject({ errorCode: 'PIN_AUTORIZACION_REQUERIDO', rechazada: true })
+  })
+
+  it('descartarPendiente borra la venta local si el servidor ya la tenía registrada', async () => {
+    queue.set('v1', venta('v1'))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
+      Promise.resolve(
+        String(url).includes('descartar')
+          ? new Response(JSON.stringify({ detail: 'Ya registrada', error_code: 'VENTA_YA_REGISTRADA' }), { status: 409 })
+          : new Response(JSON.stringify({ data: [] }), { status: 200 }),
+      ),
+    )
+    const store = useOrdenesStore()
+
+    await expect(store.descartarPendiente('v1', 'x')).resolves.toBe('ya-registrada')
+
+    expect(queue.has('v1')).toBe(false)
+    expect(store.pendientes).toEqual([])
+    expect(store.error).toBeNull()
+    expect(store.syncing).toBe(false)
+    expect(store.porRecapturar).toEqual([])
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('no encola sin conexión una venta de un canal que requiere mesa sin mesa', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    const put = vi.spyOn(posDb.pending_sales, 'put').mockResolvedValue('v1' as never)
+    const store = useOrdenesStore()
+    store.catalogos.canales_venta = [{ id: 1, codigo: 'SALON', nombre: 'Salón', requiere_mesa: true }]
+    store.canalVentaId = 1
+    store.agregarAlCarrito({
+      producto_id: 17,
+      nombre: 'Molote',
+      menu_id: null,
+      cantidad: 1,
+      precio_unitario_mxn: '30.00',
+      modificador_ids: [],
+      modificadores_nombres: [],
+      opciones_combo: [],
+    })
+
+    await expect(store.enviarOrden()).rejects.toThrow('Elige una mesa')
+    expect(put).not.toHaveBeenCalled()
+    expect(store.carrito).toHaveLength(1)
+    expect(store.error).toContain('Elige una mesa')
+
+    store.mesaId = 4
+    await expect(store.enviarOrden()).resolves.toMatchObject({ encoladaOffline: true })
+    expect(put).toHaveBeenCalledOnce()
+  })
+
   it('descartarPendiente envía motivo, PIN y payload, y borra solo con 200', async () => {
     queue.set('v1', { ...venta('v1'), totalCentavos: 7000, lastError: 'x'.repeat(1500) })
     const fetchSpy = vi
@@ -370,6 +439,9 @@ describe('cola de ventas offline (TKT-059)', () => {
     })
     expect(queue.has('v1')).toBe(false)
     expect(store.pendientes).toEqual([])
+    expect(store.porRecapturar.map((v) => v.clientUuid)).toEqual(['v1'])
+    store.descartarAvisoRecaptura('v1')
+    expect(store.porRecapturar).toEqual([])
   })
 
   it.each([
@@ -386,6 +458,7 @@ describe('cola de ventas offline (TKT-059)', () => {
 
     expect(queue.has('v1')).toBe(true)
     expect(store.error).toBeTruthy()
+    expect(store.porRecapturar).toEqual([])
   })
 
   it('descartarPendiente no llama a la API si la venta ya no está en la cola o se está sincronizando', async () => {

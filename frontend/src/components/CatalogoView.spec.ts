@@ -161,12 +161,48 @@ describe('CatalogoView — pago mixto', () => {
     const boton = (texto: string) => wrapper.findAll('button').find((b) => b.text().includes(texto))!
     await boton('Cobrar Ahora').trigger('click')
     await wrapper.find('input[type="checkbox"]').setValue(true)
+    // El segundo método por defecto (Tarjeta) exige referencia
+    await wrapper.find('input[placeholder="Referencia pago 2"]').setValue('AUTH-2')
 
     const monto1 = wrapper.find('input[placeholder="Monto aplicado"]')
     const monto2 = () => wrapper.find<HTMLInputElement>('input[placeholder="Monto 2"]')
     const confirmar = () => boton('Cobrar e Imprimir')
     return { wrapper, enviarSpy, monto1, monto2, confirmar }
   }
+
+  it('no deja confirmar sin la referencia obligatoria de cualquiera de los dos pagos', async () => {
+    const { wrapper, monto1, confirmar } = await abrirCobroMixto()
+    await monto1.setValue('100')
+    const ref1 = wrapper.find('input[placeholder="Referencia (si aplica)"]')
+    const ref2 = wrapper.find('input[placeholder="Referencia pago 2"]')
+    await ref2.setValue('')
+
+    expect(confirmar().attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Captura la referencia')
+    await ref2.setValue('AUTH-2')
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+
+    await wrapper.findAll('select').find((s) => s.text().includes('Tarjeta'))!.setValue(2)
+    expect(confirmar().attributes('disabled')).toBeDefined()
+    await ref1.setValue('  ')
+    expect(confirmar().attributes('disabled')).toBeDefined()
+    await ref1.setValue('AUTH-1')
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+  })
+
+  it('no deja confirmar en un canal que requiere mesa sin mesa elegida', async () => {
+    const { wrapper, monto1, confirmar } = await abrirCobroMixto()
+    await monto1.setValue('100')
+    const ordenes = useOrdenesStore()
+    ordenes.catalogos.canales_venta = [{ id: 1, codigo: 'SALON', nombre: 'Salón', requiere_mesa: true }]
+    await wrapper.vm.$nextTick()
+
+    expect(confirmar().attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Elige una mesa')
+    ordenes.mesaId = 4
+    await wrapper.vm.$nextTick()
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+  })
 
   it('calcula el segundo monto como total menos el primero, en solo lectura', async () => {
     const { enviarSpy, monto1, monto2, confirmar } = await abrirCobroMixto()

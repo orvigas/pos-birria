@@ -22,7 +22,7 @@ import CajaResumenBarra from './CajaResumenBarra.vue'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
-import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
+import { centavosAPesos, faltaReferencia, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
 import { useSystemStore } from '../stores/system'
 
 const auth = useAuthStore()
@@ -105,6 +105,15 @@ const montoInvalido = computed(() => {
   // Vacío = se recibe justo lo aplicado; un 0 capturado sí cuenta
   if (String(pagoRecibido1.value) !== '' && pesosACentavos(pagoRecibido1.value) < primero) return true
   return pagoMixto.value ? primero <= 0 || primero >= total : primero !== total
+})
+const avisoCobroIncompleto = computed(() => {
+  if (ordenes.canalActual?.requiere_mesa && ordenes.mesaId === null) return 'Elige una mesa para este canal.'
+  const metodos = ordenes.catalogos.metodos_pago
+  if (faltaReferencia(metodos, pagoMetodo1.value, pagoRef1.value)) return 'Captura la referencia del pago.'
+  if (pagoMixto.value && faltaReferencia(metodos, pagoMetodo2.value, pagoRef2.value)) {
+    return 'Captura la referencia del segundo pago.'
+  }
+  return null
 })
 // En mixto "Recibido" sigue al monto 1 (sin cambio falso) hasta que se capture otro
 watch([pagoMonto1, pagoMixto], ([monto, mixto], [, eraMixto]) => {
@@ -838,6 +847,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
         <p v-if="montoInvalido" role="status" class="text-xs text-amber-300">
           Los montos deben sumar el total; el cambio va en "Recibido" (no menor al monto).
         </p>
+        <p v-if="avisoCobroIncompleto" role="status" class="text-xs text-amber-300">{{ avisoCobroIncompleto }}</p>
 
         <input v-if="ordenes.requiereAutorizacion" v-model="ordenes.pinAutorizacion" data-testid="pin-cobro" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
 
@@ -849,7 +859,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenes.loading || montoInvalido" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
+          <button type="button" :disabled="ordenes.loading || montoInvalido || avisoCobroIncompleto !== null" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
             <Printer class="h-4 w-4 shrink-0" />
             <span>Cobrar e Imprimir</span>
           </button>
