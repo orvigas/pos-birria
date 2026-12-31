@@ -258,4 +258,62 @@ describe('CatalogoView — pago mixto', () => {
     expect(Number(wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]').element.value)).toBe(150)
     expect(confirmar().attributes('disabled')).toBeUndefined()
   })
+
+  const AVISO = 'Los montos deben sumar el total'
+
+  it('en pago único, confirmar exige que "Recibido" cubra el monto aplicado', async () => {
+    const { wrapper, confirmar } = await abrirCobroMixto()
+    await wrapper.find('input[type="checkbox"]').setValue(false)
+    const recibido = wrapper.find('input[placeholder="Recibido"]')
+
+    for (const valor of ['100', '0', '149.99']) {
+      await recibido.setValue(valor)
+      expect(confirmar().attributes('disabled'), `recibido = "${valor}"`).toBeDefined()
+      expect(wrapper.text()).toContain(AVISO)
+    }
+
+    for (const valor of ['', '150']) {
+      await recibido.setValue(valor)
+      expect(confirmar().attributes('disabled'), `recibido = "${valor}"`).toBeUndefined()
+      expect(wrapper.text()).not.toContain(AVISO)
+    }
+  })
+
+  it('en mixto, confirmar exige que "Recibido" cubra el monto 1', async () => {
+    const { wrapper, monto1, confirmar } = await abrirCobroMixto()
+    await monto1.setValue('100')
+    const recibido = wrapper.find('input[placeholder="Recibido"]')
+
+    for (const valor of ['99.99', '0']) {
+      await recibido.setValue(valor)
+      expect(confirmar().attributes('disabled'), `recibido = "${valor}"`).toBeDefined()
+      expect(wrapper.text()).toContain(AVISO)
+    }
+
+    await recibido.setValue('100')
+    expect(confirmar().attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).not.toContain(AVISO)
+  })
+
+  it('envía monto y recibido con exactamente dos decimales', async () => {
+    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+
+    await monto1.setValue('100.004')
+    await wrapper.find('input[placeholder="Recibido"]').setValue('200.006')
+    await confirmar().trigger('click')
+
+    const pagos = enviarSpy.mock.calls[0]![0]!
+    expect(pagos[0]).toMatchObject({ monto_mxn: '100.00', monto_recibido_mxn: '200.01' })
+    expect(pagos[1]!.monto_mxn).toBe('50.00')
+  })
+
+  it('con "Recibido" vacío envía el monto aplicado como recibido', async () => {
+    const { wrapper, enviarSpy, confirmar } = await abrirCobroMixto()
+    await wrapper.find('input[type="checkbox"]').setValue(false)
+
+    await wrapper.find('input[placeholder="Recibido"]').setValue('')
+    await confirmar().trigger('click')
+
+    expect(enviarSpy.mock.calls[0]![0]![0]).toMatchObject({ monto_mxn: '150.00', monto_recibido_mxn: '150.00' })
+  })
 })

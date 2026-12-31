@@ -101,6 +101,8 @@ const pagoMonto2 = computed(() =>
 const montoInvalido = computed(() => {
   const primero = pesosACentavos(pagoMonto1.value)
   const total = ordenes.totalesCarrito.totalCentavos
+  // Vacío = se recibe justo lo aplicado; un 0 capturado sí cuenta
+  if (String(pagoRecibido1.value) !== '' && pesosACentavos(pagoRecibido1.value) < primero) return true
   return pagoMixto.value ? primero <= 0 || primero >= total : primero !== total
 })
 // En mixto "Recibido" sigue al monto 1 (sin cambio falso) hasta que se capture otro
@@ -285,11 +287,15 @@ async function guardarComandaAbierta(): Promise<void> {
 
 async function confirmarCobroInmediato(): Promise<void> {
   if (pagoMetodo1.value === null) return
+  // Siempre dos decimales, para que el servidor no trunque distinto a lo validado aquí
+  const monto1 = centavosAPesos(pesosACentavos(pagoMonto1.value))
+  const recibido1 =
+    String(pagoRecibido1.value) === '' ? monto1 : centavosAPesos(pesosACentavos(pagoRecibido1.value))
   const pagos: PagoInput[] = [
     {
       metodo_pago_id: pagoMetodo1.value,
-      monto_mxn: pagoMonto1.value,
-      monto_recibido_mxn: pagoRecibido1.value || pagoMonto1.value,
+      monto_mxn: monto1,
+      monto_recibido_mxn: recibido1,
       referencia: pagoRef1.value.trim() || undefined,
     },
   ]
@@ -807,6 +813,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
             <input v-model="pagoRef2" type="text" placeholder="Referencia pago 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           </template>
         </div>
+
+        <p v-if="montoInvalido" role="status" class="text-xs text-amber-300">
+          Los montos deben sumar el total; el cambio va en "Recibido" (no menor al monto).
+        </p>
 
         <div class="flex justify-end gap-2">
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
