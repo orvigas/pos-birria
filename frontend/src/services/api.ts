@@ -8,7 +8,12 @@ export interface ApiRequestOptions {
   terminalId?: number | null
   ifNoneMatch?: string | null
   idempotencyKey?: string | null
+  /** Aborta la petición pasado este tiempo. Sin valor, espera lo que decida el navegador. */
+  timeoutMs?: number
 }
+
+/** Límite para las escrituras de dinero: cobrar, crear y sincronizar órdenes. */
+export const TIMEOUT_COBRO_MS = 10_000
 
 export interface ProblemDetails {
   type?: string
@@ -77,6 +82,14 @@ export class ApiError extends Error {
   }
 }
 
+/** Es un TypeError, como el fallo de red de fetch: el servidor pudo o no haber recibido la petición. */
+export class ApiTimeoutError extends TypeError {
+  constructor() {
+    super('El servidor tardó demasiado en responder.')
+    this.name = 'ApiTimeoutError'
+  }
+}
+
 export function buildHeaders(options: ApiRequestOptions): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -109,6 +122,24 @@ export async function apiFetchConditional<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ConditionalApiResponse<T>> {
+  if (!options.timeoutMs) return enviar<T>(path, options)
+
+  const control = new AbortController()
+  const reloj = setTimeout(() => control.abort(), options.timeoutMs)
+  try {
+    return await enviar<T>(path, options, control.signal)
+  } catch (err) {
+    throw control.signal.aborted ? new ApiTimeoutError() : err
+  } finally {
+    clearTimeout(reloj)
+  }
+}
+
+async function enviar<T>(
+  path: string,
+  options: ApiRequestOptions,
+  signal?: AbortSignal,
+): Promise<ConditionalApiResponse<T>> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: options.method ?? 'GET',
     headers: buildHeaders(options),
@@ -118,6 +149,7 @@ export async function apiFetchConditional<T>(
         : options.body instanceof FormData
           ? options.body
           : JSON.stringify(options.body),
+    signal,
   })
 
   const etag = response.headers.get('ETag')
@@ -131,6 +163,8 @@ export async function apiFetchConditional<T>(
   }
 
   const parsed = (await response.json().catch(() => null)) as ProblemDetails | T | null
+  // El catch anterior no debe convertir un cuerpo cortado por tiempo en una respuesta vacía
+  if (signal?.aborted) throw new ApiTimeoutError()
 
   if (!response.ok) {
     const problem = parsed as ProblemDetails | null

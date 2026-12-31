@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export interface HealthResponse {
   status: 'ok' | 'degraded'
@@ -18,6 +18,16 @@ export const useSystemStore = defineStore('system', () => {
   const errorMessage = ref<string | null>(null)
 
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://api.pos-birria.localhost/api/v1'
+
+  /** Modales de cobro abiertos: mientras haya uno, la app no se recarga sola. */
+  const cobros = ref(new Set<string>())
+  const cobroAbierto = computed(() => cobros.value.size > 0)
+  const actualizacionPendiente = ref(false)
+
+  function marcarCobro(origen: string, abierto: boolean) {
+    if (abierto) cobros.value.add(origen)
+    else cobros.value.delete(origen)
+  }
 
   function syncOnlineState() {
     isOnline.value = navigator.onLine
@@ -49,6 +59,9 @@ export const useSystemStore = defineStore('system', () => {
     errorMessage,
     apiBaseUrl,
     syncOnlineState,
+    cobroAbierto,
+    actualizacionPendiente,
+    marcarCobro,
     checkHealth,
   }
 })

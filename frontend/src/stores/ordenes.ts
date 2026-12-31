@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { posDb, type PendingSaleRecord } from '../db/dexie'
-import { ApiError, apiFetch, apiFetchConditional } from '../services/api'
+import { aDatosPlanos, posDb, type PendingSaleRecord } from '../db/dexie'
+import { ApiTimeoutError, TIMEOUT_COBRO_MS, ApiError, apiFetch, apiFetchConditional } from '../services/api'
 import { validarCuponPos, type CuponValidado } from '../services/marketing'
 import type { TicketOrden } from '../services/printer'
 import { useAuthStore } from './auth'
@@ -161,6 +161,7 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 }
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
+const BORRADOR_KEY = 'actual'
 const SIN_CONEXION_AUTORIZACION = 'El precio libre y los descuentos requieren conexión para autorizarse.'
 const NO_GUARDADA =
   'No se pudo guardar la venta en este equipo. El carrito se conserva; inténtalo de nuevo.'
@@ -230,6 +231,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       }
     }
     await cargarPendientes()
+    await restaurarBorrador()
   }
 
   async function cargarPendientes(): Promise<void> {
@@ -251,6 +253,104 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     if (intentoIncierto === null) carritoUuid = null
     else intentoIncierto = ''
   }
+
+  // Borrador: la venta en curso se copia a IndexedDB para sobrevivir a una recarga.
+  let duenoId: number | null = null
+  let turnoBorrador: number | null = null
+  let hayBorrador = false
+  let escritura: Promise<unknown> = Promise.resolve()
+
+  /** Guarda (o borra) el borrador según el estado actual; las escrituras van en orden. */
+  function persistirBorrador(): Promise<unknown> {
+    if (carrito.value.length === 0 && intentoIncierto === null) {
+      duenoId = null
+      turnoBorrador = null
+      if (!hayBorrador) return escritura
+      hayBorrador = false
+      escritura = escritura.then(() => posDb.cart_draft.delete(BORRADOR_KEY)).catch(() => undefined)
+      return escritura
+    }
+    hayBorrador = true
+    duenoId = auth.usuario?.id ?? duenoId
+    turnoBorrador = useCajaStore().turnoActivo?.id ?? turnoBorrador
+    const registro = aDatosPlanos({
+      key: BORRADOR_KEY,
+      usuarioId: duenoId,
+      turnoId: turnoBorrador,
+      carrito: carrito.value,
+      canalVentaId: canalVentaId.value,
+      mesaId: mesaId.value,
+      referenciaCliente: referenciaCliente.value,
+      descuentoMxn: descuentoMxn.value,
+      notas: notas.value,
+      cuponCodigo: cuponCodigo.value,
+      cupon: cuponAplicado.value,
+      clientUuid: carritoUuid,
+      intentoIncierto,
+    })
+    escritura = escritura.then(() => posDb.cart_draft.put(registro)).catch(() => undefined)
+    return escritura
+  }
+
+  function descartarVenta(): void {
+    intentoIncierto = null
+    carritoUuid = null
+    limpiarCarrito()
+    void persistirBorrador()
+  }
+
+  async function restaurarBorrador(): Promise<void> {
+    const enCurso = () => carrito.value.length > 0 || intentoIncierto !== null
+    if (enCurso() || !auth.usuario) return
+    const borrador = await posDb.cart_draft.get(BORRADOR_KEY).catch(() => undefined)
+    if (!borrador || enCurso()) return
+
+    const turno = useCajaStore().turnoVerificado
+    const turnoCerrado = turno !== undefined && borrador.turnoId !== null && borrador.turnoId !== turno
+    if (borrador.usuarioId !== auth.usuario?.id || turnoCerrado) {
+      await posDb.cart_draft.delete(BORRADOR_KEY).catch(() => undefined)
+      return
+    }
+
+    hayBorrador = true
+    duenoId = borrador.usuarioId
+    turnoBorrador = borrador.turnoId
+    carritoUuid = borrador.clientUuid
+    intentoIncierto = borrador.intentoIncierto
+    carrito.value = borrador.carrito as CartItem[]
+    canalVentaId.value = borrador.canalVentaId
+    mesaId.value = borrador.mesaId
+    referenciaCliente.value = borrador.referenciaCliente
+    descuentoMxn.value = borrador.descuentoMxn
+    notas.value = borrador.notas
+    cuponCodigo.value = borrador.cuponCodigo
+    cuponAplicado.value = borrador.cupon as CuponValidado | null
+
+    if (cuponAplicado.value && navigator.onLine) {
+      // aplicarCupon deja el motivo en cuponError si ya no es válido
+      await aplicarCupon(borrador.cuponCodigo).catch(() => undefined)
+    }
+  }
+
+  watch(
+    [carrito, canalVentaId, mesaId, referenciaCliente, descuentoMxn, notas, cuponAplicado],
+    () => void persistirBorrador(),
+    { deep: true },
+  )
+
+  watch(
+    () => useCajaStore().turnoVerificado,
+    (turno) => {
+      if (turno !== undefined && turnoBorrador !== null && turno !== turnoBorrador) descartarVenta()
+    },
+  )
+
+  watch(
+    () => auth.usuario?.id,
+    (id) => {
+      if (id !== undefined && duenoId !== null && id !== duenoId) descartarVenta()
+    },
+  )
 
   // El PIN de supervisor no sobrevive a un cierre de sesión ni a un cambio de usuario.
   watch(
@@ -421,6 +521,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     // Copia plana: la misma que viaja a la API y la única que IndexedDB puede clonar
     const payload = { client_uuid: clientUuid, ...(JSON.parse(contenido) as typeof venta) }
     let enviado = false
+    // El client_uuid debe estar en disco antes de que la venta pueda llegar al servidor
+    await persistirBorrador()
 
     try {
       if (!navigator.onLine) {
@@ -435,6 +537,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
         idempotencyKey: clientUuid,
+        timeoutMs: TIMEOUT_COBRO_MS,
         body: pin ? { ...payload, pin_autorizacion: pin } : payload,
       })
       ultimaOrden.value = res.data
@@ -448,11 +551,14 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     } catch (err) {
     // Si es fallo de red / offline, encolar en Dexie pending_sales (solo sin cupón)
       const sinRed = err instanceof TypeError || !navigator.onLine
-      if (enviado && esResultadoIncierto(err)) intentoIncierto = contenido
+      if (enviado && esResultadoIncierto(err)) {
+        intentoIncierto = contenido
+        await persistirBorrador()
+      }
       // Una venta que necesita supervisor no se encola: el PIN no puede guardarse.
       if (sinRed && conAutorizacion) {
-        const mensaje =
-          intentoIncierto === null ? SIN_CONEXION_AUTORIZACION : `${SIN_CONEXION_AUTORIZACION} ${INTENTO_INCIERTO}`
+        const causa = err instanceof ApiTimeoutError ? err.message : SIN_CONEXION_AUTORIZACION
+        const mensaje = intentoIncierto === null ? causa : `${causa} ${INTENTO_INCIERTO}`
         error.value = mensaje
         throw new Error(mensaje)
       }
@@ -482,6 +588,11 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         limpiarCarrito()
         return { encoladaOffline: true, orden: null }
       }
+      if (err instanceof ApiTimeoutError) {
+        // Solo llega aquí una venta con cupón, que no puede encolarse
+        error.value = `${err.message} ${INTENTO_INCIERTO}`
+        throw new Error(error.value)
+      }
       error.value = err instanceof Error ? err.message : 'No se pudo registrar la orden.'
       throw err
     } finally {
@@ -504,6 +615,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
             token: auth.token,
             terminalId: auth.terminal?.id ?? null,
             idempotencyKey: item.clientUuid,
+            timeoutMs: TIMEOUT_COBRO_MS,
             body: item.payload,
           })
           await posDb.pending_sales.delete(item.clientUuid)
@@ -587,6 +699,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     return apiFetch<{ data: OrdenDetalle[]; meta?: { last_page: number } }>(`/pos/ordenes${qs}`, {
       token: auth.token,
       terminalId: auth.terminal?.id ?? null,
+      timeoutMs: TIMEOUT_COBRO_MS,
     })
   }
 
@@ -634,12 +747,19 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
         body: { pagos },
+        timeoutMs: TIMEOUT_COBRO_MS,
       })
       ultimaOrden.value = res.data
       ordenes.value = ordenes.value.map((o) => (o.id === res.data.id ? res.data : o))
       void useCajaStore().cargarTurnoActivo()
       return res.data
     } catch (err) {
+      if (err instanceof ApiTimeoutError) {
+        // El cobro pudo haber entrado: se muestra el estado real antes de dejar reintentar
+        await cargarOrdenes(useCajaStore().turnoActivo?.id)
+        error.value = `${err.message} Revisa el estado de la orden antes de cobrar de nuevo.`
+        throw new Error(error.value)
+      }
       error.value = err instanceof Error ? err.message : 'Error al cobrar la orden.'
       throw err
     } finally {
@@ -798,6 +918,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     limpiarCarrito,
     aplicarCupon,
     quitarCupon,
+    restaurarBorrador,
     enviarOrden,
     sincronizarPendientes,
     descartarPendiente,
