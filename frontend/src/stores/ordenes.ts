@@ -157,11 +157,18 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
 const SIN_CONEXION_AUTORIZACION = 'El precio libre y los descuentos requieren conexión para autorizarse.'
+const INTENTO_INCIERTO =
+  'El intento anterior pudo haberse registrado. Revisa Órdenes antes de cobrar de nuevo.'
 
 /** 4xx que no va a cambiar reintentando: sesión, timeout y límite de peticiones quedan fuera. */
 function esRechazoDefinitivo(err: unknown): boolean {
   if (!(err instanceof ApiError) || err.errorCode === 'TURNO_NO_ABIERTO') return false // se sincroniza al abrir turno
   return err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
+}
+
+/** Sin una respuesta definitiva el servidor pudo haber guardado la venta. */
+function esResultadoIncierto(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status >= 500 || err.status === 408
 }
 
 export const useOrdenesStore = defineStore('ordenes', () => {
@@ -188,6 +195,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   const pinAutorizacion = ref('')
   /** Se conserva mientras dure el carrito para que un reintento no duplique la venta. */
   let carritoUuid: string | null = null
+  /** Contenido (sin PIN) del intento que pudo registrarse y cuyo client_uuid sigue en uso. */
+  let intentoIncierto: string | null = null
 
   const ordenes = ref<OrdenDetalle[]>([])
   const pendientes = ref<PendingSaleRecord[]>([])
@@ -223,7 +232,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
   function olvidarIntento(): void {
     pinAutorizacion.value = ''
-    carritoUuid = null
+    // Vaciar y rearmar el carrito no debe saltarse el aviso de un intento incierto.
+    if (intentoIncierto === null) carritoUuid = null
   }
 
   async function sincronizarCatalogosPos(): Promise<void> {
@@ -347,13 +357,11 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
     loading.value = true
     error.value = null
-    const clientUuid = (carritoUuid ??= crypto.randomUUID())
     const conAutorizacion = requiereAutorizacion.value
     const pin = conAutorizacion ? pinAutorizacion.value : ''
     const { totalCentavos } = totalesCarrito.value
 
-    const payload = {
-      client_uuid: clientUuid,
+    const venta = {
       canal_venta_id: canalVentaId.value,
       mesa_id: canalActual.value?.requiere_mesa ? mesaId.value : null,
       referencia_cliente: referenciaCliente.value.trim() || null,
@@ -372,6 +380,20 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       })),
       ...(pagos && pagos.length > 0 ? { pagos } : {}),
     }
+    const contenido = JSON.stringify(venta)
+
+    if (intentoIncierto !== null && intentoIncierto !== contenido) {
+      await cargarOrdenes(useCajaStore().turnoActivo?.id)
+      intentoIncierto = null
+      carritoUuid = null
+      loading.value = false
+      error.value = INTENTO_INCIERTO
+      throw new Error(INTENTO_INCIERTO)
+    }
+
+    const clientUuid = (carritoUuid ??= crypto.randomUUID())
+    const payload = { client_uuid: clientUuid, ...venta }
+    let enviado = false
 
     try {
       if (!navigator.onLine) {
@@ -380,6 +402,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         }
         throw new TypeError('Offline')
       }
+      enviado = true
       const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
         method: 'POST',
         token: auth.token,
@@ -389,6 +412,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       })
       ultimaOrden.value = res.data
       ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
+      intentoIncierto = null
       limpiarCarrito()
       if (pagos && pagos.length > 0) {
         void useCajaStore().cargarTurnoActivo()
@@ -397,6 +421,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     } catch (err) {
     // Si es fallo de red / offline, encolar en Dexie pending_sales (solo sin cupón)
       const sinRed = err instanceof TypeError || !navigator.onLine
+      if (enviado && esResultadoIncierto(err)) intentoIncierto = contenido
       // Una venta que necesita supervisor no se encola: el PIN no puede guardarse.
       if (sinRed && conAutorizacion) {
         error.value = SIN_CONEXION_AUTORIZACION
@@ -412,6 +437,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         }
         await posDb.pending_sales.put(record)
         pendientes.value = await posDb.pending_sales.toArray()
+        intentoIncierto = null
         limpiarCarrito()
         return { encoladaOffline: true, orden: null }
       }

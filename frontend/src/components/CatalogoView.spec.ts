@@ -307,6 +307,14 @@ describe('CatalogoView — pago mixto', () => {
     expect(pagos[1]!.monto_mxn).toBe('50.00')
   })
 
+  it('muestra el error del cobro dentro del modal, que tapa el resto de la pantalla', async () => {
+    const { wrapper } = await abrirCobroMixto()
+    useOrdenesStore().error = 'Revisa Órdenes antes de cobrar de nuevo.'
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('[data-testid="error-cobro"]').text()).toContain('Revisa Órdenes')
+  })
+
   it('con "Recibido" vacío envía el monto aplicado como recibido', async () => {
     const { wrapper, enviarSpy, confirmar } = await abrirCobroMixto()
     await wrapper.find('input[type="checkbox"]').setValue(false)

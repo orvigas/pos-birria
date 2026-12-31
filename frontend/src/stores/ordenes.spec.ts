@@ -651,21 +651,104 @@ describe('PIN para precio libre y descuento manual (TKT-060)', () => {
     expect(cuerpos(fetchSpy)[2]!.client_uuid).not.toBe(primero!.client_uuid)
   })
 
-  it('vaciar el carrito ítem por ítem olvida el PIN y el client_uuid', async () => {
+  const lista = () => new Response(JSON.stringify({ data: [{ id: 7, folio: 'ORD-7' }] }), { status: 200 })
+  const rechazo = (status: number) => new Response(JSON.stringify({ detail: 'rechazo' }), { status })
+
+  it.each([
+    ['fallo de red', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['HTTP 500', () => Promise.resolve(rechazo(500))],
+    ['HTTP 408', () => Promise.resolve(rechazo(408))],
+  ])('tras %s, si el carrito cambia avisa sin enviar, refresca Órdenes y solo el siguiente intento estrena client_uuid', async (_caso, fallo) => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '4321'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(fallo)
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    store.agregarAlCarrito(normal)
+    fetchSpy.mockResolvedValueOnce(lista())
+    await expect(store.enviarOrden()).rejects.toThrow('pudo haberse registrado')
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(String(fetchSpy.mock.calls[1]![0])).toContain('/pos/ordenes?')
+    expect((fetchSpy.mock.calls[1]![1] as RequestInit).method ?? 'GET').toBe('GET')
+    expect(store.ordenes).toHaveLength(1)
+    expect(store.error).toContain('Revisa Órdenes antes de cobrar de nuevo')
+    expect(store.loading).toBe(false)
+    expect(store.carrito).toHaveLength(2)
+    expect(queue.size).toBe(0)
+
+    fetchSpy.mockResolvedValueOnce(creada())
+    await store.enviarOrden()
+    const envios = fetchSpy.mock.calls.filter((c) => (c[1] as RequestInit).method === 'POST')
+    const [primero, segundo] = envios.map((c) => JSON.parse(String((c[1] as RequestInit).body)))
+    expect(segundo.client_uuid).not.toBe(primero.client_uuid)
+  })
+
+  it('cambiar la forma de pago también cuenta como contenido distinto', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    fetchSpy.mockResolvedValueOnce(lista())
+    await expect(store.enviarOrden([{ metodo_pago_id: 1, monto_mxn: '30.00' }])).rejects.toThrow('pudo haberse registrado')
+  })
+
+  it('corregir solo el PIN no cambia el contenido y conserva el client_uuid', async () => {
     const store = preparar()
     store.agregarAlCarrito(especial)
     store.pinAutorizacion = '4321'
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
     await expect(store.enviarOrden()).rejects.toThrow()
 
-    store.actualizarCantidad(store.carrito[0]!.uid, -1)
-    expect(store.pinAutorizacion).toBe('')
-
-    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '9999'
     fetchSpy.mockResolvedValueOnce(creada())
     await store.enviarOrden()
     const [primero, segundo] = cuerpos(fetchSpy)
-    expect(segundo!.client_uuid).not.toBe(primero!.client_uuid)
+    expect(segundo!.client_uuid).toBe(primero!.client_uuid)
+  })
+
+  it.each([
+    ['ítem por ítem', (s: ReturnType<typeof useOrdenesStore>) => s.actualizarCantidad(s.carrito[0]!.uid, -1)],
+    ['con Vaciar', (s: ReturnType<typeof useOrdenesStore>) => s.limpiarCarrito()],
+  ])('vaciar el carrito %s tras un intento incierto borra el PIN pero no olvida el intento', async (_caso, vaciar) => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '4321'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    vaciar(store)
+    expect(store.pinAutorizacion).toBe('')
+
+    store.agregarAlCarrito(normal)
+    fetchSpy.mockResolvedValueOnce(lista())
+    await expect(store.enviarOrden()).rejects.toThrow('pudo haberse registrado')
+  })
+
+  it('un rechazo definitivo no registró nada: se puede cambiar el carrito y reintentar sin aviso', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    store.pinAutorizacion = '0000'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(rechazo(403))
+    await expect(store.enviarOrden()).rejects.toThrow('rechazo')
+
+    store.agregarAlCarrito(normal)
+    fetchSpy.mockResolvedValueOnce(creada())
+    await expect(store.enviarOrden()).resolves.toMatchObject({ encoladaOffline: false })
+  })
+
+  it('un intento que no salió por falta de red no deja nada pendiente', async () => {
+    const store = preparar()
+    store.agregarAlCarrito(especial)
+    sinConexion()
+    await expect(store.enviarOrden()).rejects.toThrow()
+
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
+    store.agregarAlCarrito(normal)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(creada())
+    await expect(store.enviarOrden()).resolves.toMatchObject({ encoladaOffline: false })
   })
 
   it('quien puede cancelar no necesita PIN: no lo envía y sin red sí encola', async () => {

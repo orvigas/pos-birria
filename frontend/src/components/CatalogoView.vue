@@ -837,6 +837,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
           Los montos deben sumar el total; el cambio va en "Recibido" (no menor al monto).
         </p>
 
+        <p v-if="ordenes.error" role="alert" data-testid="error-cobro" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
+          {{ ordenes.error }}
+        </p>
+
         <div class="flex justify-end gap-2">
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
