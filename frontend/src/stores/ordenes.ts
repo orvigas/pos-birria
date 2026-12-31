@@ -161,6 +161,7 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 }
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
+const REINTENTO_COLA_MS = 30_000
 const BORRADOR_KEY = 'actual'
 const SIN_CONEXION_AUTORIZACION = 'El precio libre y los descuentos requieren conexión para autorizarse.'
 const NO_GUARDADA =
@@ -600,14 +601,61 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
-  async function sincronizarPendientes(): Promise<number> {
+  // Envío automático: reintenta la cola sin intervención mientras haya algo que pueda entrar.
+  let temporizadorCola: ReturnType<typeof setTimeout> | null = null
+  const sesionVencida = ref(false)
+
+  /** Las rechazadas esperan una decisión y sin permiso la API las marcaría rechazadas. */
+  function esEnviableSola(item: PendingSaleRecord): boolean {
+    if (item.rechazada || !auth.hasPermission('pos.ordenes.crear')) return false
+    const { pagos } = item.payload as { pagos?: unknown[] }
+    return !pagos?.length || auth.hasPermission('pos.ordenes.cobrar')
+  }
+
+  const hayColaEnviable = computed(
+    () => !!auth.token && !sesionVencida.value && pendientes.value.some(esEnviableSola),
+  )
+
+  function programarEnvio(): void {
+    if (temporizadorCola !== null || !hayColaEnviable.value) return
+    temporizadorCola = setTimeout(() => {
+      temporizadorCola = null
+      void enviarCola(esEnviableSola).finally(programarEnvio)
+    }, REINTENTO_COLA_MS)
+  }
+
+  watch(hayColaEnviable, (hay) => {
+    if (hay) return programarEnvio()
+    if (temporizadorCola !== null) clearTimeout(temporizadorCola)
+    temporizadorCola = null
+  })
+  watch(
+    () => auth.token,
+    () => {
+      sesionVencida.value = false
+    },
+  )
+
+  async function sincronizarAutomatico(): Promise<void> {
+    await cargarPendientes().catch(() => undefined)
+    if (hayColaEnviable.value) await enviarCola(esEnviableSola)
+    programarEnvio()
+  }
+
+  /** Envío manual: incluye las rechazadas, que un supervisor puede autorizar. */
+  function sincronizarPendientes(): Promise<number> {
+    return enviarCola(() => true)
+  }
+
+  async function enviarCola(incluir: (item: PendingSaleRecord) => boolean): Promise<number> {
     if (syncing.value || !navigator.onLine) return 0
     syncing.value = true
     let sincronizadas = 0
+    let huboCobro = false
 
     try {
       const cola = await posDb.pending_sales.toArray()
-      for (const item of cola) {
+      for (const item of cola.filter(incluir)) {
         try {
           if (!(await posDb.pending_sales.get(item.clientUuid))) continue
           const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
@@ -621,7 +669,9 @@ export const useOrdenesStore = defineStore('ordenes', () => {
           await posDb.pending_sales.delete(item.clientUuid)
           ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
           sincronizadas++
+          huboCobro ||= !!(item.payload as { pagos?: unknown[] }).pagos?.length
         } catch (err) {
+          if (err instanceof ApiError && err.status === 401) sesionVencida.value = true
           await posDb.pending_sales.update(item.clientUuid, {
             attempts: item.attempts + 1,
             lastError: err instanceof Error ? err.message : 'Error de sincronización',
@@ -631,6 +681,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         }
       }
       pendientes.value = await posDb.pending_sales.toArray()
+      if (huboCobro) void useCajaStore().cargarTurnoActivo()
       return sincronizadas
     } finally {
       syncing.value = false
@@ -921,6 +972,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     restaurarBorrador,
     enviarOrden,
     sincronizarPendientes,
+    sincronizarAutomatico,
     descartarPendiente,
     cargarOrdenes,
     registrarPagos,
