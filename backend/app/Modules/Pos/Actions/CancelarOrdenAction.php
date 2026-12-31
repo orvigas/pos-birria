@@ -17,6 +17,7 @@ use App\Modules\Pos\Models\OutboxEvent;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
+use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,7 @@ final readonly class CancelarOrdenAction
         private VerificarPinAutorizacionAction $verificarPin,
         private AuditContextResolver $contextResolver,
         private CuponService $cuponService,
+        private WhatsAppSessionRepository $sessionRepository,
     ) {}
 
     public function execute(
@@ -42,7 +44,7 @@ final readonly class CancelarOrdenAction
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'El autorizador no tiene permiso para cancelar órdenes.');
         }
 
-        return DB::transaction(function () use ($solicitante, $autorizador, $orden, $motivoId, $reingresaStock, $detalle): Orden {
+        $cancelada = DB::transaction(function () use ($solicitante, $autorizador, $orden, $motivoId, $reingresaStock, $detalle): Orden {
             /** @var Orden $lockedOrden */
             $lockedOrden = Orden::query()
                 ->with(['estado', 'items.componentes', 'turnoCaja'])
@@ -130,5 +132,12 @@ final readonly class CancelarOrdenAction
 
             return $ordenActualizada;
         });
+
+        $waId = $cancelada->contactoWhatsapp()->value('wa_id');
+        if (is_string($waId) && $waId !== '') {
+            $this->sessionRepository->clearSiPerteneceAOrden($waId, $cancelada->id);
+        }
+
+        return $cancelada;
     }
 }

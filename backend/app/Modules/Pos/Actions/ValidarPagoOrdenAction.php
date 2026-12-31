@@ -15,6 +15,7 @@ use App\Modules\Pos\Services\TiempoEsperaService;
 use App\Modules\Pos\Support\PosAlertVersion;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Jobs\NotificarWhatsAppOrdenJob;
+use App\Modules\WhatsApp\Repositories\WhatsAppSessionRepository;
 use App\Support\Exceptions\DomainProblemException;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,7 @@ final readonly class ValidarPagoOrdenAction
         private TiempoEsperaService $tiempoEspera,
         private ConfiguracionService $configuracion,
         private AuditContextResolver $contextResolver,
+        private WhatsAppSessionRepository $sessionRepository,
     ) {}
 
     public function execute(
@@ -159,6 +161,10 @@ final readonly class ValidarPagoOrdenAction
         });
 
         PosAlertVersion::bump($result['orden']->turno_caja_id);
+
+        if ($result['wa_id'] !== null && $result['wa_id'] !== '') {
+            $this->sessionRepository->clearSiPerteneceAOrden($result['wa_id'], $result['orden']->id);
+        }
 
         if ($result['wa_id'] !== null && $result['mensaje'] !== null) {
             NotificarWhatsAppOrdenJob::dispatch($result['wa_id'], $result['mensaje'])->onQueue('whatsapp');
