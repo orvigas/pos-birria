@@ -7,9 +7,17 @@ namespace Tests\Feature;
 use App\Modules\Auditoria\Models\AuditLog;
 use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Finanzas\Models\Gasto;
+use App\Modules\Finanzas\Models\GastoCategoria;
+use App\Modules\Finanzas\Models\GastoTipo;
+use App\Modules\Finanzas\Models\Periodicidad;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
+use App\Modules\Pos\Models\CajaMovimiento;
 use App\Modules\Pos\Models\CanalVenta;
+use App\Modules\Pos\Models\EstadoOrden;
+use App\Modules\Pos\Models\MetodoPago;
 use App\Modules\Pos\Models\Orden;
+use App\Modules\Pos\Models\OrdenPago;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
@@ -157,6 +165,109 @@ class Tkt060ControlesCajaTest extends TestCase
             ->assertJsonPath('error_code', 'TURNO_NO_ABIERTO');
 
         $this->assertSame(0, AuditLog::query()->where('accion', 'verificar_pin')->count());
+    }
+
+    public function test_retiro_igual_al_efectivo_esperado_se_permite_y_un_centavo_mas_no(): void
+    {
+        // 500.00 de fondo + 100.00 de venta en efectivo; la propina de 20.00 no cuenta.
+        OrdenPago::query()->create([
+            'orden_id' => $this->ordenEnEstado('COBRADA')->id,
+            'metodo_pago_id' => MetodoPago::query()->where('codigo', 'EFECTIVO')->firstOrFail()->id,
+            'monto_mxn' => '100.00',
+            'monto_recibido_mxn' => '120.00',
+            'propina_mxn' => '20.00',
+            'usuario_id' => $this->cajero->id,
+        ]);
+
+        $response = $this->retirar('600.01', [
+            'registrar_como_gasto' => true,
+            'gasto_categoria_id' => GastoCategoria::query()->firstOrFail()->id,
+            'gasto_tipo_id' => GastoTipo::query()->firstOrFail()->id,
+            'periodicidad_id' => Periodicidad::query()->firstOrFail()->id,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'SALDO_INSUFICIENTE');
+
+        $this->assertStringContainsString('$600.00', (string) $response->getContent());
+        $this->assertStringContainsString('propinas', (string) $response->getContent());
+        $this->assertSame(0, CajaMovimiento::query()->count());
+        $this->assertSame(0, Gasto::query()->count());
+
+        $this->retirar('600.00')->assertCreated();
+    }
+
+    public function test_una_entrada_no_esta_limitada_por_el_efectivo_esperado(): void
+    {
+        $this->retirar('900.00', ['tipo' => 'entrada'])->assertCreated();
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function ordenesQueImpidenCerrar(): array
+    {
+        return [
+            'abierta' => ['ABIERTA', false],
+            'en cocina' => ['EN_COCINA', false],
+            'abierta, cierre anticipado' => ['ABIERTA', true],
+            'en cocina, cierre anticipado' => ['EN_COCINA', true],
+        ];
+    }
+
+    #[DataProvider('ordenesQueImpidenCerrar')]
+    public function test_no_se_cierra_el_turno_con_ordenes_sin_terminar(string $estado, bool $anticipado): void
+    {
+        $this->ordenEnEstado($estado);
+
+        $this->cerrar(['cierre_anticipado' => $anticipado])
+            ->assertStatus(409)
+            ->assertJsonPath('error_code', 'ORDENES_ABIERTAS');
+
+        $this->assertSame(EstadoTurnoCaja::Abierto, TurnoCaja::query()->sole()->estado);
+    }
+
+    public function test_ordenes_pendientes_de_pago_cobradas_o_canceladas_no_impiden_cerrar(): void
+    {
+        $this->ordenEnEstado('PENDIENTE_PAGO');
+        $this->ordenEnEstado('COBRADA');
+        $this->ordenEnEstado('CANCELADA');
+
+        $this->cerrar()->assertOk();
+    }
+
+    private function ordenEnEstado(string $codigo): Orden
+    {
+        return Orden::query()->create([
+            'client_uuid' => (string) Str::uuid(),
+            'folio' => 'T60-'.Str::random(8),
+            'turno_caja_id' => TurnoCaja::query()->sole()->id,
+            'canal_venta_id' => CanalVenta::query()->where('codigo', 'PARA_LLEVAR')->firstOrFail()->id,
+            'estado_id' => EstadoOrden::query()->where('codigo', $codigo)->firstOrFail()->id,
+            'usuario_id' => $this->cajero->id,
+            'subtotal_mxn' => '100.00',
+            'descuento_mxn' => '0.00',
+            'total_mxn' => '100.00',
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function retirar(string $monto, array $extra = []): TestResponse
+    {
+        return $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/caja/turnos/'.TurnoCaja::query()->sole()->id.'/movimientos', [
+                'tipo' => 'retiro',
+                'concepto' => 'Retiro de prueba',
+                'monto_mxn' => $monto,
+                ...$extra,
+            ]);
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function cerrar(array $extra = []): TestResponse
+    {
+        return $this->actingAs($this->gerente, 'sanctum')
+            ->postJson('/api/v1/caja/turnos/'.TurnoCaja::query()->sole()->id.'/cierre', [
+                'efectivo_contado_cierre_mxn' => '500.00',
+                ...$extra,
+            ]);
     }
 
     /** @param  array<string, mixed>  $payload */

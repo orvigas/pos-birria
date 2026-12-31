@@ -9,11 +9,13 @@ import {
   type MotivoCierreAnticipado,
   useCajaStore,
 } from '../stores/caja'
+import { useOrdenesStore } from '../stores/ordenes'
 import { useSystemStore } from '../stores/system'
 
 const auth = useAuthStore()
 const caja = useCajaStore()
 const system = useSystemStore()
+const ordenes = useOrdenesStore()
 const pendientesPagoWhatsapp = ref(0)
 
 // Form Abrir Turno
@@ -71,6 +73,8 @@ async function handleToggleRegistrarComoGasto() {
 }
 
 onMounted(async () => {
+  // Carga las ventas offline guardadas en este dispositivo: bloquean el cierre.
+  void ordenes.hidratarCatalogosPos()
   await Promise.all([caja.cargarHorarios(), caja.cargarTurnoActivo(), caja.cargarCatalogosGasto()])
   if (caja.turnoActivo) {
     await caja.cargarMovimientos(caja.turnoActivo.id)
@@ -134,6 +138,7 @@ async function handleMovimiento() {
 }
 
 async function handleCerrarTurno() {
+  if (ordenes.pendientesCount > 0) return
   const ok = await caja.cerrarTurno(
     efectivoContado.value,
     notasCierre.value,
@@ -433,6 +438,15 @@ async function handleCerrarTurno() {
             <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
             <span>Hay {{ pendientesPagoWhatsapp }} comprobante(s) de WhatsApp pendiente(s) de validar en este turno. Revísalo(s) en la pestaña Órdenes antes de cerrar caja.</span>
           </p>
+          <p
+            v-if="ordenes.pendientesCount > 0"
+            data-testid="cierre-bloqueado"
+            role="alert"
+            class="mt-3 flex items-start gap-2 rounded-xl border border-red-700/70 bg-red-950/60 px-3 py-2 text-xs font-semibold text-red-200"
+          >
+            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
+            <span>No puedes cerrar el turno: hay {{ ordenes.pendientesCount }} venta(s) sin sincronizar en este dispositivo. Ve a la pestaña Órdenes: se envían al recuperar la conexión y las rechazadas se descartan con PIN de supervisor.</span>
+          </p>
           <form class="mt-4 space-y-3" @submit.prevent="handleCerrarTurno">
             <input
               v-model="efectivoContado"
@@ -506,7 +520,7 @@ async function handleCerrarTurno() {
             </div>
             <button
               type="submit"
-              :disabled="caja.loading"
+              :disabled="caja.loading || ordenes.pendientesCount > 0"
               class="min-h-11 w-full rounded-xl border border-birria-ambar/50 bg-birria-guinda px-4 text-sm font-bold text-amber-100 hover:bg-birria-guinda-dark disabled:opacity-50 cursor-pointer"
             >
               {{ caja.loading ? 'Cerrando...' : 'Cerrar Turno' }}

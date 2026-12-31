@@ -26,6 +26,7 @@ final readonly class RegistrarMovimientoCajaAction
         private VerificarPinAutorizacionAction $verificarPin,
         private AuditContextResolver $contextResolver,
         private RegistrarGastoAction $registrarGasto,
+        private CalcularResumenTurnoAction $calcularResumen,
     ) {}
 
     public function execute(
@@ -84,6 +85,18 @@ final readonly class RegistrarMovimientoCajaAction
 
             if ($lockedTurno->estado !== EstadoTurnoCaja::Abierto) {
                 throw new DomainProblemException(409, 'TURNO_NO_ABIERTO', 'Solo se pueden registrar movimientos en un turno de caja abierto.');
+            }
+
+            // Con el turno bloqueado, para que dos retiros simultáneos no gasten el mismo saldo.
+            if ($tipo === TipoCajaMovimiento::Retiro) {
+                /** @var numeric-string $esperado */
+                $esperado = $this->calcularResumen->execute($lockedTurno)['efectivo_esperado_mxn'];
+                /** @var numeric-string $monto */
+                $monto = $montoMxn;
+
+                if (bccomp($monto, $esperado, 2) > 0) {
+                    throw new DomainProblemException(422, 'SALDO_INSUFICIENTE', "El retiro supera el efectivo esperado en caja (\${$esperado}). Las propinas en efectivo no cuentan para este saldo.");
+                }
             }
 
             $movimiento = CajaMovimiento::query()->create([
