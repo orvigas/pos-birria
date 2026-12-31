@@ -24,6 +24,7 @@ use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\OrdenItemComponente;
 use App\Modules\Pos\Models\OrdenItemModificador;
 use App\Modules\Pos\Models\TurnoCaja;
+use App\Modules\Seguridad\Actions\VerificarPinAutorizacionAction;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Support\Exceptions\DomainProblemException;
 use DateTimeInterface;
@@ -35,6 +36,7 @@ final readonly class CrearOrdenAction
         private RegistrarPagosOrdenAction $registrarPagos,
         private AuditContextResolver $contextResolver,
         private CuponService $cuponService,
+        private VerificarPinAutorizacionAction $verificarPin,
     ) {}
 
     /**
@@ -46,6 +48,7 @@ final readonly class CrearOrdenAction
      *     descuento_mxn?: ?string,
      *     cupon_codigo?: ?string,
      *     notas?: ?string,
+     *     pin_autorizacion?: ?string,
      *     estado_inicial_codigo?: 'ABIERTA'|'PENDIENTE_PAGO',
      *     estado_operativo?: string,
      *     expira_en?: DateTimeInterface|string|null,
@@ -61,9 +64,10 @@ final readonly class CrearOrdenAction
      *     }>,
      *     pagos?: list<array{metodo_pago_id: int, monto_mxn: string, monto_recibido_mxn?: ?string, propina_mxn?: ?string, referencia?: ?string}>
      * }  $data
+     * @param  bool  $exigirAutorizacion  Precio libre y descuento manual piden supervisor (ventas capturadas en el POS).
      * @return array{orden: Orden, created: bool}
      */
-    public function execute(Usuario $usuario, int $terminalId, array $data): array
+    public function execute(Usuario $usuario, int $terminalId, array $data, bool $exigirAutorizacion = false): array
     {
         if (! $usuario->can('pos.ordenes.crear')) {
             throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'No tienes permiso para crear órdenes.');
@@ -77,36 +81,29 @@ final readonly class CrearOrdenAction
         // Idempotencia estricta por client_uuid antes de abrir transacción
         $existente = Orden::query()
             ->where('client_uuid', $data['client_uuid'])
-            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo'])
+            ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo'])
             ->first();
 
         if ($existente !== null) {
             return ['orden' => $existente, 'created' => false];
         }
 
-        return DB::transaction(function () use ($usuario, $terminalId, $data, $tienePagos): array {
+        // Fuera de la transacción: los intentos de PIN deben quedar auditados aunque la orden falle.
+        $autorizador = $exigirAutorizacion ? $this->autorizador($usuario, $terminalId, $data) : null;
+
+        return DB::transaction(function () use ($usuario, $terminalId, $data, $tienePagos, $autorizador): array {
             $existenteTx = Orden::query()
                 ->where('client_uuid', $data['client_uuid'])
-                ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo'])
+                ->with(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo'])
                 ->first();
 
             if ($existenteTx !== null) {
                 return ['orden' => $existenteTx, 'created' => false];
             }
 
-            /** @var ?TurnoCaja $turno */
-            $turno = TurnoCaja::query()
-                ->where('terminal_id', $terminalId)
-                ->where('estado', EstadoTurnoCaja::Abierto)
-                ->first();
-
-            if ($turno === null) {
-                throw new DomainProblemException(
-                    409,
-                    'TURNO_NO_ABIERTO',
-                    'Debes abrir un turno de caja en esta terminal antes de registrar órdenes.',
-                );
-            }
+            // FOR SHARE: el cierre (FOR UPDATE) espera a esta orden y la cuenta, o esta orden
+            // espera al cierre y ya no encuentra el turno abierto. Debe ser el primer bloqueo.
+            $turno = $this->turnoAbierto($terminalId, bloquear: true);
 
             /** @var ?CanalVenta $canal */
             $canal = CanalVenta::query()->where('activo', true)->find($data['canal_venta_id']);
@@ -445,6 +442,7 @@ final readonly class CrearOrdenAction
                     'client_uuid' => $orden->client_uuid,
                     'total_mxn' => $totalOrden,
                     'items_count' => count($data['items']),
+                    ...($autorizador === null ? [] : ['autorizado_por_id' => $autorizador->id]),
                 ],
                 'ip_address' => $ctx['ip_address'],
                 'user_agent' => $ctx['user_agent'],
@@ -458,5 +456,75 @@ final readonly class CrearOrdenAction
 
             return ['orden' => $orden, 'created' => true];
         });
+    }
+
+    private function turnoAbierto(int $terminalId, bool $bloquear = false): TurnoCaja
+    {
+        /** @var ?TurnoCaja $turno */
+        $turno = TurnoCaja::query()
+            ->where('terminal_id', $terminalId)
+            ->where('estado', EstadoTurnoCaja::Abierto)
+            ->when($bloquear, static fn ($q) => $q->sharedLock())
+            ->first();
+
+        return $turno ?? throw new DomainProblemException(
+            409,
+            'TURNO_NO_ABIERTO',
+            'Debes abrir un turno de caja en esta terminal antes de registrar órdenes.',
+        );
+    }
+
+    /**
+     * Quién autoriza la orden, o null si no lleva precio libre ni descuento manual.
+     *
+     * @param  array{
+     *     items: list<array{producto_id: int, precio_unitario_custom_mxn?: ?string}>,
+     *     descuento_mxn?: ?string,
+     *     cupon_codigo?: ?string,
+     *     pin_autorizacion?: ?string
+     * }  $data
+     */
+    private function autorizador(Usuario $usuario, int $terminalId, array $data): ?Usuario
+    {
+        $especialesIds = Producto::query()
+            ->whereIn('id', array_column($data['items'], 'producto_id'))
+            ->where('tipo', TipoProducto::Especial)
+            ->pluck('id')
+            ->all();
+
+        foreach ($data['items'] as $item) {
+            $precio = (string) ($item['precio_unitario_custom_mxn'] ?? '');
+            // El precio ausente lo reporta la validación del ítem (CUSTOM_PRECIO_REQUERIDO).
+            if ($precio !== '' && in_array($item['producto_id'], $especialesIds, false) && bccomp($precio, '0', 2) <= 0) {
+                throw new DomainProblemException(422, 'CUSTOM_PRECIO_INVALIDO', 'El precio de un producto especial debe ser mayor a cero.');
+            }
+        }
+
+        $descuentoManual = trim((string) ($data['cupon_codigo'] ?? '')) === ''
+            && bccomp((string) ($data['descuento_mxn'] ?? '0'), '0', 2) > 0;
+
+        if ($especialesIds === [] && ! $descuentoManual) {
+            return null;
+        }
+
+        if ($usuario->can('pos.ordenes.cancelar')) {
+            return $usuario;
+        }
+
+        $pin = (string) ($data['pin_autorizacion'] ?? '');
+        if ($pin === '') {
+            throw new DomainProblemException(403, 'PIN_AUTORIZACION_REQUERIDO', 'Se requiere el PIN de un supervisor para vender a precio libre o con descuento.');
+        }
+
+        // Sin turno no hay venta posible: no se gasta un intento de PIN.
+        $this->turnoAbierto($terminalId);
+
+        $autorizador = $this->verificarPin->execute($usuario, $pin, 'crear_orden');
+
+        if (! $autorizador->can('pos.ordenes.cancelar')) {
+            throw new DomainProblemException(403, 'PERMISO_DENEGADO', 'El autorizador no tiene permiso para autorizar esta venta.');
+        }
+
+        return $autorizador;
     }
 }

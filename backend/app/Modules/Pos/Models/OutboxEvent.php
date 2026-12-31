@@ -49,6 +49,6 @@ class OutboxEvent extends Model
     /** @param Builder<self> $query */
     public function scopePendientes(Builder $query): void
     {
-        $query->whereNull('procesado_en')->orderBy('creado_en');
+        $query->whereNull('procesado_en')->orderBy('creado_en')->orderBy('id');
     }
 }

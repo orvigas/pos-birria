@@ -26,6 +26,7 @@ final readonly class RegistrarMovimientoCajaAction
         private VerificarPinAutorizacionAction $verificarPin,
         private AuditContextResolver $contextResolver,
         private RegistrarGastoAction $registrarGasto,
+        private VerificarSaldoRetiroAction $verificarSaldo,
     ) {}
 
     public function execute(
@@ -84,6 +85,12 @@ final readonly class RegistrarMovimientoCajaAction
 
             if ($lockedTurno->estado !== EstadoTurnoCaja::Abierto) {
                 throw new DomainProblemException(409, 'TURNO_NO_ABIERTO', 'Solo se pueden registrar movimientos en un turno de caja abierto.');
+            }
+
+            if ($tipo === TipoCajaMovimiento::Retiro) {
+                /** @var numeric-string $monto */
+                $monto = $montoMxn;
+                $this->verificarSaldo->execute($lockedTurno, $monto);
             }
 
             $movimiento = CajaMovimiento::query()->create([

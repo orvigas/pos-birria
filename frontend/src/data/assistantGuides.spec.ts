@@ -92,4 +92,24 @@ describe('assistantGuides', () => {
       'Notificaciones y Alertas',
     )
   })
+
+  it('cubre los controles de cobro, caja y ventas offline de la Fase A (v1.23.0)', () => {
+    const texto = (id: string) =>
+      guidesForRole(['cajero']).find((g) => g.id === id)?.steps.join(' ') ?? ''
+
+    expect(texto('precio-libre-pin')).toContain('PIN de supervisor')
+    expect(texto('precio-libre-pin')).toContain('conexión')
+    expect(texto('tomar-pedido-menu')).toContain('referencia')
+    expect(texto('tomar-pedido-menu')).toContain('revisa Órdenes')
+    expect(texto('ventas-offline-rechazadas')).toContain('Descartar')
+    expect(texto('ventas-offline-rechazadas')).toContain('solo si ya recibiste el dinero')
+    expect(texto('ventas-offline-rechazadas')).toContain('no la descartes')
+    expect(texto('modo-offline')).toContain('Sync offline')
+    expect(texto('cerrar-turno')).toContain('Sync offline')
+    expect(texto('cerrar-turno')).toContain('EN_COCINA')
+    expect(texto('retiro-efectivo')).toContain('efectivo esperado')
+
+    const hallada = searchAssistantGuides('venta rechazada descartar', 'ordenes', ['cajero'])
+    expect(hallada.some((g) => g.id === 'ventas-offline-rechazadas')).toBe(true)
+  })
 })

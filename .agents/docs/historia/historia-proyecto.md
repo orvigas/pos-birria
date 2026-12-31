@@ -180,3 +180,8 @@
 ### 2026-12-23 — `v1.12.0`: una migración, un seeder y fin de la venta por kilo (`TKT-044`)
 - Se consolidaron 24 migraciones en `esquema_inicial` y los seeders en `DatabaseSeeder` + `datos.json`, con el catálogo real y sus fotos.
 - Se desactivaron los productos por kilo y se configuró Healthchecks para los respaldos.
+
+### 2026-12-30 — `v1.23.0`: Fase A, integridad del cobro y controles de caja (`TKT-058` a `TKT-061`)
+- Origen: auditoría de arquitectura y producto. Detalle en el [plan](../planes/2026-12-30-fase-a.md) y en [CHANGELOG.md](./CHANGELOG.md).
+- QA rechazó la primera entrega: la venta offline nunca se guardaba (`DataCloneError` al clonar un proxy de Vue en IndexedDB), un defecto preexistente desde `TKT-007` que las pruebas no veían porque simulaban `put`. Se corrigió y QA aprobó.
+- Decisiones: una venta offline rechazada se **descarta y luego se recaptura** (evita duplicados); las rechazadas por PIN las sincroniza un supervisor; el límite de saldo aplica también a gastos de Finanzas pagados de caja.

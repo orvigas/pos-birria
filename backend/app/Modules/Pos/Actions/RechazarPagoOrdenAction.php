@@ -130,7 +130,7 @@ final readonly class RechazarPagoOrdenAction
                 'motivo' => $motivo,
             ]);
 
-            $locked->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago']);
+            $locked->load(['estado', 'canalVenta', 'mesa', 'usuario', 'items.componentes', 'items.modificadores', 'items.producto:id,sku', 'pagos.metodoPago', 'cancelacion.motivo', 'contactoWhatsapp', 'comprobantesPago']);
 
             $contacto = $locked->contactoWhatsapp;
             $waId = $contacto?->wa_id;
@@ -156,7 +156,7 @@ final readonly class RechazarPagoOrdenAction
         // Si se cancela la orden, limpiamos la sesión; si se permite reenvío, aseguramos esperando_comprobante
         if ($result['wa_id'] !== null && $result['wa_id'] !== '') {
             if ($cancelarOrden) {
-                $this->sessionRepository->clear($result['wa_id']);
+                $this->sessionRepository->clearSiPerteneceAOrden($result['wa_id'], $result['orden']->id);
             } else {
                 $contactoOrden = $result['orden']->contactoWhatsapp;
                 $this->sessionRepository->resetForResendComprobante(

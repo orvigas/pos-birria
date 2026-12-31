@@ -22,7 +22,7 @@ import CajaResumenBarra from './CajaResumenBarra.vue'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
 import { useCatalogoStore, type ProductoEnMenu } from '../stores/catalogo'
-import { centavosAPesos, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
+import { centavosAPesos, faltaReferencia, pesosACentavos, useOrdenesStore, type OrdenDetalle, type PagoInput } from '../stores/ordenes'
 import { useSystemStore } from '../stores/system'
 
 const auth = useAuthStore()
@@ -40,6 +40,7 @@ const productoConfig = ref<ProductoEnMenu | null>(null)
 const modalConfigError = ref<string | null>(null)
 const customNombre = ref('')
 const customPrecio = ref('')
+const customPin = ref('')
 const modsSeleccionados = ref<number[]>([])
 const opcionesComboSel = ref<Record<number, number[]>>({})
 
@@ -50,7 +51,6 @@ const pagoRecibido1 = ref('')
 const pagoRef1 = ref('')
 const pagoMixto = ref(false)
 const pagoMetodo2 = ref<number | null>(null)
-const pagoMonto2 = ref('')
 const pagoRef2 = ref('')
 const cuponInput = ref('')
 
@@ -94,12 +94,44 @@ watch(
 )
 
 const totalTexto = computed(() => centavosAPesos(ordenes.totalesCarrito.totalCentavos))
+// En pago mixto el segundo monto es el saldo del total: la suma siempre cuadra
+const pagoMonto2 = computed(() =>
+  centavosAPesos(Math.max(0, ordenes.totalesCarrito.totalCentavos - pesosACentavos(pagoMonto1.value))),
+)
+// La suma aplicada debe ser igual al total; el cambio se expresa en el monto recibido
+const montoInvalido = computed(() => {
+  const primero = pesosACentavos(pagoMonto1.value)
+  const total = ordenes.totalesCarrito.totalCentavos
+  // Vacío = se recibe justo lo aplicado; un 0 capturado sí cuenta
+  if (String(pagoRecibido1.value) !== '' && pesosACentavos(pagoRecibido1.value) < primero) return true
+  return pagoMixto.value ? primero <= 0 || primero >= total : primero !== total
+})
+const avisoCobroIncompleto = computed(() => {
+  if (ordenes.canalActual?.requiere_mesa && ordenes.mesaId === null) return 'Elige una mesa para este canal.'
+  const metodos = ordenes.catalogos.metodos_pago
+  if (faltaReferencia(metodos, pagoMetodo1.value, pagoRef1.value)) return 'Captura la referencia del pago.'
+  if (pagoMixto.value && faltaReferencia(metodos, pagoMetodo2.value, pagoRef2.value)) {
+    return 'Captura la referencia del segundo pago.'
+  }
+  return null
+})
+// En mixto "Recibido" sigue al monto 1 (sin cambio falso) hasta que se capture otro
+watch([pagoMonto1, pagoMixto], ([monto, mixto], [, eraMixto]) => {
+  if (mixto) {
+    pagoRecibido1.value = monto
+  } else if (eraMixto) {
+    pagoMonto1.value = totalTexto.value
+    pagoRecibido1.value = totalTexto.value
+  }
+})
 
 const modificadoresDisponibles = computed(() => catalogo.snapshot?.modificadores ?? [])
 
 const puedeCambiarDisponibilidad = computed(() =>
   auth.hasPermission('catalogo.productos.disponibilidad'),
 )
+
+const pidePin = computed(() => !auth.hasPermission('pos.ordenes.cancelar'))
 
 async function toggleAgotadoProducto(prod: ProductoEnMenu): Promise<void> {
   if (!system.isOnline || togglingAgotadoId.value !== null) return
@@ -143,6 +175,7 @@ function seleccionarProducto(prod: ProductoEnMenu): void {
   modalConfigError.value = null
   customNombre.value = ''
   customPrecio.value = ''
+  customPin.value = ''
   modsSeleccionados.value = []
   opcionesComboSel.value = {}
   for (const g of prod.combo_grupos) {
@@ -153,6 +186,7 @@ function seleccionarProducto(prod: ProductoEnMenu): void {
 function cerrarModalConfig(): void {
   productoConfig.value = null
   modalConfigError.value = null
+  customPin.value = ''
 }
 
 function conteoOpcionGrupo(grupoId: number, productoId: number): number {
@@ -175,9 +209,16 @@ function confirmarConfigProducto(): void {
   modalConfigError.value = null
 
   if (prod.tipo === 'especial') {
-    if (!customNombre.value.trim() || pesosACentavos(customPrecio.value) < 0) {
+    if (!customNombre.value.trim() || pesosACentavos(customPrecio.value) <= 0) {
       modalConfigError.value = 'Ingresa una descripción y un precio válido.'
       return
+    }
+    if (pidePin.value) {
+      if (customPin.value.length < 4) {
+        modalConfigError.value = 'Ingresa el PIN de supervisor.'
+        return
+      }
+      ordenes.pinAutorizacion = customPin.value
     }
     ordenes.agregarAlCarrito({
       producto_id: prod.id,
@@ -250,8 +291,8 @@ function abrirModalCobro(): void {
   pagoRef1.value = ''
   pagoMixto.value = false
   pagoMetodo2.value = tarjeta?.id ?? null
-  pagoMonto2.value = '0.00'
   pagoRef2.value = ''
+  ordenes.error = null
   modalCobro.value = true
 }
 
@@ -262,17 +303,22 @@ async function guardarComandaAbierta(): Promise<void> {
       ? 'Sin conexión: comanda guardada en cola offline.'
       : `Comanda abierta ${res.orden?.folio} registrada.`
   } catch {
-    // Error en ordenes.error
+    // El store deja el motivo en ordenes.error; esto cubre lo que no haya pasado por él
+    ordenes.error ||= 'No se pudo registrar la venta.'
   }
 }
 
 async function confirmarCobroInmediato(): Promise<void> {
   if (pagoMetodo1.value === null) return
+  // Siempre dos decimales, para que el servidor no trunque distinto a lo validado aquí
+  const monto1 = centavosAPesos(pesosACentavos(pagoMonto1.value))
+  const recibido1 =
+    String(pagoRecibido1.value) === '' ? monto1 : centavosAPesos(pesosACentavos(pagoRecibido1.value))
   const pagos: PagoInput[] = [
     {
       metodo_pago_id: pagoMetodo1.value,
-      monto_mxn: pagoMonto1.value,
-      monto_recibido_mxn: pagoRecibido1.value || pagoMonto1.value,
+      monto_mxn: monto1,
+      monto_recibido_mxn: recibido1,
       referencia: pagoRef1.value.trim() || undefined,
     },
   ]
@@ -294,16 +340,21 @@ async function confirmarCobroInmediato(): Promise<void> {
       ultimaOrdenCobrada.value = res.orden
       avisoImpresion.value = null
       aviso.value = `Venta ${res.orden.folio} cobrada ($${res.orden.total_mxn}).`
-      const settings = loadPrinterSettings()
-      if (settings.autoPrintOnCharge) {
-        const printRes = await imprimirTicket(res.orden, settings)
-        if (!printRes.ok || printRes.fallbackUsed) {
-          avisoImpresion.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+      // La venta ya está cobrada: un fallo al imprimir se avisa aparte
+      try {
+        const settings = loadPrinterSettings()
+        if (settings.autoPrintOnCharge) {
+          const printRes = await imprimirTicket(res.orden, settings)
+          if (!printRes.ok || printRes.fallbackUsed) {
+            avisoImpresion.value = printRes.message ?? 'No se pudo imprimir el ticket automáticamente.'
+          }
         }
+      } catch {
+        avisoImpresion.value = 'No se pudo imprimir el ticket automáticamente.'
       }
     }
   } catch {
-    // Error visible en ordenes.error
+    ordenes.error ||= 'No se pudo registrar la venta.'
   }
 }
 
@@ -380,6 +431,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         <span>{{ ordenes.error || catalogo.error }}</span>
       </p>
+      <label v-if="ordenes.requiereAutorizacion" class="flex flex-wrap items-center gap-2 rounded-xl border border-stone-700 bg-stone-900 px-4 py-2.5 text-xs text-stone-300">
+        <span>Autorización de supervisor (requiere conexión)</span>
+        <input v-model="ordenes.pinAutorizacion" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+      </label>
 
       <!-- Selector de Menús -->
       <nav v-if="catalogo.menusDisponibles.length > 0" class="flex flex-wrap gap-2" aria-label="Menús del catálogo">
@@ -636,6 +691,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <span class="tabular-nums text-birria-dorado">${{ totalTexto }} MXN</span>
         </div>
 
+        <p v-if="ordenes.error && !modalCobro" role="alert" data-testid="error-carrito" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
+          {{ ordenes.error }}
+        </p>
+
         <div class="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -682,6 +741,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
         <template v-if="productoConfig.tipo === 'especial'">
           <input v-model="customNombre" type="text" placeholder="Descripción del pedido especial" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           <input v-model="customPrecio" type="number" step="0.01" placeholder="Precio MXN" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+          <template v-if="pidePin">
+            <input v-model="customPin" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+            <p class="text-xs text-amber-300/80">El precio libre requiere conexión a internet para validar el PIN.</p>
+          </template>
         </template>
 
         <template v-else>
@@ -786,16 +849,27 @@ async function reimprimirUltimoTicket(): Promise<void> {
             <select v-model="pagoMetodo2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
               <option v-for="mp in ordenes.catalogos.metodos_pago" :key="mp.id" :value="mp.id">{{ mp.nombre }}</option>
             </select>
-            <input v-model="pagoMonto2" type="number" step="0.01" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+            <input :value="pagoMonto2" type="number" readonly aria-label="Monto 2 (saldo restante)" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-400" />
             <input v-model="pagoRef2" type="text" placeholder="Referencia pago 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           </template>
         </div>
+
+        <p v-if="montoInvalido" role="status" class="text-xs text-amber-300">
+          Los montos deben sumar el total; el cambio va en "Recibido" (no menor al monto).
+        </p>
+        <p v-if="avisoCobroIncompleto" role="status" class="text-xs text-amber-300">{{ avisoCobroIncompleto }}</p>
+
+        <input v-if="ordenes.requiereAutorizacion" v-model="ordenes.pinAutorizacion" data-testid="pin-cobro" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+
+        <p v-if="ordenes.error" role="alert" data-testid="error-cobro" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
+          {{ ordenes.error }}
+        </p>
 
         <div class="flex justify-end gap-2">
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenes.loading" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer" @click="confirmarCobroInmediato">
+          <button type="button" :disabled="ordenes.loading || montoInvalido || avisoCobroIncompleto !== null" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
             <Printer class="h-4 w-4 shrink-0" />
             <span>Cobrar e Imprimir</span>
           </button>

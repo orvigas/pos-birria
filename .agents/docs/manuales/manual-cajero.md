@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.16.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.23.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -37,14 +37,30 @@
    - **Extra de queso ($5):** solo en molotes sueltos. No se ofrece en birria ni dentro de un combo.
    - **Orden de 3 Quesabirrias ($135):** incluye **consomé de cortesía (8 oz)**; entrégalo sin cobrarlo aparte. Aplica también a las órdenes de los combos.
    - **Botón `86 Agotado` (1 clic, sin PIN):** si se termina un guiso o bebida durante el turno, presiona **`86 Agotado`** en su tarjeta para ocultarlo al instante del POS, combos, Landing Pública y Bot de WhatsApp. Puedes reactivarlo con **`Disponible`** (además se reinicia automáticamente a las `05:00`).
-   - Para cargos manuales o especiales autorizados, usa **`SYS-CUSTOM`**.
-3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente).
+   - Para cargos especiales usa **Pedido Especial** (`SYS-CUSTOM`) y para el envío manual **Envío a domicilio** (`SYS-DELIVERY`); ambos piden autorización (ver abajo).
+3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente). Si el canal usa mesa, **elige la mesa**: sin ella no se puede cobrar.
 4. Opciones de cierre:
-   - **Cobrar ahora:** admite **pagos mixtos** (efectivo + tarjeta + transferencia). El sistema calcula el cambio exacto.
+   - **Cobrar ahora:** admite **pago mixto** (dos métodos, ej. efectivo + tarjeta). El sistema calcula el cambio (ver **Montos exactos** abajo).
    - **Guardar comanda abierta:** déjala pendiente en **Órdenes** para agregar más productos o cobrar después.
 5. Al confirmar el cobro, se imprime el ticket térmico (**58mm** por defecto, configurable a **80mm** en el panel de impresora).
 
 ![Catálogo agrupado por menú, categorías, buscador y carrito táctil](./imagenes/03-pos-catalogo-menu.png)
+
+### Precio libre y envío manual: PIN de supervisor
+- **Pedido Especial** y **Envío a domicilio** piden descripción y un precio **mayor a cero**. Como cajero, además necesitas el **PIN de supervisor**; los gerentes y administradores no.
+- **Requiere conexión a internet.** Sin conexión, un cajero no puede vender a precio libre ni cobrar envío manual: la venta no se guarda y el POS lo avisa.
+- El PIN no se guarda en el equipo. Si lo vacías (cambio de usuario o carrito nuevo), o el POS lo vuelve a pedir, captúralo en el campo **PIN de supervisor** del catálogo o de la ventana de cobro.
+
+![Precio libre: descripción, precio y PIN de supervisor](./imagenes/03c-pos-precio-libre-pin.png)
+
+### Montos exactos, referencia y mesa
+- **Monto aplicado** debe ser **igual al total**. Lo que te entrega el cliente va en **Recibido** (no menor al monto); de ahí sale el **cambio**.
+- En **pago mixto**, escribe el primer monto (mayor a cero y menor al total); el segundo se calcula solo y no se puede editar.
+- Los métodos como **tarjeta** y **transferencia** exigen **referencia**. El botón de cobro queda deshabilitado hasta que los montos cuadren, haya referencia y, si aplica, mesa.
+
+![Cobro con tarjeta: el botón queda deshabilitado hasta capturar la referencia](./imagenes/03b-pos-cobro-referencia.png)
+
+> **Si un cobro falla o no sabes si quedó registrado, revisa `Órdenes` antes de volver a cobrar.** Si cambias el carrito después de un intento dudoso, el POS avisa *"El intento anterior pudo haberse registrado"*: confirma en `Órdenes` que no exista y solo entonces cobra de nuevo. Ese aviso se pierde si recargas la página.
 
 ---
 
@@ -70,11 +86,26 @@
 ---
 
 ## 5. Cancelaciones y Modo Offline
-- **Cancelaciones (totales o parciales):** requieren ingresar un motivo obligatorio y el **PIN de autorización** de un Gerente o Administrador.
-- **Operación sin Internet (Offline-First):**
-  - Si aparece el indicador **`Sin conexión`**, puedes seguir tomando pedidos, cobrando e imprimiendo tickets con normalidad.
-  - Las ventas se guardan de forma segura en el dispositivo (`pending_sales`).
-  - Al recuperar conexión, el POS sincroniza automáticamente todas las ventas pendientes sin duplicarlas (idempotencia por `client_uuid`).
+- **Cancelaciones:** en `Órdenes`, botón **Cancelar (PIN)** sobre la orden. Requiere motivo y el **PIN de autorización** de un Gerente o Administrador.
+
+### Vender sin internet (Offline)
+- Si el indicador muestra **`Offline`**, puedes seguir tomando pedidos y cobrando. La venta queda guardada **en ese dispositivo** y el POS lo avisa.
+- Sin conexión **no** hay cupones ni (para cajeros) precio libre o envío manual.
+- Al recuperar conexión, abre **`Órdenes`**. Si sigue visible **`Sync offline (n)`**, púlsalo: no siempre se envían solas. No se duplican.
+- No borres los datos del navegador mientras haya ventas sin sincronizar. Si no hay turno abierto, quedan en espera: abre turno y pulsa **`Sync offline`**.
+
+### Ventas rechazadas por el servidor
+En `Órdenes → Ventas sin sincronizar` ves hora, total, productos, pagos y el motivo (por ejemplo, producto agotado).
+
+![Venta offline rechazada: detalle, motivo y botón Descartar](./imagenes/04b-pos-ventas-offline.png)
+
+1. **Si el motivo pide PIN de supervisor** (precio libre o envío manual), **no la descartes ni la captures de nuevo**: pide a un supervisor que inicie sesión **en ese mismo dispositivo** y pulse **`Sync offline`**.
+2. **En cualquier otro rechazo:** primero **Descartar** (con conexión), escribe el **motivo** y el **PIN de supervisor**. El descarte queda en la bitácora.
+3. **Después**, captura la venta de nuevo en `Catálogo`, **solo si ya recibiste el dinero**.
+4. El aviso **"Por volver a capturar"** se pierde al recargar o cerrar la app: captura la venta de inmediato.
+5. Si al descartar el POS dice que la venta **ya estaba registrada**, la quita de la cola: no la captures otra vez.
+
+![Descartar una venta rechazada: motivo y PIN de supervisor](./imagenes/04c-pos-descartar-venta.png)
 
 ---
 
@@ -92,7 +123,14 @@
 ---
 
 ## 7. Cierre de Turno (`Caja`) y Entregas (`Reparto`)
-1. Antes de cerrar, revisa el aviso de **órdenes pendientes de pago** (`PENDIENTE_PAGO`).
+1. Antes de cerrar, resuelve lo que **bloquea el cierre** (también el anticipado):
+   - **Órdenes abiertas o en cocina** sin cobrar (`ABIERTA` / `EN_COCINA`): cóbralas o cancélalas en `Órdenes`. El mensaje enlista los folios.
+   - **Ventas sin sincronizar en este dispositivo:** el botón **Cerrar Turno** queda deshabilitado. Ve a `Órdenes`, pulsa **`Sync offline`** y resuelve las rechazadas.
+   - Revisa además **todos los demás dispositivos** que hayan vendido sin conexión: el bloqueo solo ve el equipo donde cierras.
+
+   Las órdenes `PENDIENTE_PAGO` solo generan aviso.
+
+![Cierre bloqueado por ventas sin sincronizar](./imagenes/02c-pos-cierre-bloqueado.png)
 2. Captura el **conteo real de efectivo** (arqueo).
 3. **Finalizar turno anticipadamente (si cierras temprano o te quedaste sin producto):** activa el switch **"Finalizar turno anticipadamente (ya no habrá servicio hoy)"**, elige el motivo (*Sin producto*, *Cierre temprano* u *Otro*) y escribe un mensaje o deja el mensaje genérico. El Bot de WhatsApp y la Landing Pública informarán al instante que ya no hay servicio hoy, mientras los pedidos ya cobrados siguen activos para entregarse.
 4. Agrega notas si existe algún faltante o sobrante y presiona **Cerrar Turno**.
@@ -100,6 +138,7 @@
 
 ### Movimientos de Efectivo y Retiros como Gasto (`Caja`)
 - Si necesitas retirar efectivo de la caja (por ejemplo para comprar insumos del día como hielo, masa o refrescos), registra un **Retiro** con el PIN de supervisor.
+- **El retiro no puede superar el efectivo esperado.** Las propinas en efectivo no cuentan para ese saldo. Lo mismo aplica a los gastos pagados de caja desde Finanzas.
 - Activa el switch **"Registrar también como gasto en Finanzas"** y elige categoría, tipo y periodicidad para que el egreso quede reflejado automáticamente en **Admin → Finanzas** y en el **Estado de Resultados (P&L)** sin duplicar el movimiento de caja.
 
 ### Pestaña `Reparto` (Cajero / Repartidor)
@@ -114,7 +153,8 @@
 
 ## Preguntas Frecuentes (FAQ)
 - **¿Por qué no puedo cancelar una orden?** Las cancelaciones requieren el PIN de un Gerente o Administrador.
-- **¿Se pierden las ventas si se va el internet?** No; se guardan localmente en IndexedDB y se envían automáticamente al volver la red.
+- **¿Se pierden las ventas si se va el internet?** Quedan guardadas en el dispositivo. Al volver la red confirma en `Órdenes` que no quede **`Sync offline`** pendiente.
+- **¿Por qué no puedo cerrar turno?** Hay órdenes abiertas o en cocina, o ventas sin sincronizar en el equipo (sección 7).
 - **¿No llegan alertas sonoras de WhatsApp?** Presiona **Alertas** en la barra superior y verifica que el navegador no tenga silenciada la pestaña.
 - **¿Cómo entro a mi correo `@birriaelmuneco.com`?** Abre `https://webmail.birriaelmuneco.com` con tu correo completo y tu **contraseña de correo** (es distinta a la del POS).
 

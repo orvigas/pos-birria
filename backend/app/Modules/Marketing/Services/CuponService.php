@@ -41,7 +41,7 @@ final readonly class CuponService
 
         $query = Cupon::query()
             ->with(['campana', 'productoRegalo'])
-            ->whereRaw('UPPER(codigo) = ?', [$codigoNorm]);
+            ->where('codigo', $codigoNorm);
 
         if ($bloquear) {
             $query->lockForUpdate();
@@ -103,6 +103,10 @@ final readonly class CuponService
             throw new DomainProblemException(409, 'PRODUCTO_REGALO_INACTIVO', 'El producto regalo de este cupón no está disponible.');
         }
 
+        if ($producto->agotado_hoy) {
+            throw new DomainProblemException(409, 'PRODUCTO_REGALO_AGOTADO', 'El producto regalo de este cupón está agotado por hoy.');
+        }
+
         $descuentoMxn = round((float) $producto->precio_base_mxn, 2);
 
         return [
@@ -156,6 +160,17 @@ final readonly class CuponService
         ) {
             $this->emitirPremioReferente($cupon->referido_por_cliente_id);
         }
+    }
+
+    /** Cupón reservado (aún sin canjear) en la orden. Debe llamarse dentro de una transacción. */
+    public function reservadoEnOrden(int $ordenId): ?Cupon
+    {
+        return Cupon::query()
+            ->with('campana')
+            ->where('orden_id', $ordenId)
+            ->where('estado', Cupon::ESTADO_RESERVADO)
+            ->lockForUpdate()
+            ->first();
     }
 
     public function liberarPorOrden(int $ordenId): void

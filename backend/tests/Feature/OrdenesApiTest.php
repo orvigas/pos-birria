@@ -124,6 +124,7 @@ class OrdenesApiTest extends TestCase
             'client_uuid' => $clientUuid,
             'canal_venta_id' => $canal->id,
             'referencia_cliente' => 'Juan Perez',
+            'pin_autorizacion' => '4321',
             'items' => [
                 [
                     'producto_id' => $combo->id,
@@ -286,6 +287,40 @@ class OrdenesApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $ordenId);
+    }
+
+    public function test_rechaza_pagos_que_exceden_el_total(): void
+    {
+        $canal = CanalVenta::query()->where('codigo', 'PARA_LLEVAR')->firstOrFail();
+        $molote = Producto::query()->where('nombre', 'Molote de Picadillo')->firstOrFail();
+        $efectivo = MetodoPago::query()->where('codigo', 'EFECTIVO')->firstOrFail();
+
+        $created = $this->actingAs($this->cajero, 'sanctum')
+            ->withHeader('X-Terminal-ID', (string) $this->terminal->id)
+            ->postJson('/api/v1/pos/ordenes', [
+                'client_uuid' => (string) Str::uuid(),
+                'canal_venta_id' => $canal->id,
+                'items' => [
+                    ['producto_id' => $molote->id, 'cantidad' => 5],
+                ],
+            ]);
+        $created->assertCreated()->assertJsonPath('data.total_mxn', '150.00');
+        $ordenId = (int) $created->json('data.id');
+
+        $this->actingAs($this->cajero, 'sanctum')
+            ->withHeader('X-Terminal-ID', (string) $this->terminal->id)
+            ->postJson("/api/v1/pos/ordenes/{$ordenId}/pagos", [
+                'pagos' => [
+                    ['metodo_pago_id' => $efectivo->id, 'monto_mxn' => '150.00'],
+                    ['metodo_pago_id' => $efectivo->id, 'monto_mxn' => '50.00'],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'MONTO_PAGOS_DESCUADRADO');
+
+        $orden = Orden::query()->findOrFail($ordenId);
+        $this->assertSame(0, $orden->pagos()->count());
+        $this->assertSame('ABIERTA', $orden->estado?->codigo);
     }
 
     public function test_cancelacion_parcial_y_total_requieren_pin_y_emiten_outbox(): void

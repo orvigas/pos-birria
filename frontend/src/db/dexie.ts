@@ -1,5 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie'
 
+/**
+ * IndexedDB clona lo que escribe y rechaza los proxies de Vue (DataCloneError):
+ * todo dato que venga del estado reactivo pasa por aquí antes de guardarse.
+ */
+export function aDatosPlanos<T>(valor: T): T {
+  return JSON.parse(JSON.stringify(valor)) as T
+}
+
 export interface CatalogCacheRecord {
   key: string
   payload: unknown
@@ -13,6 +21,11 @@ export interface PendingSaleRecord {
   createdAt: string
   attempts: number
   lastError?: string
+  /** error_code de la API en el último intento (campo sin índice). */
+  errorCode?: string | null
+  /** El servidor respondió con un rechazo definitivo; permite descartarla. */
+  rechazada?: boolean
+  totalCentavos?: number
 }
 
 export interface ActiveShiftRecord {

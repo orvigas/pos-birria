@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\WhatsApp\Repositories;
 
 use App\Modules\WhatsApp\Services\MetaCloudApiClient;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -99,6 +100,23 @@ final readonly class WhatsAppSessionRepository
     {
         $phoneHash = $this->phoneHash($waId);
         Cache::forget($this->sessionKey($phoneHash));
+    }
+
+    /**
+     * Limpia la sesión solo si sigue ligada a esa orden. Va bajo el lock del bot para no borrar un pedido
+     * nuevo; si el bot lo retiene, se reporta sin fallar porque el pago o la cancelación ya se confirmaron.
+     */
+    public function clearSiPerteneceAOrden(string $waId, int $ordenId): void
+    {
+        try {
+            $this->withLock($waId, function () use ($waId, $ordenId): void {
+                if ($this->load($waId)['pending_orden_id'] === $ordenId) {
+                    $this->clear($waId);
+                }
+            }, blockSeconds: 3);
+        } catch (LockTimeoutException $e) {
+            report($e);
+        }
     }
 
     public function resetForResendComprobante(
