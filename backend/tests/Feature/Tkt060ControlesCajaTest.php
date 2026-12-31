@@ -225,6 +225,23 @@ class Tkt060ControlesCajaTest extends TestCase
         $this->assertSame(EstadoTurnoCaja::Abierto, TurnoCaja::query()->sole()->estado);
     }
 
+    public function test_el_rechazo_de_cierre_lista_los_folios_que_bloquean_con_tope_de_diez(): void
+    {
+        $folios = [];
+        for ($i = 0; $i < 12; $i++) {
+            $folios[] = $this->ordenEnEstado($i % 2 === 0 ? 'ABIERTA' : 'EN_COCINA')->folio;
+        }
+
+        $mensaje = (string) $this->cerrar()->assertStatus(409)->json('detail');
+
+        foreach (array_slice($folios, 0, 10) as $folio) {
+            $this->assertStringContainsString($folio, $mensaje);
+        }
+        $this->assertStringNotContainsString($folios[10], $mensaje);
+        $this->assertStringNotContainsString($folios[11], $mensaje);
+        $this->assertStringContainsString('y 2 más', $mensaje);
+    }
+
     public function test_ordenes_pendientes_de_pago_cobradas_o_canceladas_no_impiden_cerrar(): void
     {
         $this->ordenEnEstado('PENDIENTE_PAGO');

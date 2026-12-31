@@ -122,8 +122,9 @@ describe('useOrdenesStore actions', () => {
     expect(syncCount).toBeGreaterThanOrEqual(1)
 
     // Cobrar, cancelar, validar y rechazar comprobante
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
-      return new Response(JSON.stringify({ data: { id: 99, folio: 'ORD-99' } }), { status: 200 })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const data = String(input).includes('/pos/ordenes?') ? [] : { id: 99, folio: 'ORD-99' }
+      return new Response(JSON.stringify({ data }), { status: 200 })
     })
     await store.registrarPagos(99, [{ metodo_pago_id: 1, monto_mxn: '90.00' }])
     await store.cancelarOrden(99, 1, '1234', true, 'Error')
@@ -825,5 +826,25 @@ describe('PIN para precio libre y descuento manual (TKT-060)', () => {
 
     expect(queue.size).toBe(1)
     expect(JSON.stringify([...queue.values()])).not.toContain('4321')
+  })
+
+  it('TKT-060: cargarOrdenes incluye las órdenes sin terminar aunque no estén en la primera página', async () => {
+    useAuthStore().token = 'tok-ord'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost')
+      const estado = url.searchParams.get('estado')
+      const pagina = url.searchParams.get('page') ?? '1'
+      const ids = estado === 'ABIERTA' ? (pagina === '1' ? [50] : [2]) : estado === 'EN_COCINA' ? [3] : [51, 50]
+      const meta = { current_page: Number(pagina), last_page: estado === 'ABIERTA' ? 2 : estado ? 1 : 9 }
+      return new Response(JSON.stringify({ data: ids.map((id) => ({ id })), meta }), { status: 200 })
+    })
+    const store = useOrdenesStore()
+
+    await store.cargarOrdenes(7)
+
+    expect(store.ordenes.map((o) => o.id)).toEqual([51, 50, 2, 3])
+    const urls = fetchSpy.mock.calls.map((c) => String(c[0]))
+    expect(urls).toHaveLength(4)
+    expect(urls.every((u) => u.includes('turno_caja_id=7'))).toBe(true)
   })
 })

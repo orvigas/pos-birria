@@ -218,6 +218,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         canalVentaId.value = catalogos.value.canales_venta[0]?.id ?? null
       }
     }
+    await cargarPendientes()
+  }
+
+  async function cargarPendientes(): Promise<void> {
     pendientes.value = await posDb.pending_sales.toArray()
   }
 
@@ -539,16 +543,41 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
+  function consultarOrdenes(qs: string) {
+    return apiFetch<{ data: OrdenDetalle[]; meta?: { last_page: number } }>(`/pos/ordenes${qs}`, {
+      token: auth.token,
+      terminalId: auth.terminal?.id ?? null,
+    })
+  }
+
+  // Las órdenes sin terminar bloquean el cierre: deben verse aunque sean más viejas que la primera página.
+  async function ordenesSinTerminar(turnoCajaId: number): Promise<OrdenDetalle[]> {
+    const porEstado = await Promise.all(
+      ['ABIERTA', 'EN_COCINA'].map(async (estado) => {
+        const todas: OrdenDetalle[] = []
+        let ultima = 1
+        for (let pagina = 1; pagina <= ultima; pagina++) {
+          const res = await consultarOrdenes(`?turno_caja_id=${turnoCajaId}&estado=${estado}&per_page=100&page=${pagina}`)
+          todas.push(...res.data)
+          ultima = res.meta?.last_page ?? 1
+        }
+        return todas
+      }),
+    )
+    return porEstado.flat()
+  }
+
   async function cargarOrdenes(turnoCajaId?: number): Promise<void> {
     loading.value = true
     error.value = null
     try {
       const qs = turnoCajaId ? `?turno_caja_id=${turnoCajaId}&per_page=50` : '?per_page=50'
-      const res = await apiFetch<{ data: OrdenDetalle[] }>(`/pos/ordenes${qs}`, {
-        token: auth.token,
-        terminalId: auth.terminal?.id ?? null,
-      })
-      ordenes.value = res.data
+      const [recientes, sinTerminar] = await Promise.all([
+        consultarOrdenes(qs),
+        turnoCajaId ? ordenesSinTerminar(turnoCajaId) : [],
+      ])
+      const vistas = new Set(recientes.data.map((o) => o.id))
+      ordenes.value = [...recientes.data, ...sinTerminar.filter((o) => !vistas.has(o.id))]
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error cargando órdenes.'
     } finally {
@@ -720,6 +749,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     error,
     ultimaOrden,
     hidratarCatalogosPos,
+    cargarPendientes,
     sincronizarCatalogosPos,
     agregarAlCarrito,
     actualizarCantidad,
