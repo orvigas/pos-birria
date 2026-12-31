@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Modules\Catalogo\Models\Horario;
+use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Pos\Enums\EstadoOrdenItem;
 use App\Modules\Pos\Enums\EstadoTurnoCaja;
 use App\Modules\Pos\Models\CanalVenta;
 use App\Modules\Pos\Models\EstadoOrden;
@@ -12,6 +14,7 @@ use App\Modules\Pos\Models\MotivoCancelacion;
 use App\Modules\Pos\Models\Orden;
 use App\Modules\Pos\Models\OrdenComprobantePago;
 use App\Modules\Pos\Models\OrdenContactoWhatsapp;
+use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
@@ -80,6 +83,32 @@ class Tkt058SesionWhatsappTest extends TestCase
         $this->sembrarSesion($orden->id);
 
         $this->cancelar($orden, $cajero);
+
+        $this->assertNotSame('esperando_comprobante', $this->sessions->load(self::WA_ID)['state']);
+    }
+
+    public function test_cancelar_el_ultimo_item_de_orden_whatsapp_limpia_la_sesion(): void
+    {
+        [$orden, $cajero] = $this->ordenWhatsappPendiente();
+        $orden->update(['estado_id' => EstadoOrden::query()->where('codigo', 'ABIERTA')->firstOrFail()->id]);
+        $item = OrdenItem::query()->create([
+            'orden_id' => $orden->id,
+            'producto_id' => Producto::query()->firstOrFail()->id,
+            'nombre_snapshot' => 'Consomé',
+            'cantidad' => 1,
+            'precio_unitario_mxn' => '70.00',
+            'tasa_iva_snapshot' => '0.0000',
+            'estado' => EstadoOrdenItem::Activo,
+        ]);
+        $this->sembrarSesion($orden->id);
+        $gerente = Usuario::factory()->conPin('8899')->create();
+        $gerente->assignRole('gerente');
+
+        Sanctum::actingAs($cajero);
+        $this->postJson("/api/v1/pos/ordenes/{$orden->id}/items/{$item->id}/cancelacion", [
+            'motivo_id' => MotivoCancelacion::query()->where('activo', true)->firstOrFail()->id,
+            'pin_autorizacion' => '8899',
+        ])->assertOk();
 
         $this->assertNotSame('esperando_comprobante', $this->sessions->load(self::WA_ID)['state']);
     }

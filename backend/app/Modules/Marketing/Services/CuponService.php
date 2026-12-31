@@ -158,6 +158,17 @@ final readonly class CuponService
         }
     }
 
+    /** Cupón reservado (aún sin canjear) en la orden. Debe llamarse dentro de una transacción. */
+    public function reservadoEnOrden(int $ordenId): ?Cupon
+    {
+        return Cupon::query()
+            ->with('campana')
+            ->where('orden_id', $ordenId)
+            ->where('estado', Cupon::ESTADO_RESERVADO)
+            ->lockForUpdate()
+            ->first();
+    }
+
     public function liberarPorOrden(int $ordenId): void
     {
         /** @var ?Cupon $cupon */
