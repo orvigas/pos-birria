@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   AlertTriangle,
   Bike,
@@ -508,6 +508,14 @@ onMounted(async () => {
   await ordenesStore.sincronizarCatalogosPos()
   await ordenesStore.cargarOrdenes(cajaStore.turnoActivo?.id)
 })
+
+// Si el turno llega después de montar, la lista aún no incluye sus órdenes sin terminar.
+watch(
+  () => cajaStore.turnoActivo?.id,
+  (turnoId) => {
+    if (turnoId) void ordenesStore.cargarOrdenes(turnoId)
+  },
+)
 
 function abrirCancelacion(orden: OrdenDetalle): void {
   ordenCancelando.value = orden

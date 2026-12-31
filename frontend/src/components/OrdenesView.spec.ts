@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import * as printer from '../services/printer'
 import { useAuthStore } from '../stores/auth'
+import { useCajaStore } from '../stores/caja'
 import { useOrdenesStore, type OrdenDetalle } from '../stores/ordenes'
 import OrdenesView from './OrdenesView.vue'
 
@@ -81,6 +82,22 @@ describe('OrdenesView', () => {
 
     expect(wrapper.text()).toContain('Detección activa: Auto: BLE conectada (BT-58)')
     expect(wrapper.text()).toContain('Autorizada (lista) · POS-58 USB')
+  })
+
+  it('TKT-060: recarga las órdenes cuando el turno activo llega después de montar', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useOrdenesStore()
+    vi.spyOn(store, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+    const cargar = vi.spyOn(store, 'cargarOrdenes').mockResolvedValue(undefined)
+    shallowMount(OrdenesView, { global: { plugins: [pinia] } })
+    await flushPromises()
+
+    useCajaStore().turnoActivo = { id: 7 } as never
+    await flushPromises()
+
+    expect(cargar).toHaveBeenCalledWith(7)
   })
 
   describe('TKT-059: cola de ventas offline', () => {

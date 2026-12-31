@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { posDb, type PendingSaleRecord } from '../db/dexie'
 import { ApiError, apiFetch, apiFetchConditional } from '../services/api'
 import { validarCuponPos, type CuponValidado } from '../services/marketing'
@@ -156,11 +156,19 @@ export function calcularTotalCarritoCentavos(items: CartItem[], descuentoMxn = '
 }
 
 const POS_CATALOGOS_KEY = 'pos-catalogos'
+const SIN_CONEXION_AUTORIZACION = 'El precio libre y los descuentos requieren conexión para autorizarse.'
+const INTENTO_INCIERTO =
+  'El intento anterior pudo haberse registrado. Revisa Órdenes antes de cobrar de nuevo.'
 
 /** 4xx que no va a cambiar reintentando: sesión, timeout y límite de peticiones quedan fuera. */
 function esRechazoDefinitivo(err: unknown): boolean {
   if (!(err instanceof ApiError) || err.errorCode === 'TURNO_NO_ABIERTO') return false // se sincroniza al abrir turno
   return err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
+}
+
+/** Sin una respuesta definitiva el servidor pudo haber guardado la venta. */
+function esResultadoIncierto(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status >= 500 || err.status === 408
 }
 
 export const useOrdenesStore = defineStore('ordenes', () => {
@@ -183,6 +191,12 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   const cuponError = ref<string | null>(null)
   const validandoCupon = ref(false)
   const notas = ref('')
+  /** PIN de supervisor: vive solo en memoria, nunca se guarda en IndexedDB. */
+  const pinAutorizacion = ref('')
+  /** Se conserva mientras dure el carrito para que un reintento no duplique la venta. */
+  let carritoUuid: string | null = null
+  /** Contenido (sin PIN) del intento que pudo registrarse y cuyo client_uuid sigue en uso. */
+  let intentoIncierto: string | null = null
 
   const ordenes = ref<OrdenDetalle[]>([])
   const pendientes = ref<PendingSaleRecord[]>([])
@@ -204,10 +218,37 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         canalVentaId.value = catalogos.value.canales_venta[0]?.id ?? null
       }
     }
+    await cargarPendientes()
+  }
+
+  async function cargarPendientes(): Promise<void> {
     pendientes.value = await posDb.pending_sales.toArray()
   }
 
   const auth = useAuthStore()
+
+  const requiereAutorizacion = computed(
+    () =>
+      !auth.hasPermission('pos.ordenes.cancelar') &&
+      (carrito.value.some((i) => i.precio_unitario_custom_mxn !== undefined) ||
+        (!cuponAplicado.value && totalesCarrito.value.descuentoCentavos > 0)),
+  )
+
+  function olvidarIntento(): void {
+    pinAutorizacion.value = ''
+    // Tras un intento incierto, rearmar el carrito (aun igual) cuenta como contenido distinto.
+    if (intentoIncierto === null) carritoUuid = null
+    else intentoIncierto = ''
+  }
+
+  // El PIN de supervisor no sobrevive a un cierre de sesión ni a un cambio de usuario.
+  watch(
+    () => auth.usuario?.id,
+    () => {
+      pinAutorizacion.value = ''
+    },
+    { flush: 'sync' },
+  )
 
   async function sincronizarCatalogosPos(): Promise<void> {
     if (!auth.token) return
@@ -258,6 +299,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
     if (carrito.value.length === 0) {
       quitarCupon()
+      olvidarIntento()
       return
     }
 
@@ -280,6 +322,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cuponAplicado.value = null
     cuponError.value = null
     notas.value = ''
+    olvidarIntento()
   }
 
   function quitarCupon(): void {
@@ -328,11 +371,11 @@ export const useOrdenesStore = defineStore('ordenes', () => {
 
     loading.value = true
     error.value = null
-    const clientUuid = crypto.randomUUID()
+    const conAutorizacion = requiereAutorizacion.value
+    const pin = conAutorizacion ? pinAutorizacion.value : ''
     const { totalCentavos } = totalesCarrito.value
 
-    const payload = {
-      client_uuid: clientUuid,
+    const venta = {
       canal_venta_id: canalVentaId.value,
       mesa_id: canalActual.value?.requiere_mesa ? mesaId.value : null,
       referencia_cliente: referenciaCliente.value.trim() || null,
@@ -351,6 +394,20 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       })),
       ...(pagos && pagos.length > 0 ? { pagos } : {}),
     }
+    const contenido = JSON.stringify(venta)
+
+    if (intentoIncierto !== null && intentoIncierto !== contenido) {
+      await cargarOrdenes(useCajaStore().turnoActivo?.id)
+      intentoIncierto = null
+      carritoUuid = null
+      loading.value = false
+      error.value = INTENTO_INCIERTO
+      throw new Error(INTENTO_INCIERTO)
+    }
+
+    const clientUuid = (carritoUuid ??= crypto.randomUUID())
+    const payload = { client_uuid: clientUuid, ...venta }
+    let enviado = false
 
     try {
       if (!navigator.onLine) {
@@ -359,15 +416,17 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         }
         throw new TypeError('Offline')
       }
+      enviado = true
       const res = await apiFetch<{ data: OrdenDetalle }>('/pos/ordenes', {
         method: 'POST',
         token: auth.token,
         terminalId: auth.terminal?.id ?? null,
         idempotencyKey: clientUuid,
-        body: payload,
+        body: pin ? { ...payload, pin_autorizacion: pin } : payload,
       })
       ultimaOrden.value = res.data
       ordenes.value = [res.data, ...ordenes.value.filter((o) => o.id !== res.data.id)]
+      intentoIncierto = null
       limpiarCarrito()
       if (pagos && pagos.length > 0) {
         void useCajaStore().cargarTurnoActivo()
@@ -375,7 +434,16 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       return { encoladaOffline: false, orden: res.data }
     } catch (err) {
     // Si es fallo de red / offline, encolar en Dexie pending_sales (solo sin cupón)
-      if (!cuponAplicado.value && (err instanceof TypeError || !navigator.onLine)) {
+      const sinRed = err instanceof TypeError || !navigator.onLine
+      if (enviado && esResultadoIncierto(err)) intentoIncierto = contenido
+      // Una venta que necesita supervisor no se encola: el PIN no puede guardarse.
+      if (sinRed && conAutorizacion) {
+        const mensaje =
+          intentoIncierto === null ? SIN_CONEXION_AUTORIZACION : `${SIN_CONEXION_AUTORIZACION} ${INTENTO_INCIERTO}`
+        error.value = mensaje
+        throw new Error(mensaje)
+      }
+      if (sinRed && !cuponAplicado.value) {
         const record: PendingSaleRecord = {
           clientUuid,
           payload,
@@ -385,6 +453,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
         }
         await posDb.pending_sales.put(record)
         pendientes.value = await posDb.pending_sales.toArray()
+        intentoIncierto = null
         limpiarCarrito()
         return { encoladaOffline: true, orden: null }
       }
@@ -474,16 +543,41 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
+  function consultarOrdenes(qs: string) {
+    return apiFetch<{ data: OrdenDetalle[]; meta?: { last_page: number } }>(`/pos/ordenes${qs}`, {
+      token: auth.token,
+      terminalId: auth.terminal?.id ?? null,
+    })
+  }
+
+  // Las órdenes sin terminar bloquean el cierre: deben verse aunque sean más viejas que la primera página.
+  async function ordenesSinTerminar(turnoCajaId: number): Promise<OrdenDetalle[]> {
+    const porEstado = await Promise.all(
+      ['ABIERTA', 'EN_COCINA'].map(async (estado) => {
+        const todas: OrdenDetalle[] = []
+        let ultima = 1
+        for (let pagina = 1; pagina <= ultima; pagina++) {
+          const res = await consultarOrdenes(`?turno_caja_id=${turnoCajaId}&estado=${estado}&per_page=100&page=${pagina}`)
+          todas.push(...res.data)
+          ultima = res.meta?.last_page ?? 1
+        }
+        return todas
+      }),
+    )
+    return porEstado.flat()
+  }
+
   async function cargarOrdenes(turnoCajaId?: number): Promise<void> {
     loading.value = true
     error.value = null
     try {
       const qs = turnoCajaId ? `?turno_caja_id=${turnoCajaId}&per_page=50` : '?per_page=50'
-      const res = await apiFetch<{ data: OrdenDetalle[] }>(`/pos/ordenes${qs}`, {
-        token: auth.token,
-        terminalId: auth.terminal?.id ?? null,
-      })
-      ordenes.value = res.data
+      const [recientes, sinTerminar] = await Promise.all([
+        consultarOrdenes(qs),
+        turnoCajaId ? ordenesSinTerminar(turnoCajaId) : [],
+      ])
+      const vistas = new Set(recientes.data.map((o) => o.id))
+      ordenes.value = [...recientes.data, ...sinTerminar.filter((o) => !vistas.has(o.id))]
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error cargando órdenes.'
     } finally {
@@ -643,6 +737,8 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cuponError,
     validandoCupon,
     notas,
+    pinAutorizacion,
+    requiereAutorizacion,
     ordenes,
     pendientes,
     pendientesCount,
@@ -653,6 +749,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     error,
     ultimaOrden,
     hidratarCatalogosPos,
+    cargarPendientes,
     sincronizarCatalogosPos,
     agregarAlCarrito,
     actualizarCantidad,

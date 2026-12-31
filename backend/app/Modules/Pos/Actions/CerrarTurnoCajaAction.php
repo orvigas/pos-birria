@@ -56,6 +56,19 @@ final readonly class CerrarTurnoCajaAction
                 throw new DomainProblemException(409, 'TURNO_YA_CERRADO', 'El turno de caja ya se encuentra cerrado.');
             }
 
+            // PENDIENTE_PAGO no bloquea: la vista de caja solo avisa.
+            $sinTerminar = $lockedTurno->ordenes()
+                ->whereHas('estado', static fn ($q) => $q->whereIn('codigo', ['ABIERTA', 'EN_COCINA']))
+                ->orderBy('id')
+                ->pluck('folio');
+
+            if ($sinTerminar->isNotEmpty()) {
+                $folios = $sinTerminar->take(10)->implode(', ');
+                $resto = $sinTerminar->count() > 10 ? ' y '.($sinTerminar->count() - 10).' más' : '';
+
+                throw new DomainProblemException(409, 'ORDENES_ABIERTAS', "No se puede cerrar el turno: hay {$sinTerminar->count()} orden(es) abierta(s) o en cocina ({$folios}{$resto}). Cóbralas o cancélalas en la pestaña Órdenes.");
+            }
+
             $lockedTurno->update([
                 'usuario_cierre_id' => $usuario->id,
                 'efectivo_contado_cierre_mxn' => $efectivoContadoCierreMxn,

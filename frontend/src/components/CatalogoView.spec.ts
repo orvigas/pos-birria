@@ -307,6 +307,14 @@ describe('CatalogoView — pago mixto', () => {
     expect(pagos[1]!.monto_mxn).toBe('50.00')
   })
 
+  it('muestra el error del cobro dentro del modal, que tapa el resto de la pantalla', async () => {
+    const { wrapper } = await abrirCobroMixto()
+    useOrdenesStore().error = 'Revisa Órdenes antes de cobrar de nuevo.'
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('[data-testid="error-cobro"]').text()).toContain('Revisa Órdenes')
+  })
+
   it('con "Recibido" vacío envía el monto aplicado como recibido', async () => {
     const { wrapper, enviarSpy, confirmar } = await abrirCobroMixto()
     await wrapper.find('input[type="checkbox"]').setValue(false)
@@ -315,5 +323,107 @@ describe('CatalogoView — pago mixto', () => {
     await confirmar().trigger('click')
 
     expect(enviarSpy.mock.calls[0]![0]![0]).toMatchObject({ monto_mxn: '150.00', monto_recibido_mxn: '150.00' })
+  })
+})
+
+describe('CatalogoView — precio libre con PIN (TKT-060)', () => {
+  const especial: SyncProducto = {
+    id: 90,
+    sku: 'SYS-CUSTOM',
+    nombre: 'Pedido especial',
+    descripcion: null,
+    tipo: 'especial',
+    precio_base_mxn: '0.00',
+    tasa_iva: '0.0000',
+    agotado_hoy: false,
+    categoria_ids: [],
+    modificador_ids: [],
+    combo_items: [],
+    combo_grupos: [],
+  }
+
+  async function abrirModalEspecial(puedeCancelar: boolean) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    vi.spyOn(useAuthStore(), 'hasPermission').mockImplementation((p) => p === 'pos.ordenes.cancelar' && puedeCancelar)
+    const catalogo = useCatalogoStore()
+    vi.spyOn(catalogo, 'hidratarDesdeDexie').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'sincronizarCatalogo').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'inicializarMenuPorTurno').mockResolvedValue(undefined as never)
+    vi.spyOn(catalogo, 'iniciarReloj').mockImplementation(() => {})
+    vi.spyOn(catalogo, 'detenerReloj').mockImplementation(() => {})
+    catalogo.snapshot = {
+      mode: 'full',
+      sync_version: 1,
+      synced_at: '2026-12-30T12:00:00Z',
+      menus: [
+        { id: 2, nombre: 'Menú', descripcion: null, productos: [{ producto_id: 90, precio_menu_mxn: null, orden_display: 1, activo: true }] },
+      ],
+      horarios: [],
+      categorias: [],
+      productos: [especial],
+      modificadores: [],
+    }
+    const ordenes = useOrdenesStore()
+    vi.spyOn(ordenes, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+    vi.spyOn(ordenes, 'sincronizarCatalogosPos').mockResolvedValue(undefined as never)
+
+    const wrapper = shallowMount(CatalogoView, { global: { plugins: [pinia] } })
+    await wrapper.findAll('button').find((b) => b.text().includes('Pedido especial'))!.trigger('click')
+    const modal = () => wrapper.find('[role="dialog"]')
+    const agregar = () => modal().findAll('button').find((b) => b.text().trim() === 'Agregar')!.trigger('click')
+    await modal().find('input[placeholder="Descripción del pedido especial"]').setValue('Encargo')
+    return { wrapper, ordenes, modal, agregar }
+  }
+
+  it('pide el PIN al cajero, avisa que requiere conexión y permite corregirlo en el carrito', async () => {
+    const { wrapper, ordenes, modal, agregar } = await abrirModalEspecial(false)
+    expect(modal().text()).toContain('requiere conexión')
+
+    await modal().find('input[placeholder="Precio MXN"]').setValue('30')
+    await agregar()
+    expect(modal().find('[role="alert"]').text()).toContain('PIN')
+    expect(ordenes.carrito).toHaveLength(0)
+
+    await modal().find('input[placeholder="PIN de supervisor"]').setValue('1111')
+    await agregar()
+    expect(modal().exists()).toBe(false)
+    expect(ordenes.carrito).toHaveLength(1)
+    expect(ordenes.pinAutorizacion).toBe('1111')
+
+    await wrapper.find('input[placeholder="PIN de supervisor"]').setValue('4321')
+    expect(ordenes.pinAutorizacion).toBe('4321')
+  })
+
+  it('permite corregir el PIN desde el modal de cobro y no lo abre con un error anterior', async () => {
+    const { wrapper, ordenes, modal, agregar } = await abrirModalEspecial(false)
+    await modal().find('input[placeholder="Precio MXN"]').setValue('30')
+    await modal().find('input[placeholder="PIN de supervisor"]').setValue('1111')
+    await agregar()
+
+    ordenes.error = 'Error viejo de otra operación'
+    await wrapper.findAll('button').find((b) => b.text().includes('Cobrar Ahora'))!.trigger('click')
+    expect(ordenes.error).toBeNull()
+    expect(wrapper.find('[data-testid="error-cobro"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="pin-cobro"]').setValue('4321')
+    expect(ordenes.pinAutorizacion).toBe('4321')
+  })
+
+  it('no pide PIN a quien puede cancelar, pero exige un precio mayor a cero', async () => {
+    const { wrapper, ordenes, modal, agregar } = await abrirModalEspecial(true)
+    expect(modal().find('input[placeholder="PIN de supervisor"]').exists()).toBe(false)
+
+    await modal().find('input[placeholder="Precio MXN"]').setValue('0')
+    await agregar()
+    expect(modal().find('[role="alert"]').text()).toContain('precio válido')
+    expect(ordenes.carrito).toHaveLength(0)
+
+    await modal().find('input[placeholder="Precio MXN"]').setValue('30')
+    await agregar()
+    expect(ordenes.carrito).toHaveLength(1)
+    await wrapper.findAll('button').find((b) => b.text().includes('Cobrar Ahora'))!.trigger('click')
+    expect(wrapper.find('input[placeholder="PIN de supervisor"]').exists()).toBe(false)
   })
 })
