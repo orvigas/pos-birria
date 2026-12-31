@@ -41,7 +41,7 @@ final readonly class CuponService
 
         $query = Cupon::query()
             ->with(['campana', 'productoRegalo'])
-            ->whereRaw('UPPER(codigo) = ?', [$codigoNorm]);
+            ->where('codigo', $codigoNorm);
 
         if ($bloquear) {
             $query->lockForUpdate();
@@ -101,6 +101,10 @@ final readonly class CuponService
         $producto = $cupon->productoRegalo;
         if (! $producto->activo) {
             throw new DomainProblemException(409, 'PRODUCTO_REGALO_INACTIVO', 'El producto regalo de este cupón no está disponible.');
+        }
+
+        if ($producto->agotado_hoy) {
+            throw new DomainProblemException(409, 'PRODUCTO_REGALO_AGOTADO', 'El producto regalo de este cupón está agotado por hoy.');
         }
 
         $descuentoMxn = round((float) $producto->precio_base_mxn, 2);
