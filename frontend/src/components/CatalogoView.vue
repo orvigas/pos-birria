@@ -97,9 +97,20 @@ const totalTexto = computed(() => centavosAPesos(ordenes.totalesCarrito.totalCen
 const pagoMonto2 = computed(() =>
   centavosAPesos(Math.max(0, ordenes.totalesCarrito.totalCentavos - pesosACentavos(pagoMonto1.value))),
 )
-const mixtoInvalido = computed(() => {
+// La suma aplicada debe ser igual al total; el cambio se expresa en el monto recibido
+const montoInvalido = computed(() => {
   const primero = pesosACentavos(pagoMonto1.value)
-  return pagoMixto.value && (primero <= 0 || primero >= ordenes.totalesCarrito.totalCentavos)
+  const total = ordenes.totalesCarrito.totalCentavos
+  return pagoMixto.value ? primero <= 0 || primero >= total : primero !== total
+})
+// En mixto "Recibido" sigue al monto 1 (sin cambio falso) hasta que se capture otro
+watch([pagoMonto1, pagoMixto], ([monto, mixto], [, eraMixto]) => {
+  if (mixto) {
+    pagoRecibido1.value = monto
+  } else if (eraMixto) {
+    pagoMonto1.value = totalTexto.value
+    pagoRecibido1.value = totalTexto.value
+  }
 })
 
 const modificadoresDisponibles = computed(() => catalogo.snapshot?.modificadores ?? [])
@@ -801,7 +812,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <button type="button" class="min-h-11 rounded-xl border border-stone-700 px-4 text-xs text-stone-300 cursor-pointer" @click="modalCobro = false">
             Cancelar
           </button>
-          <button type="button" :disabled="ordenes.loading || mixtoInvalido" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
+          <button type="button" :disabled="ordenes.loading || montoInvalido" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" @click="confirmarCobroInmediato">
             <Printer class="h-4 w-4 shrink-0" />
             <span>Cobrar e Imprimir</span>
           </button>
