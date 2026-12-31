@@ -1,6 +1,6 @@
 # TKT-061: Rendimiento: índices y búsqueda de cupones
 
-- **Estado:** En Arquitectura
+- **Estado:** Documentado
 - **Fase:** Fase 1
 - **Módulos afectados:** pos, inventario, marketing
 - **Solicitado / Validado:** 2026-12-30
@@ -12,9 +12,11 @@
 Reducir latencia y bloqueos sin riesgo para los datos.
 
 ## Criterios de Aceptación
-- [ ] Migración solo aditiva con cinco índices `CONCURRENTLY`.
-- [ ] La búsqueda de cupones usa el índice de `codigo`.
-- [ ] Un cupón cuyo regalo está agotado hoy se rechaza.
+- [x] Migración solo aditiva con cinco índices `CONCURRENTLY`.
+- [x] La búsqueda de cupones usa el índice de `codigo`.
+- [x] Un cupón cuyo regalo está agotado hoy se rechaza.
+
+QA aprobado el 2026-12-30 (release `v1.23.0`).
 
 ## Impacto en Base de Datos (5FN) y POS
 

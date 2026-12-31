@@ -1,16 +1,24 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.16.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.23.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
 ## 1. Autorizaciones con PIN
 Tu PIN de supervisor autoriza:
-- **Cancelaciones totales o parciales** de órdenes en curso o cobradas.
+- **Cancelaciones** de órdenes en curso o cobradas.
+- **Precio libre** (`Pedido Especial`) y **envío manual** (`Envío a domicilio`) capturados por un cajero. Requiere conexión. Con tu sesión no se te pide PIN.
+- **Descartar una venta offline rechazada** (motivo obligatorio; queda en la bitácora con quién autorizó).
 - **Movimientos manuales de efectivo** en caja (entradas o retiros).
 - Define si el producto cancelado **reingresa a stock** (`reingresa_stock = true`) o si debe registrarse como merma operativa.
 
 > Nunca compartas tu PIN personal; todas las autorizaciones quedan registradas en `auditoria.audit_logs` con tu usuario y fecha.
+
+### Ventas offline que dependen de ti
+- Si una venta guardada sin conexión fue rechazada porque **pide PIN de supervisor**, no se descarta: **inicia sesión en ese dispositivo** y en `Órdenes` pulsa **`Sync offline`**.
+- Si una venta offline lleva precio libre y la capturaste tú pero la sincroniza un cajero, se rechaza por PIN: sincronízala tú.
+- Para los demás rechazos, el orden es **descartar y luego recapturar**, y solo si el dinero se recibió. El aviso de recaptura se pierde al recargar.
+- Antes del cierre, revisa que ningún dispositivo tenga ventas sin sincronizar (el bloqueo solo ve el equipo donde se cierra) y que no queden órdenes `ABIERTA` o `EN_COCINA`.
 
 ---
 
@@ -75,6 +83,7 @@ Tu PIN de supervisor autoriza:
    - Selecciona el motivo correspondiente para análisis de pérdidas.
 2. **Registrar gasto (fijo o variable):**
    - Clasifica por categoría, tipo (`fijo` / `variable`), periodicidad y monto.
+   - Un gasto pagado con la caja (y cualquier retiro) **no puede superar el efectivo esperado** del turno; las propinas en efectivo no cuentan.
    - Si se pagó con efectivo de la caja abierta, activa la opción de **retiro de caja** para crear el movimiento atómico en `pos.caja_movimientos` y cuadrar el arqueo automáticamente (también puede registrarse directo desde **Caja → Retiro** marcando **"Registrar también como gasto en Finanzas"** con tu PIN de supervisor).
    - Los gastos vinculados a un retiro de caja conservan método de pago `EFECTIVO` para mantener la integridad con el arqueo.
    - Todas las fechas y cortes operan en hora local de México (`America/Mexico_City`), incluso después de las `18:00` hrs.

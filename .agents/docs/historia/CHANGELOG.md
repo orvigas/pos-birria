@@ -2,6 +2,35 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.23.0] - 2026-12-30
+
+Fase A: integridad del cobro, controles de caja y correcciones (`TKT-058` a `TKT-061`).
+
+> **Notas de publicación**
+> - **Antes de esta versión las ventas sin conexión no se podían guardar** (`DataCloneError` silencioso, presente desde `TKT-007`). Conviene revisar la caja de los días con cortes de internet.
+> - Desplegar con **turnos cerrados**, **sincronizar todos los dispositivos antes** y **recargar cada uno después**.
+> - Una migración aditiva (cinco índices `CONCURRENTLY`), con respaldo `pg_dump` previo. Sin variables de entorno nuevas ni cambios en `deploy/`.
+
+### Added
+- (`TKT-060`) PIN de supervisor, con conexión, para precio libre (`Pedido Especial`) y envío manual (`Envío a domicilio`) capturados por un cajero; también para descuento manual vía API (`403 PIN_AUTORIZACION_REQUERIDO`). El PIN no se guarda en IndexedDB.
+- (`TKT-059`) Lista **Ventas sin sincronizar** en `Órdenes` con detalle y motivo; descarte de las rechazadas con motivo y PIN (`POST /api/v1/pos/ventas-offline/descartar`, auditado como `descartar_venta_offline`, `409 VENTA_YA_REGISTRADA`) y aviso **Por volver a capturar**.
+- (`TKT-061`) Índices `idx_pos_orden_items_orden_id`, `idx_pos_orden_pagos_orden_id`, `idx_pos_oim_orden_item_id`, `idx_pos_ordenes_estado_cobrado_en` e `idx_inv_movimientos_tipo_creado_en`.
+
+### Changed
+- (`TKT-059`) La suma de pagos debe ser igual al total (`422 MONTO_PAGOS_DESCUADRADO`); el cambio va en `monto_recibido_mxn`. En pago mixto el segundo monto se calcula solo; referencia y mesa obligatorias se validan antes de cobrar.
+- (`TKT-060`) Retiros y gastos pagados de caja limitados al efectivo esperado, sin propinas (`422 SALDO_INSUFICIENTE`). No se cierra turno con órdenes `ABIERTA`/`EN_COCINA` (`409 ORDENES_ABIERTAS`) ni con ventas offline pendientes en el dispositivo. `Órdenes` muestra todas las órdenes sin terminar del turno.
+- (`TKT-060`) Un reintento del mismo carrito reutiliza su `client_uuid`; si el carrito cambió tras un intento incierto, se pide revisar `Órdenes`.
+- (`TKT-059`) Al cancelar el regalo o bajar del consumo mínimo por cancelación de ítems, el cupón se libera y no queda descuento; una orden sin ítems activos queda `CANCELADA` (la cancelación por ítem solo existe en la API).
+
+### Fixed
+- (`TKT-059`) Las ventas offline se guardan; si no pueden guardarse o el cobro falla, se muestra el error y se conserva el carrito.
+- (`TKT-058`) La sesión de WhatsApp del pedido se limpia al aprobar, rechazar o cancelar sin borrar la de un pedido nuevo; listar y ver órdenes `PENDIENTE_PAGO` con varios ítems responde `200`; el outbox se procesa por `creado_en` e `id`.
+- (`TKT-061`) La búsqueda de cupones usa el índice de `codigo`; un cupón con regalo agotado hoy se rechaza (`409 PRODUCTO_REGALO_AGOTADO`).
+
+### Limitaciones conocidas
+- El aviso de recaptura se pierde al recargar; el bloqueo de cierre por ventas offline solo cubre el dispositivo que cierra.
+- Al cobrar una orden abierta sin red el error se muestra como `Failed to fetch`.
+
 ## [1.22.0] - 2026-12-29
 
 ### Added

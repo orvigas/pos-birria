@@ -72,10 +72,10 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-055](./TKT-055-menu-vigente-horarios-override-cache.md) | Menú Vigente Real, No-Overlap de Horarios, Override Manual de Menú e Invalidación de Caché en Vivo | Fase 1.5 | En Desarrollo |
 | [TKT-056](./TKT-056-impresion-termica-multiplataforma.md) | Impresión Térmica Multiplataforma (macOS / Windows / Linux / Android) | Fase 1 | En Desarrollo |
 | [TKT-057](./TKT-057-autodeteccion-impresora-termica.md) | Detección Automática de Impresora Térmica (`auto`) | Fase 1 | En Desarrollo |
-| [TKT-058](./TKT-058-correcciones-urgentes-bot-ordenes-outbox.md) | Correcciones urgentes (WhatsApp, órdenes, outbox) | Fase 1 | En Arquitectura |
-| [TKT-059](./TKT-059-integridad-del-cobro.md) | Integridad del cobro | Fase 1 | En Arquitectura |
-| [TKT-060](./TKT-060-controles-de-caja.md) | Controles de caja | Fase 1 | En Arquitectura |
-| [TKT-061](./TKT-061-rendimiento-indices-cupones.md) | Índices y búsqueda de cupones | Fase 1 | En Arquitectura |
+| [TKT-058](./TKT-058-correcciones-urgentes-bot-ordenes-outbox.md) | Correcciones urgentes (WhatsApp, órdenes, outbox) | Fase 1 | Documentado |
+| [TKT-059](./TKT-059-integridad-del-cobro.md) | Integridad del cobro | Fase 1 | Documentado |
+| [TKT-060](./TKT-060-controles-de-caja.md) | Controles de caja | Fase 1 | Documentado |
+| [TKT-061](./TKT-061-rendimiento-indices-cupones.md) | Índices y búsqueda de cupones | Fase 1 | Documentado |
 
 ---
 
