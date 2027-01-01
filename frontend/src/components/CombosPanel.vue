@@ -36,7 +36,6 @@ onMounted(() => void admin.cargarCombos())
       Deja el campo vacío para usar el extra capturado a mano (bebidas).
     </p>
     <p v-if="aviso" class="rounded-xl border border-emerald-700/60 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-200">{{ aviso }}</p>
-    <p v-if="admin.error" role="alert" class="rounded-xl border border-red-700/60 bg-red-950/50 px-4 py-2.5 text-xs text-red-200">{{ admin.error }}</p>
 
     <section v-for="combo in admin.combos" :key="combo.id" class="rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-3">
       <h3 class="text-sm font-bold text-birria-dorado">{{ combo.nombre }} · ${{ combo.precio_base_mxn }}</h3>

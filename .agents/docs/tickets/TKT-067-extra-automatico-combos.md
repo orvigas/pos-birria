@@ -27,7 +27,7 @@ Las ocho migraciones se reemplazaron por `2027_01_01_000000_esquema_consolidado`
 Respaldo previo de producción (2027-01-01, SHA-256 `8b7da3802da25128e06ff9e4a88ffc1684cfb4fe237d5539c0e373ed62a65dd3`): `/opt/pos-birria/backups/manual/20270101T080258Z-pre-tkt067.sql.gz` y copia en el equipo del propietario. Contiene datos de clientes: no se versiona.
 
 ## QA (aprobado)
-- Pruebas en rojo primero; backend 304 en verde, Pint y Larastan; frontend 283 en verde, cobertura de líneas 95.55 %, typecheck y build.
+- Pruebas en rojo primero; backend 304 en verde, Pint y Larastan; frontend 284 en verde, cobertura de líneas 95.55 %, typecheck y build.
 - Sobre copia de producción: esquema idéntico al de una instalación nueva; solo cambian los dos grupos de molotes, la fecha de los combos 25 y 26 y el registro de la migración. Ventas intactas.
 - Navegador contra el API real: alta de un molote de $36 (+$6) y cambio del precio incluido.
 - La actualización de la comanda se probó con pruebas unitarias, no en navegador. No probado en dispositivos reales.

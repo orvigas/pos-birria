@@ -53,4 +53,16 @@ describe('AdminView: opción en combos', () => {
       expect.objectContaining({ method: 'POST', body: expect.objectContaining({ combo_grupo_ids: [1] }) }),
     )
   })
+
+  it('un error al guardar el precio incluido se muestra una sola vez', async () => {
+    const w = mount(AdminView)
+    await flushPromises()
+    await w.findAll('button').find((b) => b.text() === 'Combos')!.trigger('click')
+    await flushPromises()
+    fetch.mockRejectedValueOnce(new Error('Fallo al guardar'))
+    await w.get('[data-testid="guardar-grupo-1"]').trigger('submit')
+    await flushPromises()
+
+    expect(w.text().match(/Fallo al guardar/g)).toHaveLength(1)
+  })
 })

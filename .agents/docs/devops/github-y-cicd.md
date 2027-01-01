@@ -34,5 +34,8 @@ Antes de mezclar `develop → main` y etiquetar (`vX.Y.Z`), se presenta al usuar
 - Lista de tickets incluidos y evidencia de QA aprobada.
 - Cambios en [CHANGELOG.md](../historia/CHANGELOG.md), manuales y migraciones/variables `.env` requeridas en el VPS.
 
+## Migración única desde `v1.26.0`
+Restaurar un respaldo anterior a `v1.25.1` requiere desplegar primero `v1.25.1` y después la versión actual.
+
 ## Variables opcionales desde `v1.11.0`
 `NLU_BASE_URL` y `NLU_API_KEY` viven en `/opt/pos-birria/.env` (no en GitHub). Sin llave, la IA del bot permanece inactiva. Guía: `ia-bot-openrouter.md`.
