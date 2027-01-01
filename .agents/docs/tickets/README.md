@@ -78,6 +78,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-061](./TKT-061-rendimiento-indices-cupones.md) | Índices y búsqueda de cupones | Fase 1 | Documentado |
 | [TKT-062](./TKT-062-cobro-resiliente.md) | No perder ni duplicar ventas al cobrar | Fase 1 | Documentado |
 | [TKT-063](./TKT-063-sync-automatica.md) | Las ventas en cola se envían solas | Fase 1 | Documentado |
+| [TKT-064](./TKT-064-caja-en-servicio.md) | No dejar la caja fuera de servicio | Fase 1 | Documentado |
 
 ---
 

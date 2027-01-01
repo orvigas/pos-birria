@@ -16,6 +16,7 @@ import {
 import AdminView from './components/AdminView.vue'
 import AssistantDrawer from './components/AssistantDrawer.vue'
 import CajaView from './components/CajaView.vue'
+import ConfirmarSalida from './components/ConfirmarSalida.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
 import OrdenesView from './components/OrdenesView.vue'
@@ -45,6 +46,20 @@ const ordenes = useOrdenesStore()
 const whatsappHandoff = useWhatsappHandoffStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'reparto' | 'admin'>('caja')
 const assistantOpen = ref(false)
+const confirmandoSalida = ref(false)
+const salidaFallida = ref(false)
+
+function pedirSalida(): void {
+  salidaFallida.value = false
+  confirmandoSalida.value = true
+  void ordenes.cargarPendientes().catch(() => undefined)
+}
+
+async function confirmarSalida(): Promise<void> {
+  const salio = await auth.logout()
+  salidaFallida.value = !salio
+  confirmandoSalida.value = !salio
+}
 const negocioNombre = ref(loadBusinessConfig().nombre)
 
 const canSeeCaja = computed(
@@ -246,6 +261,7 @@ function onOnline(): void {
   if (auth.isAuthenticated) {
     void ordenes.sincronizarAutomatico()
     void pollWhatsappAlerts()
+    if (caja.turnoSinVerificar) void caja.cargarTurnoActivo()
   }
 }
 
@@ -437,7 +453,7 @@ onUnmounted(() => {
               type="button"
               :disabled="auth.loading"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
-              @click="auth.logout"
+              @click="pedirSalida"
             >
               <LogOut class="h-4 w-4 shrink-0" />
               <span>Salir</span>
@@ -446,6 +462,15 @@ onUnmounted(() => {
         </div>
       </div>
     </header>
+
+    <ConfirmarSalida
+      v-if="confirmandoSalida && auth.isAuthenticated"
+      :pendientes="ordenes.pendientesCount"
+      :offline="!system.isOnline"
+      :fallo="salidaFallida"
+      @confirmar="confirmarSalida"
+      @cancelar="confirmandoSalida = false"
+    />
 
     <p
       v-if="system.actualizacionPendiente"

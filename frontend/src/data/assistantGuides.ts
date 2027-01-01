@@ -251,6 +251,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
       'Las ventas se guardan en este dispositivo. No hay precio libre para cajero ni cupones sin conexión.',
       'Los tickets térmicos (58mm/80mm) se imprimen localmente con la configuración guardada.',
       'Con conexión, las ventas en cola se envían solas cada 30 segundos; en Órdenes puedes pulsar "Sync offline" para no esperar. No se duplican.',
+      'Si recargas sin red verás "Turno abierto (sin verificar)": puedes vender, no abras otro turno. Sin conexión no se puede cerrar sesión.',
       'Si el servidor no responde en 10 segundos al cobrar, la venta queda en cola y se envía sola: no la captures de nuevo. Con cupón o PIN, revisa Órdenes antes de cobrar otra vez.',
       'Si la app se recarga, el carrito se recupera. Una versión nueva se instala sola al terminar la venta.',
       'No borres los datos del navegador mientras haya ventas sin sincronizar.',

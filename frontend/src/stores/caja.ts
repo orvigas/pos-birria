@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { posDb } from '../db/dexie'
+import { posDb, type ActiveShiftRecord } from '../db/dexie'
 import { apiFetch, ApiError } from '../services/api'
 import { useAuthStore } from './auth'
 
@@ -87,6 +87,8 @@ export const useCajaStore = defineStore('caja', () => {
   const turnoActivo = ref<TurnoCajaItem | null>(null)
   /** Id del turno según el servidor; `undefined` mientras no se haya podido consultar. */
   const turnoVerificado = ref<number | null | undefined>(undefined)
+  /** Turno recordado en este equipo cuando no se pudo consultar al servidor. */
+  const turnoSinVerificar = ref<ActiveShiftRecord | null>(null)
   const ultimoCierre = ref<TurnoCajaItem | null>(null)
   const movimientos = ref<CajaMovimientoItem[]>([])
   const movimientosLoading = ref(false)
@@ -127,6 +129,15 @@ export const useCajaStore = defineStore('caja', () => {
     }
   }
 
+  async function leerTurnoGuardado(terminalId: number): Promise<ActiveShiftRecord | null> {
+    try {
+      const guardado = await posDb.active_shift.toCollection().first()
+      return guardado?.terminalId === String(terminalId) ? guardado : null
+    } catch {
+      return null
+    }
+  }
+
   async function cargarTurnoActivo(): Promise<void> {
     const auth = useAuthStore()
     if (!auth.token || !auth.terminal) return
@@ -139,12 +150,17 @@ export const useCajaStore = defineStore('caja', () => {
       })
       turnoActivo.value = response.data
       turnoVerificado.value = response.data?.id ?? null
+      turnoSinVerificar.value = null
       if (!response.data) {
         movimientos.value = []
       }
       await syncShiftToDexie(response.data)
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Sin conexión para consultar turno.'
+      const inalcanzable = !(err instanceof ApiError) || err.status >= 500
+      if (inalcanzable && !turnoActivo.value) {
+        turnoSinVerificar.value = await leerTurnoGuardado(auth.terminal.id)
+      }
     } finally {
       loading.value = false
     }
@@ -329,6 +345,7 @@ export const useCajaStore = defineStore('caja', () => {
   return {
     turnoActivo,
     turnoVerificado,
+    turnoSinVerificar,
     ultimoCierre,
     movimientos,
     movimientosLoading,

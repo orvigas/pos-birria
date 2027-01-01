@@ -202,9 +202,29 @@ async function handleCerrarTurno() {
       </button>
     </div>
 
+    <div
+      v-if="!caja.turnoActivo && caja.turnoSinVerificar"
+      data-testid="turno-sin-verificar"
+      class="rounded-2xl border border-amber-500/50 bg-stone-900/95 p-6 shadow-xl"
+    >
+      <h2 class="text-xl font-bold text-stone-50">Turno abierto (sin verificar)</h2>
+      <p class="mt-2 text-sm text-stone-300">
+        No se pudo consultar al servidor. Puedes seguir vendiendo; los totales, los movimientos y el cierre
+        se habilitan cuando vuelva la conexión.
+      </p>
+      <button
+        type="button"
+        :disabled="caja.loading"
+        class="mt-4 min-h-12 rounded-xl border border-amber-500/60 bg-amber-950 px-5 text-sm font-semibold text-amber-100 cursor-pointer disabled:opacity-40"
+        @click="caja.cargarTurnoActivo()"
+      >
+        Reintentar
+      </button>
+    </div>
+
     <!-- Sin turno abierto: Abrir Turno -->
     <div
-      v-if="!caja.turnoActivo"
+      v-else-if="!caja.turnoActivo"
       class="rounded-2xl border border-birria-ambar/30 bg-stone-900/95 p-6 shadow-xl"
     >
       <h2 class="text-xl font-bold text-stone-50">Abrir Turno de Caja</h2>
