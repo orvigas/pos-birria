@@ -2,7 +2,7 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
-## [Sin publicar]
+## [1.25.0] - 2027-01-01
 
 `TKT-064` y `TKT-065`: no dejar la caja fuera de servicio y cobrar con menos toques. Solo `frontend/`.
 

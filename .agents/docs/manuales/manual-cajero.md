@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.24.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.25.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -40,6 +40,9 @@
    - Para cargos especiales usa **Pedido Especial** (`SYS-CUSTOM`) y para el envío manual **Envío a domicilio** (`SYS-DELIVERY`); ambos piden autorización (ver abajo).
 3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente). Si el canal usa mesa, **elige la mesa**: sin ella no se puede cobrar.
 4. En **celular o tablet vertical**, abajo tienes siempre el número de artículos, el total y **`Cobrar`**. Toca el total (**Ver comanda**) para cambiar cantidades, canal, mesa o cupón, y **`Seguir agregando`** para regresar. En **tablet horizontal** la comanda queda fija a la derecha.
+
+![Celular: barra fija con artículos, total y Cobrar](./imagenes/03e-pos-celular-barra.png)
+
 5. Opciones de cierre:
    - **Cobrar ahora:** admite **pago mixto** (dos métodos, ej. efectivo + tarjeta). El sistema calcula el cambio (ver **Montos exactos** abajo).
    - **Guardar comanda abierta:** déjala pendiente en **Órdenes** para agregar más productos o cobrar después.
@@ -56,6 +59,9 @@
 
 ### Montos exactos, referencia y mesa
 - Elige el método tocando su botón. En **efectivo**, toca **`Exacto`**, **`$100`**, **`$200`** o **`$500`** (o escribe en **Recibido**). Tocar un billete **no cobra**: confirma después.
+
+![Cobro en efectivo: billetes, recibido y cambio en grande](./imagenes/03d-pos-cobro-efectivo.png)
+
 - El **cambio** se ve en grande al capturar y, ya cobrada la venta, en un aviso verde. Entrégalo y toca **`Listo`**.
 - Si el canal usa mesa y no la has elegido, **`Cobrar`** abre la comanda para elegirla.
 - En **pago mixto**, escribe el primer **Monto aplicado** (mayor a cero y menor al total); el segundo se calcula solo y no se puede editar.
