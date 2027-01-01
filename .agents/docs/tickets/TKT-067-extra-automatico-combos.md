@@ -1,7 +1,7 @@
 # TKT-067: Extra automático en combos y migración única
 
 - **Fase:** 1
-- **Estado:** Documentado (sin publicar)
+- **Estado:** Documentado (publicado en `v1.26.0`)
 - **Origen:** «Cobra 10 pesos menos»: el Molote de Birria cuesta $35, pero dentro de los combos tenía extra $0. Diseño aprobado el 2027-01-01.
 
 ## Regla
