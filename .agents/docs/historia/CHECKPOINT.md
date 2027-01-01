@@ -1,8 +1,8 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2026-12-31
-- **En `main`:** `v1.23.0` (`db7d2fb`). El estado del VPS no se verificó en esta actualización.
-- **Listo para publicar (requiere autorización del usuario):** `v1.24.0` (`TKT-062` y `TKT-063`), QA aprobado, solo `frontend/`.
+- **En producción:** `v1.24.0` (`TKT-062` y `TKT-063`, solo `frontend/`), publicado el 2026-12-31 desde `main` (`1de87b0`). CI y despliegue en verde; POS y landing respondieron `200`.
+- **Manuales:** los 4 PDF `v1.24.0` se enviaron por correo.
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
@@ -17,7 +17,7 @@
 - **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
-- **`v1.24.0`:** publicar fuera del horario de venta; `Sync offline` en todos los dispositivos antes; cerrar y abrir la app en cada uno después. Los 4 PDF `v1.24.0` están generados y **sin enviar**.
+- **Seguimiento de `v1.24.0`:** antes de vender, cerrar y abrir la app en cada dispositivo, confirmar que no queden ventas por sincronizar y hacer un cobro de prueba en tablet y celular (no se probó en equipos reales).
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).
 - `deploy/backup.sh` se copia a mano.
 
