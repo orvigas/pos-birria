@@ -532,7 +532,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <main class="relative z-10 mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
+    <main class="relative mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
       <LoginView v-if="!auth.isAuthenticated" />
       <CajaView v-else-if="activeTab === 'caja'" />
       <CatalogoView v-else-if="activeTab === 'catalogo'" />
@@ -544,7 +544,8 @@ onUnmounted(() => {
     <button
       v-if="auth.isAuthenticated"
       type="button"
-      class="fixed bottom-4 right-4 z-40 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-birria-ambar/70 bg-birria-guinda px-4 text-xs font-bold text-amber-100 shadow-lg hover:bg-birria-guinda-light cursor-pointer"
+      class="fixed z-30 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-birria-ambar/70 bg-birria-guinda px-4 text-xs font-bold text-amber-100 shadow-lg hover:bg-birria-guinda-light cursor-pointer"
+      :class="activeTab === 'catalogo' ? 'bottom-24 right-4 lg:bottom-4 lg:left-4 lg:right-auto' : 'bottom-4 right-4'"
       aria-label="Abrir ayuda interactiva"
       @click="assistantOpen = true"
     >
