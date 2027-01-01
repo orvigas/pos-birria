@@ -88,8 +88,8 @@ final readonly class AsignarRepartidorService
         if ($turnoCajaId !== null) {
             $entregasTurnoQuery->where('pos.ordenes.turno_caja_id', $turnoCajaId);
         } else {
-            $inicioDia = now('America/Mexico_City')->startOfDay()->utc();
-            $finDia = now('America/Mexico_City')->endOfDay()->utc();
+            $inicioDia = now('America/Mexico_City')->startOfDay()->toIso8601String();
+            $finDia = now('America/Mexico_City')->endOfDay()->toIso8601String();
             $entregasTurnoQuery->whereBetween('pos.orden_repartos.entregado_en', [$inicioDia, $finDia]);
         }
 

@@ -264,8 +264,8 @@ class OrdenController
         if ($turnoAbierto !== null) {
             $query->where('turno_caja_id', $turnoAbierto->id);
         } else {
-            $inicioDia = now('America/Mexico_City')->startOfDay()->utc();
-            $finDia = now('America/Mexico_City')->endOfDay()->utc();
+            $inicioDia = now('America/Mexico_City')->startOfDay()->toIso8601String();
+            $finDia = now('America/Mexico_City')->endOfDay()->toIso8601String();
             $query->whereBetween('creado_en', [$inicioDia, $finDia]);
         }
 

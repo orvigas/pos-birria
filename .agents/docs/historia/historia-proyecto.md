@@ -197,3 +197,4 @@
 - Con ventas pendientes sí se permite salir: una venta rechazada por PIN la resuelve un supervisor desde el mismo dispositivo.
 - Barra de cobro en celular, comanda fija en tablet y billetes en un toque; tocar un billete no cobra.
 - Solo cambia `frontend/`.
+- CI falló por un error previo de zona horaria en Reparto, visible solo de 00:00 a 06:00; se corrigió (`TKT-066`) y se publicó como `v1.25.1` sin mover la etiqueta.
