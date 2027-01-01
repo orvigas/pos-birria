@@ -64,13 +64,14 @@ describe('CombosPanel', () => {
     expect((w.get('input[name="precio_incluido_1"]').element as HTMLInputElement).value).toBe('30.00')
   })
 
-  it('muestra el error si no se puede guardar', async () => {
+  it('no anuncia éxito si no se puede guardar, y deja el error para Admin', async () => {
     vi.spyOn(api, 'apiFetch').mockResolvedValueOnce({ data: COMBOS } as never).mockRejectedValue(new Error('Sin conexión'))
     const w = mount(CombosPanel)
     await flushPromises()
     await w.get('[data-testid="guardar-grupo-1"]').trigger('submit')
     await flushPromises()
 
-    expect(w.get('[role="alert"]').text()).toContain('Sin conexión')
+    expect(useAdminStore().error).toContain('Sin conexión')
+    expect(w.text()).not.toContain('Precio incluido guardado')
   })
 })

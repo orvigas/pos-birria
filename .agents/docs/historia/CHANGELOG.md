@@ -2,9 +2,9 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
-## [Sin publicar]
+## [1.26.0] - 2027-01-01
 
-`TKT-067`.
+`TKT-067`: extra automático en combos y migración única. Agrega una columna (`catalogo.combo_grupos.precio_incluido_mxn`).
 
 ### Added
 - Precio incluido por grupo de combo: el extra de cada opción es la diferencia contra su precio. Se edita en `Admin → Combos`.
