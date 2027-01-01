@@ -4,7 +4,7 @@
 - **Fase:** Fase 1
 - **Módulos afectados:** frontend (POS)
 - **Solicitado / Validado:** 2026-12-31
-- **Origen:** `AUDITORIA_UX_COMPLETA.md` §2.0
+- **Origen:** [auditoría UX](../planes/2026-12-31-auditoria-ux.md) §2.0
 
 ## Objetivo de Negocio
 

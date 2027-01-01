@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "frontend/src/components/CajaView.vue"
+        ],
+        "createdAt": "2026-12-31T04:02:00.107Z",
+        "reason": "agent triage: false positive, gray text only on the neutral stone-950 ternary branch; colored branches use same-hue text"
+      }
+    ]
+  }
+}

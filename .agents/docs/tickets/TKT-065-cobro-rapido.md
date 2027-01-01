@@ -1,7 +1,7 @@
 # TKT-065: Cobrar sin buscar el botón ni teclear el efectivo
 
 - **Fase:** 1 (Core POS) · **Tipo:** mejora · **Estado:** Documentado
-- **Origen:** `AUDITORIA_UX_COMPLETA.md` §1 y §2.1; alcance aprobado por el usuario.
+- **Origen:** [auditoría UX](../planes/2026-12-31-auditoria-ux.md) §1 y §2.1; alcance aprobado por el usuario.
 
 ## Criterios de aceptación
 - [x] A 390×844 y 1024×768, «Cobrar» se ve sin deslizar, con la comanda vacía o con 15 líneas.
