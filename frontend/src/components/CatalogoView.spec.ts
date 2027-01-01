@@ -159,8 +159,11 @@ describe('CatalogoView — pago mixto', () => {
       opciones_combo: [],
     })
 
-    const wrapper = shallowMount(CatalogoView, { global: { plugins: [pinia] } })
+    const wrapper = shallowMount(CatalogoView, {
+      global: { plugins: [pinia], stubs: { CobroEfectivo: false, MetodosPago: false } },
+    })
     const boton = (texto: string) => wrapper.findAll('button').find((b) => b.text().includes(texto))!
+    const cambio = () => wrapper.get('[data-testid="cambio"]').text()
     await boton('Cobrar Ahora').trigger('click')
     await wrapper.find('input[type="checkbox"]').setValue(true)
     // El segundo método por defecto (Tarjeta) exige referencia
@@ -169,13 +172,12 @@ describe('CatalogoView — pago mixto', () => {
     const monto1 = wrapper.find('input[placeholder="Monto aplicado"]')
     const monto2 = () => wrapper.find<HTMLInputElement>('input[placeholder="Monto 2"]')
     const confirmar = () => boton('Cobrar e Imprimir')
-    return { wrapper, enviarSpy, monto1, monto2, confirmar }
+    return { wrapper, ordenes, enviarSpy, monto1, monto2, confirmar, cambio }
   }
 
   it('no deja confirmar sin la referencia obligatoria de cualquiera de los dos pagos', async () => {
     const { wrapper, monto1, confirmar } = await abrirCobroMixto()
     await monto1.setValue('100')
-    const ref1 = wrapper.find('input[placeholder="Referencia (si aplica)"]')
     const ref2 = wrapper.find('input[placeholder="Referencia pago 2"]')
     await ref2.setValue('')
 
@@ -184,7 +186,9 @@ describe('CatalogoView — pago mixto', () => {
     await ref2.setValue('AUTH-2')
     expect(confirmar().attributes('disabled')).toBeUndefined()
 
-    await wrapper.findAll('select').find((s) => s.text().includes('Tarjeta'))!.setValue(2)
+    const metodo1 = wrapper.get('[role="group"][aria-label="Método de pago"]')
+    await metodo1.findAll('button').find((b) => b.text() === 'Tarjeta')!.trigger('click')
+    const ref1 = wrapper.find('input[placeholder="Referencia (si aplica)"]')
     expect(confirmar().attributes('disabled')).toBeDefined()
     await ref1.setValue('  ')
     expect(confirmar().attributes('disabled')).toBeDefined()
@@ -235,24 +239,24 @@ describe('CatalogoView — pago mixto', () => {
   })
 
   it('en mixto, "Recibido" sigue al monto 1 y no genera cambio falso', async () => {
-    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+    const { wrapper, enviarSpy, monto1, confirmar, cambio } = await abrirCobroMixto()
     const recibido = wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]')
 
     await monto1.setValue('100')
 
     expect(Number(recibido.element.value)).toBe(100)
-    expect(wrapper.text()).toContain('Cambio: $0.00')
+    expect(cambio()).toContain('$0.00')
     await confirmar().trigger('click')
     expect(Number(enviarSpy.mock.calls[0]![0]![0]!.monto_recibido_mxn)).toBe(100)
   })
 
   it('en mixto, respeta un recibido capturado después del monto 1', async () => {
-    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+    const { wrapper, enviarSpy, monto1, confirmar, cambio } = await abrirCobroMixto()
 
     await monto1.setValue('100')
     await wrapper.find('input[placeholder="Recibido"]').setValue('200')
 
-    expect(wrapper.text()).toContain('Cambio: $100.00')
+    expect(cambio()).toContain('$100.00')
     await confirmar().trigger('click')
     expect(Number(enviarSpy.mock.calls[0]![0]![0]!.monto_recibido_mxn)).toBe(200)
   })
@@ -268,22 +272,14 @@ describe('CatalogoView — pago mixto', () => {
     expect(Number(wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]').element.value)).toBe(100)
   })
 
-  it('en pago único, confirmar exige que el monto aplicado sea igual al total', async () => {
-    const { wrapper, enviarSpy, monto1, confirmar } = await abrirCobroMixto()
+  it('en pago único el monto es siempre el total, aunque cambie con el cobro abierto', async () => {
+    const { wrapper, ordenes, enviarSpy, confirmar } = await abrirCobroMixto()
     await wrapper.find('input[type="checkbox"]').setValue(false)
-
-    for (const valor of ['100', '200', '']) {
-      await monto1.setValue(valor)
-      expect(confirmar().attributes('disabled'), `monto = "${valor}"`).toBeDefined()
-    }
-    await confirmar().trigger('click')
-    expect(enviarSpy).not.toHaveBeenCalled()
-
-    // El cambio se expresa con el monto recibido
-    await monto1.setValue('150')
+    ordenes.actualizarCantidad(ordenes.carrito[0]!.uid, 1)
+    await wrapper.vm.$nextTick()
     await wrapper.find('input[placeholder="Recibido"]').setValue('200')
-    expect(confirmar().attributes('disabled')).toBeUndefined()
-    expect(wrapper.text()).toContain('Cambio: $50.00')
+    await confirmar().trigger('click')
+    expect(enviarSpy.mock.calls[0]![0]![0]).toMatchObject({ monto_mxn: '180.00', monto_recibido_mxn: '200.00' })
   })
 
   it('al quitar el pago mixto, restaura monto y recibido al total', async () => {
@@ -292,7 +288,7 @@ describe('CatalogoView — pago mixto', () => {
     await monto1.setValue('100')
     await wrapper.find('input[type="checkbox"]').setValue(false)
 
-    expect(Number((monto1.element as HTMLInputElement).value)).toBe(150)
+    expect(wrapper.find('input[placeholder="Monto aplicado"]').exists()).toBe(false)
     expect(Number(wrapper.find<HTMLInputElement>('input[placeholder="Recibido"]').element.value)).toBe(150)
     expect(confirmar().attributes('disabled')).toBeUndefined()
   })
@@ -500,7 +496,9 @@ describe('CatalogoView — fallos al guardar o cobrar', () => {
       modificadores_nombres: [],
       opciones_combo: [],
     })
-    const wrapper = shallowMount(CatalogoView, { global: { plugins: [pinia] } })
+    const wrapper = shallowMount(CatalogoView, {
+      global: { plugins: [pinia], stubs: { CobroEfectivo: false, MetodosPago: false } },
+    })
     const boton = (texto: string) => wrapper.findAll('button').find((b) => b.text().includes(texto))!
     return { wrapper, ordenes, boton }
   }

@@ -16,6 +16,7 @@ import {
 import AdminView from './components/AdminView.vue'
 import AssistantDrawer from './components/AssistantDrawer.vue'
 import CajaView from './components/CajaView.vue'
+import ConfirmarSalida from './components/ConfirmarSalida.vue'
 import CatalogoView from './components/CatalogoView.vue'
 import LoginView from './components/LoginView.vue'
 import OrdenesView from './components/OrdenesView.vue'
@@ -45,6 +46,20 @@ const ordenes = useOrdenesStore()
 const whatsappHandoff = useWhatsappHandoffStore()
 const activeTab = ref<'caja' | 'catalogo' | 'ordenes' | 'reparto' | 'admin'>('caja')
 const assistantOpen = ref(false)
+const confirmandoSalida = ref(false)
+const salidaFallida = ref(false)
+
+function pedirSalida(): void {
+  salidaFallida.value = false
+  confirmandoSalida.value = true
+  void ordenes.cargarPendientes().catch(() => undefined)
+}
+
+async function confirmarSalida(): Promise<void> {
+  const salio = await auth.logout()
+  salidaFallida.value = !salio
+  confirmandoSalida.value = !salio
+}
 const negocioNombre = ref(loadBusinessConfig().nombre)
 
 const canSeeCaja = computed(
@@ -246,6 +261,7 @@ function onOnline(): void {
   if (auth.isAuthenticated) {
     void ordenes.sincronizarAutomatico()
     void pollWhatsappAlerts()
+    if (caja.turnoSinVerificar) void caja.cargarTurnoActivo()
   }
 }
 
@@ -437,7 +453,7 @@ onUnmounted(() => {
               type="button"
               :disabled="auth.loading"
               class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 cursor-pointer"
-              @click="auth.logout"
+              @click="pedirSalida"
             >
               <LogOut class="h-4 w-4 shrink-0" />
               <span>Salir</span>
@@ -446,6 +462,15 @@ onUnmounted(() => {
         </div>
       </div>
     </header>
+
+    <ConfirmarSalida
+      v-if="confirmandoSalida && auth.isAuthenticated"
+      :pendientes="ordenes.pendientesCount"
+      :offline="!system.isOnline"
+      :fallo="salidaFallida"
+      @confirmar="confirmarSalida"
+      @cancelar="confirmandoSalida = false"
+    />
 
     <p
       v-if="system.actualizacionPendiente"
@@ -507,7 +532,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <main class="relative z-10 mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
+    <main class="relative mx-auto flex max-w-5xl flex-col items-center justify-center p-4 sm:p-6">
       <LoginView v-if="!auth.isAuthenticated" />
       <CajaView v-else-if="activeTab === 'caja'" />
       <CatalogoView v-else-if="activeTab === 'catalogo'" />
@@ -519,7 +544,8 @@ onUnmounted(() => {
     <button
       v-if="auth.isAuthenticated"
       type="button"
-      class="fixed bottom-4 right-4 z-40 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-birria-ambar/70 bg-birria-guinda px-4 text-xs font-bold text-amber-100 shadow-lg hover:bg-birria-guinda-light cursor-pointer"
+      class="fixed z-30 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-birria-ambar/70 bg-birria-guinda px-4 text-xs font-bold text-amber-100 shadow-lg hover:bg-birria-guinda-light cursor-pointer"
+      :class="activeTab === 'catalogo' ? 'bottom-24 right-4 lg:bottom-4 lg:left-4 lg:right-auto' : 'bottom-4 right-4'"
       aria-label="Abrir ayuda interactiva"
       @click="assistantOpen = true"
     >

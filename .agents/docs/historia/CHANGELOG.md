@@ -2,6 +2,22 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.25.0] - 2027-01-01
+
+`TKT-064` y `TKT-065`: no dejar la caja fuera de servicio y cobrar con menos toques. Solo `frontend/`.
+
+### Added
+- Barra fija con total y «Cobrar» bajo 1024 px; comanda fija al lado desde 1024 px.
+- Billetes en un toque y cambio en grande, antes y después de cobrar (Catálogo y Órdenes).
+
+### Changed
+- Métodos de pago como botones; «Monto aplicado» solo en pago mixto.
+
+### Fixed
+- «Salir» pide confirmación y no cierra la sesión sin red o si el servidor no responde.
+- Al recargar sin red ya no se ofrece abrir otro turno: se muestra el turno guardado como «sin verificar».
+- Una sesión rechazada (401) pide iniciar de nuevo, conservando carrito y cola.
+
 ## [1.24.0] - 2026-12-31
 
 `TKT-062` y `TKT-063`: no perder ni duplicar ventas al cobrar, y enviar solas las que quedan en cola.

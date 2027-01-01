@@ -1,6 +1,6 @@
 # Manual de Usuario — Administrador (`administrador`)
 
-> **Versión:** `v1.24.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
+> **Versión:** `v1.25.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Stalwart Admin:** `https://mail.birriaelmuneco.com/admin` · Incluye **todo lo de los manuales de [Cajero](./manual-cajero.md) y [Gerente](./manual-gerente.md)** más la administración de usuarios, configuración global, correo corporativo y operación del servidor.
 
 ---
 
@@ -94,7 +94,11 @@ Los bloques se renderizan dinámicamente desde `configuracion.secciones` y `conf
 - **Despliegue, Respaldos y Rollback:** consulta el procedimiento completo en [despliegue-produccion.md](../devops/despliegue-produccion.md).
   - Respaldos automáticos de la base de datos, el correo, las fotos de productos y los comprobantes (`03:00 America/Mexico_City`, cifrados con `age` hacia Cloudflare R2): diarios (8 días), semanales los domingos (29) y mensuales el día 1 (186). Si fallan, Healthchecks avisa por correo.
   - Cualquier release a producción requiere autorización explícita antes de integrar `develop → main`.
-- **Cómo publicar el release `v1.24.0`:**
+- **Cómo publicar el release `v1.25.0`:**
+  1. Avisa a los cajeros: cambia la pantalla de cobro. Publica fuera del horario de venta (no agrega migraciones ni cambia `deploy/`).
+  2. Antes de desplegar, abre **cada dispositivo** con conexión y pulsa **`Sync offline`** en `Órdenes` hasta que no queden pendientes.
+  3. Después del despliegue, **cierra y vuelve a abrir la app** y haz un cobro de prueba en la tablet y en el celular.
+- **Cómo se publicó el release `v1.24.0`:**
   1. Publica fuera del horario de venta (no agrega migraciones ni cambia `deploy/`).
   2. Antes de desplegar, abre **cada dispositivo** con conexión y pulsa **`Sync offline`** en `Órdenes` hasta que no queden pendientes.
   3. Después del despliegue, **cierra y vuelve a abrir la app** en cada dispositivo para que tome la versión nueva.

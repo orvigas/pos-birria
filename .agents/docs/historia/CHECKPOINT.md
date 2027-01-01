@@ -1,8 +1,9 @@
 # CHECKPOINT — `pos-birria`
 
-- **Fecha:** 2026-12-31
-- **En `main`:** `v1.23.0` (`db7d2fb`). El estado del VPS no se verificó en esta actualización.
-- **Listo para publicar (requiere autorización del usuario):** `v1.24.0` (`TKT-062` y `TKT-063`), QA aprobado, solo `frontend/`.
+- **Fecha:** 2027-01-01
+- **En producción:** `v1.24.0` (`TKT-062` y `TKT-063`, solo `frontend/`), publicado el 2026-12-31 desde `main` (`1de87b0`). CI y despliegue en verde; POS y landing respondieron `200`.
+- **Manuales:** los 4 PDF `v1.24.0` se enviaron por correo.
+- **Listo para publicar (requiere autorización del usuario):** `v1.25.0` (`TKT-064` y `TKT-065`), QA aprobado, solo `frontend/`. Sus 4 PDF están generados y **sin enviar**.
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
@@ -17,12 +18,12 @@
 - **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
-- **`v1.24.0`:** publicar fuera del horario de venta; `Sync offline` en todos los dispositivos antes; cerrar y abrir la app en cada uno después. Los 4 PDF `v1.24.0` están generados y **sin enviar**.
+- **`v1.25.0`:** avisar a los cajeros del nuevo cobro; publicar fuera del horario de venta; `Sync offline` en todos los dispositivos antes; cerrar y abrir la app y hacer un cobro de prueba en tablet y celular después.
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).
 - `deploy/backup.sh` se copia a mano.
 
 ## Pendientes
-0. **Tickets futuros:** pantalla de sesión vencida (401), confirmación al «Salir» y turno de caja al recargar sin red; fallo intermitente de una prueba de PIN en `ordenes.spec.ts`; y de la Fase A: pagos aceptados en `PENDIENTE_PAGO` de un turno cerrado; `lock_timeout` en migraciones; persistir el aviso de recaptura; mensaje en español al cobrar una orden abierta sin red. No probado en QA: WhatsApp E2E, canal Mesa, impresión, móvil, `pg_dump` y rollback.
+0. **Tickets futuros:** «Enviar a cocina», agrupar productos repetidos y agregar sin modal; fallo intermitente de una prueba de PIN en `ordenes.spec.ts`; y de la Fase A: pagos aceptados en `PENDIENTE_PAGO` de un turno cerrado; `lock_timeout` en migraciones; persistir el aviso de recaptura; mensaje en español al cobrar una orden abierta sin red. No probado en QA: WhatsApp E2E, canal Mesa, impresión, móvil, `pg_dump` y rollback.
 1. **Insumos y recetas:** capturarlos en `Admin → Inventario` y `Admin → Recetas` usando la guía `.agents/docs/manuales/plantilla-insumos-y-recetas.md` para que reportes y costeo sean reales (`insumos = 0`, `recetas = 0`).
 2. **Restauración completa:** los respaldos se descargaron y descifraron, pero no se han restaurado en un servidor limpio.
 3. **IA:** vigilar en pedidos reales las frases ambiguas (p. ej. «con quesito de más»).

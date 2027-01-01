@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import AvisoCambio from './AvisoCambio.vue'
+import CobroEfectivo from './CobroEfectivo.vue'
+import MetodosPago from './MetodosPago.vue'
 import {
   AlertTriangle,
   Bike,
@@ -499,6 +502,10 @@ onUnmounted(() => system.marcarCobro('ordenes', false))
 const metodoPagoId = ref<number | null>(null)
 const montoRecibido = ref('')
 const referenciaPago = ref('')
+const cambioPorEntregar = ref<{ cambio: string; detalle: string } | null>(null)
+const cobroEsEfectivo = computed(
+  () => ordenesStore.catalogos.metodos_pago.find((m) => m.id === metodoPagoId.value)?.es_efectivo ?? false,
+)
 
 onMounted(async () => {
   stopBleStatusWatch = onBluetoothStatusChange((status) => {
@@ -553,6 +560,7 @@ async function confirmarCancelacion(): Promise<void> {
 
 function abrirCobro(orden: OrdenDetalle): void {
   ordenesStore.error = null
+  cambioPorEntregar.value = null
   ordenCobrando.value = orden
   const efectivo = ordenesStore.catalogos.metodos_pago.find((m) => m.es_efectivo) ?? ordenesStore.catalogos.metodos_pago[0]
   metodoPagoId.value = efectivo?.id ?? null
@@ -571,13 +579,16 @@ async function confirmarCobro(): Promise<void> {
     {
       metodo_pago_id: metodoPagoId.value,
       monto_mxn: ordenCobrando.value.total_mxn,
-      monto_recibido_mxn: metodo?.es_efectivo ? montoRecibido.value || ordenCobrando.value.total_mxn : ordenCobrando.value.total_mxn,
+      monto_recibido_mxn: metodo?.es_efectivo ? centavosAPesos(pesosACentavos(montoRecibido.value || ordenCobrando.value.total_mxn)) : ordenCobrando.value.total_mxn,
       referencia: referenciaPago.value.trim() || undefined,
     },
   ]
   try {
     const cobrada = await ordenesStore.registrarPagos(ordenCobrando.value.id, pagos)
     mensaje.value = `Orden ${cobrada.folio} cobrada ($${cobrada.total_mxn}).`
+    const vuelto = pesosACentavos(pagos[0]!.monto_recibido_mxn ?? '') - pesosACentavos(pagos[0]!.monto_mxn)
+    cambioPorEntregar.value =
+      vuelto > 0 ? { cambio: centavosAPesos(vuelto), detalle: `Orden ${cobrada.folio} cobrada` } : null
     ordenCobrando.value = null
     // El cobro ya quedó registrado: un fallo al imprimir se avisa aparte
     if (printerSettings.value.autoPrintOnCharge) {
@@ -1464,30 +1475,14 @@ async function sincronizarAhora(): Promise<void> {
 
     <!-- Modal Cobro Orden Abierta -->
     <div v-if="ordenCobrando" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
+      <div class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
         <h3 class="text-base font-bold text-stone-100">Cobrar {{ ordenCobrando.folio }}</h3>
         <p class="text-2xl font-extrabold text-birria-dorado tabular-nums">${{ ordenCobrando.total_mxn }} MXN</p>
 
         <div class="space-y-3">
-          <label class="block text-xs text-stone-300">
-            Método de pago
-            <select v-model="metodoPagoId" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
-              <option v-for="mp in ordenesStore.catalogos.metodos_pago" :key="mp.id" :value="mp.id">
-                {{ mp.nombre }}
-              </option>
-            </select>
-          </label>
-
-          <label class="block text-xs text-stone-300">
-            Monto recibido (Efectivo)
-            <input v-model="montoRecibido" type="number" step="0.01" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
-          </label>
-
-          <p class="text-xs text-emerald-300">
-            Cambio: ${{ centavosAPesos(Math.max(0, pesosACentavos(montoRecibido) - pesosACentavos(ordenCobrando.total_mxn))) }}
-          </p>
-
-          <label class="block text-xs text-stone-300">
+          <MetodosPago v-model="metodoPagoId" :metodos="ordenesStore.catalogos.metodos_pago" etiqueta="Método de pago" />
+          <CobroEfectivo v-if="cobroEsEfectivo" v-model="montoRecibido" :a-pagar-centavos="pesosACentavos(ordenCobrando.total_mxn)" />
+          <label v-if="!cobroEsEfectivo || faltaReferencia(ordenesStore.catalogos.metodos_pago, metodoPagoId, '')" class="block text-xs text-stone-300">
             Referencia (Tarjeta / Transferencia)
             <input v-model="referenciaPago" type="text" placeholder="Ej. AUTH-1234" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           </label>
@@ -1508,6 +1503,8 @@ async function sincronizarAhora(): Promise<void> {
         </div>
       </div>
     </div>
+
+    <AvisoCambio v-if="cambioPorEntregar" v-bind="cambioPorEntregar" @cerrar="cambioPorEntregar = null" />
 
     <!-- Modal Cancelación con PIN -->
     <Teleport to="body">

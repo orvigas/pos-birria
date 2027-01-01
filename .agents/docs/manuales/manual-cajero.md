@@ -1,6 +1,6 @@
 # Manual de Usuario — Cajero (`cajero`)
 
-> **Versión:** `v1.24.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
+> **Versión:** `v1.25.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · **Soporte interactivo:** botón **`? Ayuda`** en la esquina inferior derecha.
 
 ---
 
@@ -39,10 +39,14 @@
    - **Botón `86 Agotado` (1 clic, sin PIN):** si se termina un guiso o bebida durante el turno, presiona **`86 Agotado`** en su tarjeta para ocultarlo al instante del POS, combos, Landing Pública y Bot de WhatsApp. Puedes reactivarlo con **`Disponible`** (además se reinicia automáticamente a las `05:00`).
    - Para cargos especiales usa **Pedido Especial** (`SYS-CUSTOM`) y para el envío manual **Envío a domicilio** (`SYS-DELIVERY`); ambos piden autorización (ver abajo).
 3. Selecciona el canal de venta (**`MESA`**, **`PARA_LLEVAR`** o referencia de cliente). Si el canal usa mesa, **elige la mesa**: sin ella no se puede cobrar.
-4. Opciones de cierre:
+4. En **celular o tablet vertical**, abajo tienes siempre el número de artículos, el total y **`Cobrar`**. Toca el total (**Ver comanda**) para cambiar cantidades, canal, mesa o cupón, y **`Seguir agregando`** para regresar. En **tablet horizontal** la comanda queda fija a la derecha.
+
+![Celular: barra fija con artículos, total y Cobrar](./imagenes/03e-pos-celular-barra.png)
+
+5. Opciones de cierre:
    - **Cobrar ahora:** admite **pago mixto** (dos métodos, ej. efectivo + tarjeta). El sistema calcula el cambio (ver **Montos exactos** abajo).
    - **Guardar comanda abierta:** déjala pendiente en **Órdenes** para agregar más productos o cobrar después.
-5. Al confirmar el cobro, se imprime el ticket térmico (**58mm** por defecto, configurable a **80mm** en el panel de impresora).
+6. Al confirmar el cobro, se imprime el ticket térmico (**58mm** por defecto, configurable a **80mm** en el panel de impresora).
 
 ![Catálogo agrupado por menú, categorías, buscador y carrito táctil](./imagenes/03-pos-catalogo-menu.png)
 
@@ -54,8 +58,13 @@
 ![Precio libre: descripción, precio y PIN de supervisor](./imagenes/03c-pos-precio-libre-pin.png)
 
 ### Montos exactos, referencia y mesa
-- **Monto aplicado** debe ser **igual al total**. Lo que te entrega el cliente va en **Recibido** (no menor al monto); de ahí sale el **cambio**.
-- En **pago mixto**, escribe el primer monto (mayor a cero y menor al total); el segundo se calcula solo y no se puede editar.
+- Elige el método tocando su botón. En **efectivo**, toca **`Exacto`**, **`$100`**, **`$200`** o **`$500`** (o escribe en **Recibido**). Tocar un billete **no cobra**: confirma después.
+
+![Cobro en efectivo: billetes, recibido y cambio en grande](./imagenes/03d-pos-cobro-efectivo.png)
+
+- El **cambio** se ve en grande al capturar y, ya cobrada la venta, en un aviso verde. Entrégalo y toca **`Listo`**.
+- Si el canal usa mesa y no la has elegido, **`Cobrar`** abre la comanda para elegirla.
+- En **pago mixto**, escribe el primer **Monto aplicado** (mayor a cero y menor al total); el segundo se calcula solo y no se puede editar.
 - Los métodos como **tarjeta** y **transferencia** exigen **referencia**. El botón de cobro queda deshabilitado hasta que los montos cuadren, haya referencia y, si aplica, mesa.
 
 ![Cobro con tarjeta: el botón queda deshabilitado hasta capturar la referencia](./imagenes/03b-pos-cobro-referencia.png)
@@ -99,6 +108,11 @@
 - Con **cupón** o **PIN de supervisor** la venta no se puede guardar así: el carrito se conserva y debes revisar **`Órdenes`** antes de volver a cobrar.
 - Si recargas la pantalla o se cierra la app, el carrito se recupera. El PIN se vuelve a pedir. Se descarta si entra otro usuario o si el turno ya se cerró.
 - Si aparece **`Hay una versión nueva`**, termina la venta: se instala sola.
+
+### Salir, recargar sin internet y sesión vencida
+- **`Salir`** pide confirmación. Sin conexión, o si el servidor no responde, la sesión **no se cierra** porque no podrías volver a entrar. Si hay ventas sin sincronizar te avisa cuántas son; se quedan en el equipo.
+- Si recargas sin internet con un turno abierto verás **`Turno abierto (sin verificar)`**: puedes vender, pero los totales, movimientos y cierre vuelven con la conexión (o pulsa **`Reintentar`**). **No abras otro turno.**
+- Si aparece **`Tu sesión venció`**, inicia sesión de nuevo: el carrito y las ventas pendientes se conservan. Si entra otro usuario, el carrito se descarta.
 
 ### Ventas rechazadas por el servidor
 En `Órdenes → Ventas sin sincronizar` ves hora, total, productos, pagos y el motivo (por ejemplo, producto agotado).
