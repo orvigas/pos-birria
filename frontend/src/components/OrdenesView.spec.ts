@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createPinia, getActivePinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as printer from '../services/printer'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
@@ -429,5 +429,39 @@ describe('OrdenesView — fallos al cobrar', () => {
 
     expect(wrapper.text()).toContain('Orden ORD-1 cobrada')
     expect(wrapper.text()).toContain('No se pudo imprimir el ticket')
+  })
+})
+
+describe('OrdenesView: efectivo en un toque (TKT-065)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('cobra con el billete elegido y deja el cambio a la vista', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useOrdenesStore()
+    vi.spyOn(store, 'hidratarCatalogosPos').mockResolvedValue(undefined as never)
+    vi.spyOn(store, 'sincronizarCatalogosPos').mockResolvedValue(undefined as never)
+    vi.spyOn(store, 'cargarOrdenes').mockResolvedValue(undefined as never)
+    const orden = { id: 1, folio: 'ORD-1', total_mxn: '45.00', estado: { codigo: 'ABIERTA', nombre: 'Abierta' }, pagos: [], items: [] }
+    const cobrar = vi.spyOn(store, 'registrarPagos').mockResolvedValue(orden as never)
+    store.catalogos = {
+      canales_venta: [], mesas: [], motivos_cancelacion: [], estados_orden: [],
+      metodos_pago: [{ id: 1, codigo: 'EFECTIVO', nombre: 'Efectivo', requiere_referencia: false, es_efectivo: true }],
+    } as never
+    const wrapper = shallowMount(OrdenesView, {
+      global: { plugins: [pinia], stubs: { CobroEfectivo: false, MetodosPago: false, AvisoCambio: false } },
+    })
+    store.ordenes = [orden as never]
+    await flushPromises()
+    const boton = (t: string) => wrapper.findAll('button').find((b) => b.text().trim() === t)!
+
+    await boton('Cobrar').trigger('click')
+    await boton('$200').trigger('click')
+    await boton('Confirmar Cobro').trigger('click')
+    await flushPromises()
+
+    expect(cobrar).toHaveBeenCalledWith(1, [expect.objectContaining({ monto_recibido_mxn: '200.00' })])
+    expect(wrapper.get('[data-testid="aviso-cambio"]').text()).toContain('$155.00')
   })
 })

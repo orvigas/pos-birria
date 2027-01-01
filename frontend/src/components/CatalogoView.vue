@@ -18,6 +18,9 @@ import {
   X,
 } from '@lucide/vue'
 import { imprimirTicket, loadPrinterSettings } from '../services/printer'
+import AvisoCambio from './AvisoCambio.vue'
+import CobroEfectivo from './CobroEfectivo.vue'
+import MetodosPago from './MetodosPago.vue'
 import CajaResumenBarra from './CajaResumenBarra.vue'
 import { useAuthStore } from '../stores/auth'
 import { useCajaStore } from '../stores/caja'
@@ -55,6 +58,25 @@ const pagoMixto = ref(false)
 const pagoMetodo2 = ref<number | null>(null)
 const pagoRef2 = ref('')
 const cuponInput = ref('')
+/** Bajo 1024 px la comanda es una hoja que se abre desde la barra de cobro. */
+const comandaAbierta = ref(false)
+const cambioPorEntregar = ref<{ cambio: string; detalle: string } | null>(null)
+const articulos = computed(() => ordenes.carrito.reduce((n, i) => n + i.cantidad, 0))
+const faltaMesa = computed(() => Boolean(ordenes.canalActual?.requiere_mesa) && ordenes.mesaId === null)
+const esEfectivo = computed(
+  () => ordenes.catalogos.metodos_pago.find((m) => m.id === pagoMetodo1.value)?.es_efectivo ?? false,
+)
+// La venta nueva retira la hoja vacía y el cambio de la anterior
+watch(articulos, (n, antes) => {
+  if (n === 0) comandaAbierta.value = false
+  else if (antes === 0) cambioPorEntregar.value = null
+})
+
+function cobrarDesdeBarra(): void {
+  // La mesa se elige en la comanda: abrir el cobro sin ella solo mostraría el bloqueo
+  if (faltaMesa.value) comandaAbierta.value = true
+  else abrirModalCobro()
+}
 
 async function onAplicarCupon(): Promise<void> {
   if (!system.isOnline || !cuponInput.value.trim()) return
@@ -105,7 +127,7 @@ const montoInvalido = computed(() => {
   const primero = pesosACentavos(pagoMonto1.value)
   const total = ordenes.totalesCarrito.totalCentavos
   // Vacío = se recibe justo lo aplicado; un 0 capturado sí cuenta
-  if (String(pagoRecibido1.value) !== '' && pesosACentavos(pagoRecibido1.value) < primero) return true
+  if (esEfectivo.value && String(pagoRecibido1.value) !== '' && pesosACentavos(pagoRecibido1.value) < primero) return true
   return pagoMixto.value ? primero <= 0 || primero >= total : primero !== total
 })
 const avisoCobroIncompleto = computed(() => {
@@ -116,6 +138,12 @@ const avisoCobroIncompleto = computed(() => {
     return 'Captura la referencia del segundo pago.'
   }
   return null
+})
+// En pago único el monto aplicado no se captura: es el total vigente
+watch(totalTexto, (total, antes) => {
+  if (pagoMixto.value) return
+  pagoMonto1.value = total
+  if (pagoRecibido1.value === antes) pagoRecibido1.value = total
 })
 // En mixto "Recibido" sigue al monto 1 (sin cambio falso) hasta que se capture otro
 watch([pagoMonto1, pagoMixto], ([monto, mixto], [, eraMixto]) => {
@@ -314,8 +342,12 @@ async function confirmarCobroInmediato(): Promise<void> {
   if (pagoMetodo1.value === null) return
   // Siempre dos decimales, para que el servidor no trunque distinto a lo validado aquí
   const monto1 = centavosAPesos(pesosACentavos(pagoMonto1.value))
+  // Solo el efectivo tiene «recibido» propio: un billete tocado antes no viaja con tarjeta
   const recibido1 =
-    String(pagoRecibido1.value) === '' ? monto1 : centavosAPesos(pesosACentavos(pagoRecibido1.value))
+    !esEfectivo.value || String(pagoRecibido1.value) === ''
+      ? monto1
+      : centavosAPesos(pesosACentavos(pagoRecibido1.value))
+  const vuelto = pesosACentavos(recibido1) - pesosACentavos(monto1)
   const pagos: PagoInput[] = [
     {
       metodo_pago_id: pagoMetodo1.value,
@@ -335,6 +367,13 @@ async function confirmarCobroInmediato(): Promise<void> {
   try {
     const res = await ordenes.enviarOrden(pagos)
     modalCobro.value = false
+    cambioPorEntregar.value =
+      vuelto > 0
+        ? {
+            cambio: centavosAPesos(vuelto),
+            detalle: res.orden ? `Venta ${res.orden.folio} cobrada` : 'Venta guardada sin conexión',
+          }
+        : null
     if (res.encoladaOffline) {
       avisoImpresion.value = null
       aviso.value = 'Sin conexión: venta cobrada encolada en Dexie para sincronización automática.'
@@ -379,12 +418,10 @@ async function reimprimirUltimoTicket(): Promise<void> {
 </script>
 
 <template>
-  <section class="grid w-full max-w-6xl gap-4 lg:grid-cols-3">
-    <div class="lg:col-span-3">
-      <CajaResumenBarra />
-    </div>
+  <section class="grid w-full max-w-6xl gap-4 pb-24 lg:grid-cols-3 lg:pb-0">
     <!-- Columna Catálogo (2/3) -->
-    <div class="space-y-4 lg:col-span-2">
+    <div class="min-w-0 space-y-4 lg:col-span-2">
+      <CajaResumenBarra />
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-800 bg-stone-900/90 p-4">
         <div class="relative min-w-48 flex-1">
           <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
@@ -569,8 +606,20 @@ async function reimprimirUltimoTicket(): Promise<void> {
     </div>
 
     <!-- Columna Carrito / Comanda (1/3) -->
-    <aside class="flex flex-col justify-between rounded-2xl border border-stone-800 bg-stone-900/95 p-4 space-y-4">
-      <div class="space-y-3">
+    <div v-if="comandaAbierta" class="fixed inset-0 z-40 bg-black/70 lg:hidden" @click="comandaAbierta = false"></div>
+    <aside
+      data-testid="comanda"
+      class="flex flex-col gap-4 border-stone-800 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-45 max-lg:max-h-[88dvh] max-lg:overflow-y-auto max-lg:rounded-t-2xl max-lg:border-t max-lg:bg-stone-900 lg:sticky lg:top-2 lg:h-[calc(100dvh-7.5rem)] lg:min-h-96 lg:self-start lg:rounded-2xl lg:border lg:bg-stone-900/95"
+      :class="comandaAbierta ? '' : 'max-lg:hidden'"
+    >
+      <button
+        type="button"
+        class="min-h-11 w-full shrink-0 rounded-xl border border-stone-700 text-sm font-semibold text-stone-200 cursor-pointer lg:hidden"
+        @click="comandaAbierta = false"
+      >
+        Seguir agregando
+      </button>
+      <div class="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
         <div class="flex items-center justify-between">
           <h2 class="inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-birria-dorado">
             <ShoppingBag class="h-4 w-4 shrink-0" />
@@ -604,7 +653,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <p>Toca productos del catálogo para armar la orden.</p>
         </div>
 
-        <ul v-else class="max-h-72 space-y-2 overflow-y-auto pr-1">
+        <ul v-else class="space-y-2 pr-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <li v-for="item in ordenes.carrito" :key="item.uid" class="rounded-xl border border-stone-800 bg-stone-950/80 p-2.5 text-xs">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -632,7 +681,7 @@ async function reimprimirUltimoTicket(): Promise<void> {
         </ul>
       </div>
 
-      <div class="space-y-3 border-t border-stone-800 pt-3">
+      <div class="shrink-0 space-y-3 border-t border-stone-800 pt-3">
         <!-- Cupón promocional (Exclusivamente ONLINE) -->
         <div class="space-y-1.5 rounded-xl border border-stone-800 bg-stone-950/70 p-2.5 text-xs">
           <div class="flex items-center justify-between gap-2">
@@ -719,6 +768,32 @@ async function reimprimirUltimoTicket(): Promise<void> {
         </div>
       </div>
     </aside>
+
+    <div
+      data-testid="barra-cobro"
+      class="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-stone-700 bg-stone-950 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
+    >
+      <button
+        type="button"
+        data-testid="barra-comanda"
+        class="flex min-h-14 flex-1 flex-col items-start justify-center rounded-xl border border-stone-700 bg-stone-900 px-4 cursor-pointer"
+        @click="comandaAbierta = true"
+      >
+        <span class="text-xs text-stone-300">{{ articulos }} art. · Ver comanda</span>
+        <span class="text-lg font-extrabold tabular-nums text-birria-dorado">${{ totalTexto }}</span>
+      </button>
+      <button
+        type="button"
+        data-testid="barra-cobrar"
+        :disabled="ordenes.carrito.length === 0 || ordenes.loading"
+        class="min-h-14 flex-1 rounded-xl bg-emerald-700 text-base font-extrabold text-white cursor-pointer disabled:opacity-40"
+        @click="cobrarDesdeBarra"
+      >
+        Cobrar
+      </button>
+    </div>
+
+    <AvisoCambio v-if="cambioPorEntregar" v-bind="cambioPorEntregar" @cerrar="cambioPorEntregar = null" />
 
     <!-- Modal Configurar Producto / Combo / Custom -->
     <div
@@ -825,32 +900,26 @@ async function reimprimirUltimoTicket(): Promise<void> {
 
     <!-- Modal Cobro Mixto -->
     <div v-if="modalCobro" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
+      <div class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-stone-700 bg-stone-900 p-5 space-y-4">
         <h3 class="text-base font-bold text-stone-100">Cobro de Orden</h3>
         <p class="text-2xl font-extrabold tabular-nums text-birria-dorado">${{ totalTexto }} MXN</p>
 
         <div class="space-y-2.5">
-          <select v-model="pagoMetodo1" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
-            <option v-for="mp in ordenes.catalogos.metodos_pago" :key="mp.id" :value="mp.id">{{ mp.nombre }}</option>
-          </select>
-          <div class="grid grid-cols-2 gap-2">
-            <input v-model="pagoMonto1" type="number" step="0.01" placeholder="Monto aplicado" class="min-h-11 rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
-            <input v-model="pagoRecibido1" type="number" step="0.01" placeholder="Recibido" class="min-h-11 rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
-          </div>
-          <input v-model="pagoRef1" type="text" placeholder="Referencia (si aplica)" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
-          <p class="text-xs text-emerald-300">
-            Cambio: ${{ centavosAPesos(Math.max(0, pesosACentavos(pagoRecibido1) - pesosACentavos(pagoMonto1))) }}
-          </p>
+          <MetodosPago v-model="pagoMetodo1" :metodos="ordenes.catalogos.metodos_pago" etiqueta="Método de pago" />
+          <label v-if="pagoMixto" class="block text-xs text-stone-300">
+            Monto aplicado
+            <input v-model="pagoMonto1" type="number" inputmode="decimal" step="0.01" placeholder="Monto aplicado" class="mt-1 min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
+          </label>
+          <CobroEfectivo v-if="esEfectivo" v-model="pagoRecibido1" :a-pagar-centavos="pesosACentavos(pagoMonto1)" />
+          <input v-if="!esEfectivo || faltaReferencia(ordenes.catalogos.metodos_pago, pagoMetodo1, '')" v-model="pagoRef1" type="text" placeholder="Referencia (si aplica)" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
 
-          <label class="flex items-center gap-2 text-xs text-stone-300">
-            <input v-model="pagoMixto" type="checkbox" />
+          <label class="flex min-h-11 items-center gap-2 text-xs text-stone-300">
+            <input v-model="pagoMixto" type="checkbox" class="h-5 w-5" />
             Agregar segundo método de pago (Pago Mixto)
           </label>
 
           <template v-if="pagoMixto">
-            <select v-model="pagoMetodo2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100">
-              <option v-for="mp in ordenes.catalogos.metodos_pago" :key="mp.id" :value="mp.id">{{ mp.nombre }}</option>
-            </select>
+            <MetodosPago v-model="pagoMetodo2" :metodos="ordenes.catalogos.metodos_pago" etiqueta="Segundo método de pago" />
             <input :value="pagoMonto2" type="number" readonly aria-label="Monto 2 (saldo restante)" placeholder="Monto 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-400" />
             <input v-model="pagoRef2" type="text" placeholder="Referencia pago 2" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
           </template>
