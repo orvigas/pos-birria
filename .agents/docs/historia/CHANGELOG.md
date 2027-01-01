@@ -2,6 +2,13 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [1.25.1] - 2027-01-01
+
+`TKT-066`. Primer despliegue de lo descrito en `1.25.0`, cuyo CI falló y no llegó a producción.
+
+### Fixed
+- Sin turno abierto, Reparto y las entregas por repartidor usan el día local completo (antes, de 06:00 a 05:59).
+
 ## [1.25.0] - 2027-01-01
 
 `TKT-064` y `TKT-065`: no dejar la caja fuera de servicio y cobrar con menos toques. Solo `frontend/`.
