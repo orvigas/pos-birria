@@ -1,7 +1,7 @@
 # TKT-064: No dejar la caja fuera de servicio
 
 - **Fase:** 1 (Core POS) · **Tipo:** corrección · **Estado:** Documentado
-- **Origen:** `AUDITORIA_UX_COMPLETA.md` §2.0; alcance aprobado por el usuario.
+- **Origen:** [auditoría UX](../planes/2026-12-31-auditoria-ux.md) §2.0; alcance aprobado por el usuario.
 
 ## Criterios de aceptación
 - [x] «Salir» pide confirmación.

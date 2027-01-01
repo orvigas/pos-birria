@@ -47,3 +47,6 @@ docker/traefik/acme.json
 
 # CodeGraph (índice local)
 .codegraph/
+
+# Caché local del hook de Impeccable (rutas del equipo)
+.impeccable/hook.cache.json
