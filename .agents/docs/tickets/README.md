@@ -80,6 +80,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-063](./TKT-063-sync-automatica.md) | Las ventas en cola se envían solas | Fase 1 | Documentado |
 | [TKT-064](./TKT-064-caja-en-servicio.md) | No dejar la caja fuera de servicio | Fase 1 | Documentado |
 | [TKT-065](./TKT-065-cobro-rapido.md) | Cobrar sin buscar el botón ni teclear el efectivo | Fase 1 | Documentado |
+| [TKT-066](./TKT-066-ventana-dia-reparto.md) | El día en Reparto va de 00:00 a 23:59 hora local | Fase 1 | Documentado |
 
 ---
 

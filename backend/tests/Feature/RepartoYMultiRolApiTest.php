@@ -16,6 +16,7 @@ use App\Modules\Pos\Models\OrdenContactoWhatsapp;
 use App\Modules\Pos\Models\OrdenItem;
 use App\Modules\Pos\Models\OrdenReparto;
 use App\Modules\Pos\Models\TurnoCaja;
+use App\Modules\Pos\Services\AsignarRepartidorService;
 use App\Modules\Pos\Services\WebPushSender;
 use App\Modules\Seguridad\Models\PushSubscription;
 use App\Modules\Seguridad\Models\Terminal;
@@ -23,8 +24,10 @@ use App\Modules\Seguridad\Models\Usuario;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class RepartoYMultiRolApiTest extends TestCase
@@ -333,6 +336,54 @@ class RepartoYMultiRolApiTest extends TestCase
         (new EnviarPushRepartoListoJob($orden->id))->handle($mock);
         sort($endpointsRepartoListo);
         $this->assertSame(['https://push.test/cajero', 'https://push.test/repartidor'], $endpointsRepartoListo);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function horasDelDiaLocal(): array
+    {
+        return [
+            'inicio del día' => ['00:00:00'],
+            'madrugada' => ['01:41:00'],
+            'antes de las seis' => ['05:59:59'],
+            'después de las 18:00' => ['18:30:00'],
+            'fin del día' => ['23:59:59'],
+        ];
+    }
+
+    #[DataProvider('horasDelDiaLocal')]
+    public function test_sin_turno_abierto_reparto_muestra_solo_el_dia_local(string $hora): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-09 23:59:59', 'America/Mexico_City'));
+        $this->crearOrdenWhatsapp('ORD-AYER', 'DOMICILIO', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
+
+        $this->travelTo(Carbon::parse('2027-01-10 '.$hora, 'America/Mexico_City'));
+        $hoy = $this->crearOrdenWhatsapp('ORD-HOY', 'DOMICILIO', $this->estadoCobrada, Orden::OPERATIVO_LISTA);
+        $this->turno->update(['estado' => EstadoTurnoCaja::Cerrado, 'cerrado_en' => now()]);
+
+        $this->actingAs($this->repartidorA, 'sanctum')
+            ->getJson('/api/v1/pos/reparto/ordenes')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $hoy->id);
+    }
+
+    #[DataProvider('horasDelDiaLocal')]
+    public function test_sin_turno_las_entregas_del_repartidor_cuentan_por_dia_local(string $hora): void
+    {
+        foreach (['2027-01-09 23:59:59' => 'ORD-AYER', '2027-01-10 '.$hora => 'ORD-HOY'] as $momento => $folio) {
+            $this->travelTo(Carbon::parse($momento, 'America/Mexico_City'));
+            $orden = $this->crearOrdenWhatsapp($folio, 'DOMICILIO', $this->estadoCobrada, Orden::OPERATIVO_ENTREGADA);
+            OrdenReparto::query()->create([
+                'orden_id' => $orden->id,
+                'repartidor_usuario_id' => $this->repartidorA->id,
+                'tomado_en' => now(),
+                'entregado_en' => now(),
+            ]);
+        }
+
+        $filas = collect(app(AsignarRepartidorService::class)->listarConMetricas(null))->keyBy('id');
+
+        $this->assertSame(1, $filas[$this->repartidorA->id]['entregas_turno']);
     }
 
     private function crearOrdenWhatsapp(
