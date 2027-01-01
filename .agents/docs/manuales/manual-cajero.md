@@ -32,7 +32,8 @@
    - Combina el filtro de menú con **Alimentos / Bebidas / Promociones / Extras** y la barra de búsqueda.
    - Los productos compartidos (como agua o refresco) aparecen en cada menú al que pertenecen.
 2. Toca un producto para agregarlo al carrito:
-   - Si es **combo**, elige las opciones de cada grupo.
+   - Si es **combo**, elige las opciones de cada grupo. Las que cuestan más suman la diferencia (ej. **Molote de Birria +$5**).
+   - Si aparece **«Cambió el precio»**, la comanda ya se actualizó: confirma el total con el cliente antes de cobrar.
    - Si tiene **modificadores** (ej. *sin cebolla*, *extra salsa*), selecciónalos.
    - **Extra de queso ($5):** solo en molotes sueltos. No se ofrece en birria ni dentro de un combo.
    - **Orden de 3 Quesabirrias ($135):** incluye **consomé de cortesía (8 oz)**; entrégalo sin cobrarlo aparte. Aplica también a las órdenes de los combos.

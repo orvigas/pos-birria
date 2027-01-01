@@ -81,6 +81,7 @@ Cada requerimiento nuevo debe ser analizado por el **Business Analyst** y **vali
 | [TKT-064](./TKT-064-caja-en-servicio.md) | No dejar la caja fuera de servicio | Fase 1 | Documentado |
 | [TKT-065](./TKT-065-cobro-rapido.md) | Cobrar sin buscar el botón ni teclear el efectivo | Fase 1 | Documentado |
 | [TKT-066](./TKT-066-ventana-dia-reparto.md) | El día en Reparto va de 00:00 a 23:59 hora local | Fase 1 | Documentado |
+| [TKT-067](./TKT-067-extra-automatico-combos.md) | Extra automático en combos y migración única | Fase 1 | Documentado (sin publicar) |
 
 ---
 

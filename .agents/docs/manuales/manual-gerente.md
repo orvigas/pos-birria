@@ -50,6 +50,12 @@ Tu PIN de supervisor autoriza:
 
 ![Venta sugerida en WhatsApp: reglas y conversión de 30 días](./imagenes/17-admin-venta-sugerida.png)
 
+### Combos: el extra se calcula solo (`Admin → Combos`)
+- Cada grupo de molotes tiene un **precio incluido** ($30). El cliente paga la diferencia: un molote de $35 suma $5 y uno de $36 suma $6; uno más barato no descuenta.
+- Si **subes el precio de los molotes normales**, sube también el precio incluido; si no, todos empezarían a cobrar extra.
+- Dejar el campo vacío usa el extra capturado a mano (así funcionan las bebidas: Refresco +$8).
+- Para que un producto nuevo aparezca en un combo, márcalo en **Opción en combos** al crearlo o editarlo; ahí mismo ves el extra que cobrará. En bebidas, un producto nuevo entra **sin extra**.
+
 ---
 
 ## 3. Inventario y Compras (`Admin → Inventario`)

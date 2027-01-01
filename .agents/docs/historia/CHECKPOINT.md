@@ -17,6 +17,7 @@
 - **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
+- **`TKT-067` (sin publicar):** respaldo `pg_dump` verificado, producción en `v1.25.1` y ningún equipo con ventas por sincronizar (una venta offline con el precio anterior se rechazaría). Después, confirmar el precio en `Catálogo` de cada equipo.
 - **Seguimiento de `v1.25.1`:** antes del próximo día de venta, cerrar y abrir la app en cada dispositivo, revisar que no quede nada por sincronizar, hacer un cobro de prueba en tablet y celular y avisar a los cajeros del nuevo cobro.
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).
 - `deploy/backup.sh` se copia a mano.

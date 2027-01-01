@@ -6,7 +6,6 @@ namespace App\Modules\Catalogo\Http\Controllers;
 
 use App\Modules\Catalogo\Enums\TipoProducto;
 use App\Modules\Catalogo\Models\ComboGrupo;
-use App\Modules\Catalogo\Models\ComboGrupoOpcion;
 use App\Modules\Catalogo\Models\ComboItem;
 use App\Modules\Catalogo\Models\Horario;
 use App\Modules\Catalogo\Models\HorarioDia;
@@ -129,13 +128,11 @@ final readonly class CatalogoPublicoController
                         'combo_grupos' => $p->gruposCombo->map(static fn (ComboGrupo $g): array => [
                             'nombre' => $g->nombre,
                             'cantidad_requerida' => $g->cantidad_requerida,
-                            'opciones' => $g->opciones->map(static function (Producto $op): array {
-                                /** @var ComboGrupoOpcion $opPivot */
-                                $opPivot = $op->pivot;
+                            'opciones' => $g->opciones->map(static function (Producto $op) use ($g): array {
 
                                 return [
                                     'nombre' => $op->nombre,
-                                    'precio_extra_mxn' => (string) $opPivot->precio_extra_mxn,
+                                    'precio_extra_mxn' => $g->extraDe($op),
                                 ];
                             })->values()->all(),
                         ])->values()->all(),

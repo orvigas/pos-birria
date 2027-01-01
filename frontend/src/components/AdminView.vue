@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   BarChart3,
   BookOpen,
@@ -11,12 +11,13 @@ import {
   Star,
   Users,
   UtensilsCrossed,
-  Wallet,
-} from '@lucide/vue'
+  Wallet, Layers } from '@lucide/vue'
 import { useAdminStore, type AdminProducto, type AdminUsuario } from '../stores/admin'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogoStore } from '../stores/catalogo'
 import ConfiguracionPanel from './ConfiguracionPanel.vue'
+import { centavosAPesos, pesosACentavos } from '../stores/ordenes'
+import CombosPanel from './CombosPanel.vue'
 import CampanasAdminPanel from './CampanasAdminPanel.vue'
 import FinanzasPanel from './FinanzasPanel.vue'
 import HorariosExcepcionesPanel from './HorariosExcepcionesPanel.vue'
@@ -30,7 +31,7 @@ const auth = useAuthStore()
 const admin = useAdminStore()
 const catalogo = useCatalogoStore()
 
-const subTab = ref<'productos' | 'horarios' | 'campanas' | 'inventario' | 'recetas' | 'finanzas' | 'reportes' | 'usuarios' | 'configuracion'>(
+const subTab = ref<'productos' | 'horarios' | 'campanas' | 'combos' | 'inventario' | 'recetas' | 'finanzas' | 'reportes' | 'usuarios' | 'configuracion'>(
   auth.hasPermission('catalogo.gestionar')
     ? 'productos'
     : auth.hasPermission('inventario.ver')
@@ -152,14 +153,33 @@ const usrRoles = ref<string[]>(['cajero'])
 onMounted(async () => {
   await catalogo.hidratarDesdeDexie()
   if (auth.hasPermission('catalogo.gestionar')) {
-    await Promise.all([admin.cargarProductos(), admin.cargarProductosEliminados()])
+    await Promise.all([admin.cargarProductos(), admin.cargarProductosEliminados(), admin.cargarCombos()])
   }
   if (auth.hasPermission('seguridad.usuarios.gestionar')) {
     await admin.cargarUsuarios()
   }
 })
 
+const prodTipo = ref<AdminProducto['tipo']>('simple')
+const prodComboGrupoIds = ref<number[]>([])
+
+/** Grupos donde el producto puede ser opción, con el extra que resultará con el precio capturado. */
+const opcionesCombo = computed(() =>
+  admin.combos.flatMap((combo) =>
+    combo.grupos.map((grupo) => {
+      let extra = 'extra manual ($0 si es nuevo)'
+      if (grupo.precio_incluido_mxn !== null) {
+        const diferencia = pesosACentavos(String(prodPrecio.value || '0')) - pesosACentavos(grupo.precio_incluido_mxn)
+        extra = diferencia > 0 ? `+$${centavosAPesos(diferencia)}` : 'sin extra'
+      }
+      return { id: grupo.id, etiqueta: `${combo.nombre} · ${grupo.nombre}`, extra }
+    }),
+  ),
+)
+
 function editarProducto(p: AdminProducto): void {
+  prodTipo.value = p.tipo
+  prodComboGrupoIds.value = [...(p.combo_grupo_ids ?? [])]
   prodId.value = p.id
   prodNombre.value = p.nombre
   prodDescripcion.value = p.descripcion ?? ''
@@ -170,6 +190,8 @@ function editarProducto(p: AdminProducto): void {
 }
 
 function limpiarProducto(): void {
+  prodTipo.value = 'simple'
+  prodComboGrupoIds.value = []
   prodId.value = undefined
   prodNombre.value = ''
   prodDescripcion.value = ''
@@ -191,6 +213,8 @@ async function submitProducto(abrirFacebookDespues = false): Promise<void> {
       precio_base_mxn: prodPrecio.value,
       ...(prodCatId.value ? { categoria_ids: [prodCatId.value] } : {}),
       ...(prodMenuIds.value.length > 0 ? { menu_ids: prodMenuIds.value } : {}),
+      // Solo se envía si las casillas se cargaron: así nunca se borra por accidente
+      ...(prodTipo.value === 'simple' && admin.combos.length > 0 ? { combo_grupo_ids: prodComboGrupoIds.value } : {}),
     })
     aviso.value = eraEdicion ? 'Producto actualizado y caché sincronizada.' : 'Producto creado y caché sincronizada.'
     limpiarProducto()
@@ -317,6 +341,16 @@ async function submitUsuario(): Promise<void> {
           <span>Campañas</span>
         </button>
         <button
+          v-if="auth.hasPermission('catalogo.gestionar')"
+          type="button"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
+          :class="subTab === 'combos' ? 'border-birria-ambar bg-birria-guinda text-amber-100' : 'border-stone-700 bg-stone-950 text-stone-300'"
+          @click="subTab = 'combos'"
+        >
+          <Layers class="h-4 w-4 shrink-0" />
+          <span>Combos</span>
+        </button>
+        <button
           v-if="auth.hasPermission('inventario.ver')"
           type="button"
           class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold cursor-pointer"
@@ -388,6 +422,7 @@ async function submitUsuario(): Promise<void> {
     <ReportesPanel v-if="subTab === 'reportes' && auth.hasPermission('finanzas.ver')" />
     <ConfiguracionPanel v-if="subTab === 'configuracion' && auth.hasPermission('configuracion.gestionar')" />
     <HorariosExcepcionesPanel v-if="subTab === 'horarios' && auth.hasPermission('catalogo.gestionar')" />
+    <CombosPanel v-if="subTab === 'combos' && auth.hasPermission('catalogo.gestionar')" />
     <CampanasAdminPanel v-if="subTab === 'campanas' && auth.hasPermission('catalogo.gestionar')" />
 
     <!-- Sub-vista Productos -->
@@ -409,6 +444,16 @@ async function submitUsuario(): Promise<void> {
             {{ m.nombre }}
           </label>
         </div>
+        <fieldset v-if="prodTipo === 'simple' && opcionesCombo.length > 0" data-testid="opciones-combo" class="space-y-1">
+          <legend class="text-[11px] font-semibold text-stone-400">Opción en combos</legend>
+          <label v-for="o in opcionesCombo" :key="o.id" class="flex min-h-9 items-center gap-2 text-xs text-stone-200">
+            <input v-model="prodComboGrupoIds" type="checkbox" :value="o.id" />
+            <span class="flex-1">
+              {{ o.etiqueta }}
+              <span class="block font-semibold text-birria-dorado">{{ o.extra }}</span>
+            </span>
+          </label>
+        </fieldset>
         <div class="flex flex-col gap-2">
           <div class="flex gap-2">
             <button type="submit" :disabled="admin.loading" class="min-h-11 flex-1 rounded-xl bg-birria-guinda text-xs font-bold text-amber-100 cursor-pointer">

@@ -19,8 +19,6 @@ class Tkt061IndicesCuponesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const MIGRACION = 'migrations/2026_12_30_000002_agregar_indices_transaccionales.php';
-
     private const INDICES = [
         'idx_pos_orden_items_orden_id' => 'ON pos.orden_items USING btree (orden_id)',
         'idx_pos_orden_pagos_orden_id' => 'ON pos.orden_pagos USING btree (orden_id)',
@@ -31,26 +29,6 @@ class Tkt061IndicesCuponesTest extends TestCase
 
     public function test_existen_los_cinco_indices(): void
     {
-        $this->assertIndicesValidos();
-    }
-
-    public function test_la_migracion_reconstruye_un_indice_invalido_de_un_intento_fallido(): void
-    {
-        // CONCURRENTLY no puede correr dentro de la transacción que abre RefreshDatabase.
-        DB::rollBack();
-
-        // Así queda el índice cuando un CREATE INDEX CONCURRENTLY falla a medias.
-        DB::update("UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'pos.idx_pos_orden_items_orden_id'::regclass");
-
-        $migracion = require database_path(self::MIGRACION);
-        $migracion->up();
-
-        $this->assertIndicesValidos();
-
-        $migracion->down();
-        $this->assertSame(0, DB::table('pg_indexes')->whereIn('indexname', array_keys(self::INDICES))->count());
-
-        $migracion->up();
         $this->assertIndicesValidos();
     }
 

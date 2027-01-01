@@ -274,7 +274,7 @@ final readonly class CrearOrdenAction
                             );
                         }
 
-                        $opcionesValidas = $grupo->opciones->keyBy('id');
+                        $opcionesValidas = $grupo->opciones->where('activo', true)->keyBy('id');
                         foreach ($seleccionados as $opProdId) {
                             /** @var ?Producto $opProd */
                             $opProd = $opcionesValidas->get($opProdId);
@@ -298,8 +298,7 @@ final readonly class CrearOrdenAction
                                 );
                             }
 
-                            /** @var numeric-string $precioExtraOp */
-                            $precioExtraOp = (string) $opPivot->precio_extra_mxn;
+                            $precioExtraOp = $grupo->extraDe($opProd);
                             $extrasUnitario = bcadd($extrasUnitario, $precioExtraOp, 2);
                             /** @var numeric-string $precioExtraLinea */
                             $precioExtraLinea = bcmul($precioExtraOp, (string) $cantidad, 2);

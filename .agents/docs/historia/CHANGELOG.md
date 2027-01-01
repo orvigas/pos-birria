@@ -2,6 +2,22 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [Sin publicar]
+
+`TKT-067`.
+
+### Added
+- Precio incluido por grupo de combo: el extra de cada opción es la diferencia contra su precio. Se edita en `Admin → Combos`.
+- Casillas «Opción en combos» al crear o editar un producto.
+- La comanda actualiza sus precios cuando cambia el catálogo y lo avisa.
+
+### Fixed
+- El Molote de Birria suma $5 en Antojo Entre Semana y Tripleta Molotera (antes $0).
+- Un producto desactivado ya no se ofrece ni se acepta como opción de combo.
+
+### Changed
+- Las migraciones quedan en una sola (`2027_01_01_000000_esquema_consolidado`). Una base anterior a `v1.25.1` debe actualizarse primero a `v1.25.1`.
+
 ## [1.25.1] - 2027-01-01
 
 `TKT-066`. Primer despliegue de lo descrito en `1.25.0`, cuyo CI falló y no llegó a producción.
