@@ -84,3 +84,27 @@ describe('CajaView: cierre con ventas offline pendientes (TKT-060)', () => {
     expect(cerrar).not.toHaveBeenCalled()
   })
 })
+
+describe('CajaView: turno sin verificar (TKT-064)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('no ofrece abrir turno ni cerrar, y permite reintentar', async () => {
+    const { wrapper } = await montar(0)
+    const caja = useCajaStore()
+    caja.turnoActivo = null
+    caja.turnoSinVerificar = { id: 7, terminalId: '1', horarioId: 2, openedAt: '2026-12-31T14:30:00Z', openingAmountCents: 50000 }
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="turno-sin-verificar"]').text()).toContain('sin verificar')
+    expect(wrapper.text()).not.toContain('Abrir Turno de Caja')
+    expect(wrapper.text()).not.toContain('Arqueo y Cierre')
+
+    const reintentar = vi.mocked(caja.cargarTurnoActivo)
+    reintentar.mockClear()
+    await wrapper.findAll('button').find((b) => b.text() === 'Reintentar')!.trigger('click')
+    expect(reintentar).toHaveBeenCalledOnce()
+  })
+})

@@ -2,6 +2,15 @@
 
 Todos los cambios notables de este proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/).
 
+## [Sin publicar]
+
+`TKT-064`: no dejar la caja fuera de servicio. Solo `frontend/`.
+
+### Fixed
+- «Salir» pide confirmación y no cierra la sesión sin red o si el servidor no responde.
+- Al recargar sin red ya no se ofrece abrir otro turno: se muestra el turno guardado como «sin verificar».
+- Una sesión rechazada (401) pide iniciar de nuevo, conservando carrito y cola.
+
 ## [1.24.0] - 2026-12-31
 
 `TKT-062` y `TKT-063`: no perder ni duplicar ventas al cobrar, y enviar solas las que quedan en cola.

@@ -100,6 +100,11 @@
 - Si recargas la pantalla o se cierra la app, el carrito se recupera. El PIN se vuelve a pedir. Se descarta si entra otro usuario o si el turno ya se cerró.
 - Si aparece **`Hay una versión nueva`**, termina la venta: se instala sola.
 
+### Salir, recargar sin internet y sesión vencida
+- **`Salir`** pide confirmación. Sin conexión, o si el servidor no responde, la sesión **no se cierra** porque no podrías volver a entrar. Si hay ventas sin sincronizar te avisa cuántas son; se quedan en el equipo.
+- Si recargas sin internet con un turno abierto verás **`Turno abierto (sin verificar)`**: puedes vender, pero los totales, movimientos y cierre vuelven con la conexión (o pulsa **`Reintentar`**). **No abras otro turno.**
+- Si aparece **`Tu sesión venció`**, inicia sesión de nuevo: el carrito y las ventas pendientes se conservan. Si entra otro usuario, el carrito se descarta.
+
 ### Ventas rechazadas por el servidor
 En `Órdenes → Ventas sin sincronizar` ves hora, total, productos, pagos y el motivo (por ejemplo, producto agotado).
 

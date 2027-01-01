@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { apiFetch, ApiError } from '../services/api'
+import { apiFetch, ApiError, onSesionRechazada } from '../services/api'
 
 export interface UsuarioAuth {
   id: number
@@ -19,6 +19,7 @@ export interface TerminalAuth {
 }
 
 const STORAGE_KEY = 'pos_birria_auth_v1'
+const LOGOUT_TIMEOUT_MS = 10_000
 
 interface StoredSession {
   token: string
@@ -65,6 +66,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Se conservan usuario y terminal en memoria: el carrito y la cola son suyos.
+  onSesionRechazada((rechazado) => {
+    if (rechazado !== token.value) return
+    token.value = null
+    persistToStorage()
+    error.value = 'Tu sesión venció. Inicia sesión de nuevo; el carrito y las ventas pendientes se conservan.'
+  })
+
   async function login(email: string, password: string, terminalCodigo: string): Promise<boolean> {
     if (loading.value) return false
     loading.value = true
@@ -90,22 +99,30 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function logout(): Promise<void> {
-    if (loading.value) return
+  /** Devuelve `false` si no se pudo avisar al servidor: sin red no se podría volver a entrar. */
+  async function logout(): Promise<boolean> {
+    if (loading.value) return false
     loading.value = true
     try {
       if (token.value) {
-        await apiFetch('/auth/logout', {
-          method: 'POST',
-          token: token.value,
-          terminalId: terminal.value?.id,
-        }).catch(() => undefined)
+        try {
+          await apiFetch('/auth/logout', {
+            method: 'POST',
+            token: token.value,
+            terminalId: terminal.value?.id,
+            timeoutMs: LOGOUT_TIMEOUT_MS,
+          })
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status >= 500) return false
+        }
       }
-    } finally {
       token.value = null
       usuario.value = null
       terminal.value = null
+      error.value = null
       persistToStorage()
+      return true
+    } finally {
       loading.value = false
     }
   }

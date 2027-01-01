@@ -135,6 +135,13 @@ export async function apiFetchConditional<T>(
   }
 }
 
+let alRechazarSesion: ((token: string) => void) | null = null
+
+/** Avisa cuando la API rechaza (401) una petición que viajó con token. */
+export function onSesionRechazada(aviso: (token: string) => void): void {
+  alRechazarSesion = aviso
+}
+
 async function enviar<T>(
   path: string,
   options: ApiRequestOptions,
@@ -167,6 +174,7 @@ async function enviar<T>(
   if (signal?.aborted) throw new ApiTimeoutError()
 
   if (!response.ok) {
+    if (response.status === 401 && options.token) alRechazarSesion?.(options.token)
     const problem = parsed as ProblemDetails | null
     const message = problem?.detail ?? problem?.message ?? problem?.title ?? `Error HTTP ${response.status}`
     throw new ApiError(response.status, message, problem)

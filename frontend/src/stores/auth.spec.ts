@@ -43,8 +43,8 @@ describe('useAuthStore', () => {
     expect(hydrated.isAuthenticated).toBe(true)
     expect(hydrated.token).toBe('tok-123')
 
-    // Logout limpia sesión aunque falle API
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network'))
+    // Logout limpia la sesión cuando la API lo confirma (TKT-064: sin red se conserva)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 204 }))
     await hydrated.logout()
     expect(hydrated.isAuthenticated).toBe(false)
     expect(localStorage.getItem('pos_birria_auth_v1')).toBeNull()
