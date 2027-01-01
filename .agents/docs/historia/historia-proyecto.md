@@ -191,3 +191,9 @@
 - Cobro, consulta y sincronización se cortan a los 10 s; el carrito sobrevive a una recarga; la actualización de la PWA espera a que no haya venta en curso.
 - Las ventas en cola se envían solas. El envío automático omite las rechazadas y no corre sin permiso de venta, para que un 403 no las marque como rechazadas.
 - Solo cambia `frontend/`: sin migraciones ni cambios en `deploy/`.
+
+### 2027-01-01 — `v1.25.0`: caja siempre en servicio y cobro con menos toques (`TKT-064`, `TKT-065`)
+- «Salir» no deja el equipo sin sesión cuando no hay red; un turno sin verificar se muestra como tal; un 401 pide entrar de nuevo sin perder carrito ni cola.
+- Con ventas pendientes sí se permite salir: una venta rechazada por PIN la resuelve un supervisor desde el mismo dispositivo.
+- Barra de cobro en celular, comanda fija en tablet y billetes en un toque; tocar un billete no cobra.
+- Solo cambia `frontend/`.
