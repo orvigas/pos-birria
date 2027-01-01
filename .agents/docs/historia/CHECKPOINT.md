@@ -1,8 +1,8 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2027-01-01
-- **En producción:** `v1.25.1` (`TKT-064`, `TKT-065` y `TKT-066`), publicado el 2027-01-01 desde `main` (`00f56fd`). CI y despliegue en verde; POS y landing respondieron `200`. La etiqueta `v1.25.0` no se desplegó (su CI falló).
-- **Manuales:** los 4 PDF `v1.25.0` se enviaron por correo; `v1.25.1` no cambia ningún flujo.
+- **En producción:** `v1.26.0` (`TKT-067`), publicado el 2027-01-01 desde `main` (`e0ea288`). CI y despliegue en verde; POS, landing y `/api/v1/health` respondieron `200`, y el catálogo público cobra `+$5` por Molote de Birria en los combos #25 y #26.
+- **Manuales:** los 4 PDF `v1.26.0` se enviaron por correo.
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
@@ -17,7 +17,8 @@
 - **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
-- **`v1.26.0` preparado, sin publicar (`TKT-067`):** respaldo `pg_dump` verificado, producción en `v1.25.1` y ningún equipo con ventas por sincronizar (una venta offline con el precio anterior se rechazaría). Después, confirmar el precio en `Catálogo` de cada equipo y enviar los 4 PDF. Pendiente del propietario: la Quesabirria figura como «queso Oaxaca» en producción y como «asadero» en este checkpoint.
+- **Seguimiento de `v1.26.0`:** antes del próximo día de venta, cerrar y abrir la app en cada dispositivo, revisar que no quede nada por sincronizar y confirmar que el Antojo con dos molotes de birria y agua cobre `$90`. Pendiente del propietario: la Quesabirria figura como «queso Oaxaca» en producción y como «asadero» en este checkpoint.
+- **Migración única:** una base anterior a `v1.25.1` (incluida la local de desarrollo) debe pasar primero por `v1.25.1`. Respaldo previo: `/opt/pos-birria/backups/manual/20270101T080258Z-pre-tkt067.sql.gz`.
 - **Seguimiento de `v1.25.1`:** antes del próximo día de venta, cerrar y abrir la app en cada dispositivo, revisar que no quede nada por sincronizar, hacer un cobro de prueba en tablet y celular y avisar a los cajeros del nuevo cobro.
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).
 - `deploy/backup.sh` se copia a mano.
