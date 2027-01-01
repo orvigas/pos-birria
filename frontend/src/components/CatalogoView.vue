@@ -742,6 +742,9 @@ async function reimprimirUltimoTicket(): Promise<void> {
           <span class="tabular-nums text-birria-dorado">${{ totalTexto }} MXN</span>
         </div>
 
+        <p v-if="ordenes.avisoPrecios" role="status" data-testid="aviso-precios" class="rounded-xl border border-amber-700/60 bg-amber-950/60 px-3 py-2 text-xs text-amber-200">
+          {{ ordenes.avisoPrecios }}
+        </p>
         <p v-if="ordenes.error && !modalCobro" role="alert" data-testid="error-carrito" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
           {{ ordenes.error }}
         </p>
@@ -932,6 +935,9 @@ async function reimprimirUltimoTicket(): Promise<void> {
 
         <input v-if="ordenes.requiereAutorizacion" v-model="ordenes.pinAutorizacion" data-testid="pin-cobro" type="password" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="PIN de supervisor" class="min-h-11 w-full rounded-xl border border-stone-700 bg-stone-950 px-3 text-sm text-stone-100" />
 
+        <p v-if="ordenes.avisoPrecios" role="status" class="rounded-xl border border-amber-700/60 bg-amber-950/60 px-3 py-2 text-xs text-amber-200">
+          {{ ordenes.avisoPrecios }}
+        </p>
         <p v-if="ordenes.error" role="alert" data-testid="error-cobro" class="rounded-xl border border-red-700/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
           {{ ordenes.error }}
         </p>

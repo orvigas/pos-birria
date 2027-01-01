@@ -93,7 +93,8 @@ final readonly class ObtenerCatalogoSyncAction
                 'modificadores:id',
                 'componentesCombo' => fn ($q) => $q->select('catalogo.productos.id', 'catalogo.productos.nombre'),
                 'gruposCombo' => fn ($q) => $q->orderBy('orden_display')->with([
-                    'opciones' => fn ($oq) => $oq->select('catalogo.productos.id', 'catalogo.productos.nombre', 'catalogo.productos.agotado_hoy'),
+                    'opciones' => fn ($oq) => $oq->where('catalogo.productos.activo', true)
+                        ->select('catalogo.productos.id', 'catalogo.productos.nombre', 'catalogo.productos.agotado_hoy', 'catalogo.productos.precio_base_mxn'),
                 ]),
             ])
             ->orderBy('nombre');
@@ -171,14 +172,14 @@ final readonly class ObtenerCatalogoSyncAction
                 'nombre' => $g->nombre,
                 'cantidad_requerida' => $g->cantidad_requerida,
                 'orden_display' => $g->orden_display,
-                'opciones' => $g->opciones->map(static function (Producto $op): array {
+                'opciones' => $g->opciones->map(static function (Producto $op) use ($g): array {
                     /** @var ComboGrupoOpcion $pivot */
                     $pivot = $op->pivot;
 
                     return [
                         'producto_id' => $op->id,
                         'nombre' => $op->nombre,
-                        'precio_extra_mxn' => $pivot->precio_extra_mxn,
+                        'precio_extra_mxn' => $g->extraDe($op),
                         'activo' => $pivot->activo,
                         'agotado_hoy' => (bool) $op->agotado_hoy,
                     ];

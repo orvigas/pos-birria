@@ -309,6 +309,62 @@ class WhatsAppBotTest extends TestCase
         $this->assertSame(2, $orden->comprobantesPago()->count());
     }
 
+    public function test_el_bot_cobra_el_extra_calculado_igual_que_el_pos(): void
+    {
+        $pngBytes = base64_decode($this->png1x1, true);
+        Http::fake([
+            'https://graph.facebook.com/*/media_r*' => Http::response(['url' => 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=2'], 200),
+            'https://lookaside.fbsbx.com/*' => Http::response($pngBytes !== false ? $pngBytes : '', 200, ['Content-Type' => 'image/png']),
+            'https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.out']]], 200),
+        ]);
+        Queue::fake([EnviarPushOrdenNuevaJob::class, NotificarWhatsAppOrdenJob::class]);
+
+        [$horario, $cajero] = $this->openShiftWithMenu();
+        $cat = Categoria::query()->where('nombre', 'Promociones')->firstOrFail();
+        $menu = Menu::query()->create(['nombre' => 'Menú Birria', 'orden_display' => 1, 'activo' => true]);
+        $menu->horarios()->attach($horario->id);
+
+        $agua = Producto::query()->create([
+            'sku' => 'BEB-HORCHATA',
+            'nombre' => 'Agua de Horchata',
+            'tipo' => TipoProducto::Simple,
+            'precio_base_mxn' => '35.00',
+            'tasa_iva' => '0.0000',
+            'activo' => true,
+        ]);
+        $combo = Producto::query()->create([
+            'sku' => 'CMB-BIRRIA-1',
+            'nombre' => 'Combo Muñeco',
+            'tipo' => TipoProducto::Combo,
+            'precio_base_mxn' => '180.00',
+            'tasa_iva' => '0.0000',
+            'activo' => true,
+        ]);
+        $combo->categorias()->attach($cat->id);
+        $menu->productos()->attach($combo->id, ['orden_display' => 1, 'activo' => true]);
+        $grupo = ComboGrupo::query()->create([
+            'combo_producto_id' => $combo->id,
+            'nombre' => 'Bebida a elegir',
+            'cantidad_requerida' => 1,
+            'orden_display' => 1,
+            'precio_incluido_mxn' => '30.00',
+        ]);
+        $agua->update(['precio_base_mxn' => '36.00']);
+        $grupo->opciones()->attach($agua->id, ['precio_extra_mxn' => '0.00', 'activo' => true]);
+
+        $waId = '5215512345678';
+        $this->sendWebhookText($waId, 'wamid.r.1', '1 combo muneco', 'Juan');
+        $this->sendWebhookInteractive($waId, 'wamid.r.2', 'list_reply', "opt_{$grupo->id}_{$agua->id}", 'Agua de Horchata', 'Juan');
+        $this->sendWebhookInteractive($waId, 'wamid.r.3', 'button_reply', 'btn_recoger', 'Recoger en local', 'Juan');
+        // El resumen previo a confirmar debe coincidir con lo que después se cobra
+        $enviado = Http::recorded()->map(static fn (array $par): string => (string) json_encode($par[0]->data()))->implode(' ');
+        $this->assertStringContainsString('186.00', $enviado);
+        $this->sendWebhookInteractive($waId, 'wamid.r.4', 'button_reply', 'btn_confirmar_orden', 'Ver datos de pago', 'Juan');
+        $this->sendWebhookImage($waId, 'wamid.r.5', 'media_r1', '', 'Juan');
+
+        $this->assertSame('186.00', (string) Orden::query()->firstOrFail()->total_mxn);
+    }
+
     /**
      * @return array{0: Horario, 1: Usuario}
      */

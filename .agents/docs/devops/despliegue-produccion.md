@@ -165,7 +165,7 @@ Internamente `deploy/deploy.sh` ejecuta:
 2. Descarga `pos-birria-api@sha256:...` y `pos-birria-frontend@sha256:...` desde GHCR.
 3. Levanta `pos-db` y `pos-redis` y espera a que ambos estén `healthy`.
 4. Ejecuta `pg_dump` previo comprimido con `gzip`, verifica `gzip -t` y el pie `-- PostgreSQL database dump complete` (retención: últimos 7 respaldos locales).
-5. Ejecuta `pos-migrate`: `migrate --force` → `db:seed --force` (`DatabaseSeeder`: solo inserta donde no hay datos) → `pos:bootstrap-admin` (idempotente).
+5. Ejecuta `pos-migrate` (desde `v1.26.0` hay una sola migración, que exige una base en `v1.25.1` o vacía): `migrate --force` → `db:seed --force` (`DatabaseSeeder`: solo inserta donde no hay datos) → `pos:bootstrap-admin` (idempotente).
 6. Levanta `pos-api` y sondea `https://<POS_APP_DOMAIN>/api/v1/health` a través de Traefik (valida PostgreSQL + Redis).
 7. Levanta `pos-frontend` y sondea `https://<POS_APP_DOMAIN>/healthz`.
 8. Registra el release en `/opt/pos-birria/state/release.env` y `releases.log`. Si cualquier paso falla, imprime las últimas 50 líneas de log y hace rollback automático verificado.

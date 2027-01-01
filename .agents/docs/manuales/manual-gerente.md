@@ -1,6 +1,6 @@
 # Manual de Usuario — Gerente (`gerente`)
 
-> **Versión:** `v1.25.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
+> **Versión:** `v1.26.0` · **Acceso POS:** `https://pos.birriaelmuneco.com` · **Webmail:** `https://webmail.birriaelmuneco.com` · Incluye **todo lo del [Manual del Cajero](./manual-cajero.md)** más las funciones operativas y de administración descritas aquí.
 
 ---
 
@@ -49,6 +49,16 @@ Tu PIN de supervisor autoriza:
 ![Administración de productos, precios, menús y galería multi-imagen](./imagenes/08-admin-productos-galeria.png)
 
 ![Venta sugerida en WhatsApp: reglas y conversión de 30 días](./imagenes/17-admin-venta-sugerida.png)
+
+### Combos: el extra se calcula solo (`Admin → Combos`)
+- Cada grupo de molotes tiene un **precio incluido** ($30). El cliente paga la diferencia: un molote de $35 suma $5 y uno de $36 suma $6; uno más barato no descuenta.
+- Si **subes el precio de los molotes normales**, sube también el precio incluido; si no, todos empezarían a cobrar extra.
+- Dejar el campo vacío usa el extra capturado a mano (así funcionan las bebidas: Refresco +$8).
+- Para que un producto nuevo aparezca en un combo, márcalo en **Opción en combos** al crearlo o editarlo; ahí mismo ves el extra que cobrará. En bebidas, un producto nuevo entra **sin extra**.
+
+![Casilla «Opción en combos» con el extra que cobrará el producto](./imagenes/08b-admin-producto-combos.png)
+
+![Admin → Combos: precio incluido por grupo](./imagenes/08c-admin-combos.png)
 
 ---
 

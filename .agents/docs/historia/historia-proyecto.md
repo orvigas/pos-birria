@@ -198,3 +198,7 @@
 - Barra de cobro en celular, comanda fija en tablet y billetes en un toque; tocar un billete no cobra.
 - Solo cambia `frontend/`.
 - CI falló por un error previo de zona horaria en Reparto, visible solo de 00:00 a 06:00; se corrigió (`TKT-066`) y se publicó como `v1.25.1` sin mover la etiqueta.
+
+### 2027-01-01 — `v1.26.0`: extra automático en combos y migración única (`TKT-067`)
+
+El Molote de Birria no sumaba extra dentro de los combos. En vez de capturar otro número, el extra se calcula contra el precio incluido de cada grupo. A petición del propietario, las ocho migraciones se consolidaron en una, con respaldo previo de producción.

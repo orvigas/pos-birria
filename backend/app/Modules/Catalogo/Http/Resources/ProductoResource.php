@@ -56,18 +56,19 @@ class ProductoResource extends JsonResource
                 'nombre' => $g->nombre,
                 'cantidad_requerida' => $g->cantidad_requerida,
                 'orden_display' => $g->orden_display,
-                'opciones' => $g->opciones->map(static function (Producto $op): array {
+                'opciones' => $g->opciones->map(static function (Producto $op) use ($g): array {
                     /** @var ComboGrupoOpcion $pivot */
                     $pivot = $op->pivot;
 
                     return [
                         'producto_id' => $op->id,
                         'nombre' => $op->nombre,
-                        'precio_extra_mxn' => $pivot->precio_extra_mxn,
+                        'precio_extra_mxn' => $g->extraDe($op),
                         'activo' => $pivot->activo,
                     ];
                 })->values()->all(),
             ])->values()->all()),
+            'combo_grupo_ids' => $this->whenLoaded('opcionEnGrupos', fn (): array => $this->opcionEnGrupos->pluck('id')->values()->all()),
             'menu_ids' => $this->whenLoaded('menus', fn (): array => $this->menus->pluck('id')->values()->all()),
             'imagen_principal' => $this->whenLoaded('imagenes', function (): ?array {
                 $principal = $this->imagenes->first();

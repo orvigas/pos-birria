@@ -12,11 +12,8 @@ use App\Modules\Pos\Models\TurnoCaja;
 use App\Modules\Seguridad\Models\Terminal;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\WhatsApp\Services\WhatsAppUpsellService;
-use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
-use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -148,143 +145,6 @@ class Tkt051MenuEngineeringUpsellTest extends TestCase
             $catalog,
         );
         $this->assertNull($ofertaTripletaConBebida);
-    }
-
-    public function test_migracion_2026_12_28_000004_es_idempotente_sobre_datos_heredados(): void
-    {
-        config()->set('pos.sembrar_catalogo', true);
-        $this->seed(DatabaseSeeder::class);
-
-        // Simular estado heredado previo a TKT-051: Refresco en $0.00 y sin las 2 reglas de upsell
-        $gruposBebida = DB::table('catalogo.combo_grupos')
-            ->where('combo_producto_id', 25)
-            ->where('nombre', 'like', '%Bebida%')
-            ->pluck('id');
-
-        $this->assertNotEmpty($gruposBebida);
-
-        DB::table('catalogo.combo_grupo_opciones')
-            ->whereIn('combo_grupo_id', $gruposBebida->all())
-            ->where('producto_id', 21)
-            ->update(['precio_extra_mxn' => '0.00']);
-
-        DB::table('catalogo.reglas_upsell')
-            ->whereIn('producto_origen_id', [24, 26])
-            ->where('producto_sugerido_id', 20)
-            ->delete();
-
-        /** @var Migration $migracion */
-        $migracion = require database_path('migrations/2026_12_28_000004_sync_upsell_y_combo25_rentabilidad.php');
-
-        // Ejecutar dos veces para verificar idempotencia estricta
-        $migracion->up();
-        $migracion->up();
-
-        // Combo #25: Refresco = 8.00, Agua 1/2 L = 0.00, Café de Olla = 0.00
-        foreach ($gruposBebida as $grupoId) {
-            $this->assertSame(
-                '8.00',
-                (string) DB::table('catalogo.combo_grupo_opciones')
-                    ->where('combo_grupo_id', $grupoId)
-                    ->where('producto_id', 21)
-                    ->value('precio_extra_mxn'),
-            );
-            $this->assertSame(
-                '0.00',
-                (string) DB::table('catalogo.combo_grupo_opciones')
-                    ->where('combo_grupo_id', $grupoId)
-                    ->where('producto_id', 19)
-                    ->value('precio_extra_mxn'),
-            );
-            $this->assertSame(
-                '0.00',
-                (string) DB::table('catalogo.combo_grupo_opciones')
-                    ->where('combo_grupo_id', $grupoId)
-                    ->where('producto_id', 22)
-                    ->value('precio_extra_mxn'),
-            );
-        }
-
-        // Exactamente 1 regla para cada par (24 -> 20) y (26 -> 20)
-        $reglaDuo = DB::table('catalogo.reglas_upsell')
-            ->where('producto_origen_id', 24)
-            ->where('producto_sugerido_id', 20)
-            ->whereNull('eliminado_en')
-            ->get();
-        $this->assertCount(1, $reglaDuo);
-        $this->assertSame(5, (int) $reglaDuo[0]->prioridad);
-        $this->assertTrue((bool) $reglaDuo[0]->activo);
-        $this->assertSame(
-            '¿Acompañas tu Dúo Birriero con 1 litro de agua fresca bien fría por $45?',
-            $reglaDuo[0]->mensaje_corto,
-        );
-
-        $reglaTripleta = DB::table('catalogo.reglas_upsell')
-            ->where('producto_origen_id', 26)
-            ->where('producto_sugerido_id', 20)
-            ->whereNull('eliminado_en')
-            ->get();
-        $this->assertCount(1, $reglaTripleta);
-        $this->assertSame(5, (int) $reglaTripleta[0]->prioridad);
-        $this->assertTrue((bool) $reglaTripleta[0]->activo);
-        $this->assertSame(
-            '¿Le sumamos 1 litro de agua fresca recién hecha a tu Tripleta por $45?',
-            $reglaTripleta[0]->mensaje_corto,
-        );
-    }
-
-    public function test_migracion_2026_12_28_000004_corre_limpia_en_bd_vacia(): void
-    {
-        /** @var Migration $migracion */
-        $migracion = require database_path('migrations/2026_12_28_000004_sync_upsell_y_combo25_rentabilidad.php');
-
-        $migracion->up();
-
-        $this->assertSame(0, DB::table('catalogo.reglas_upsell')->count());
-    }
-
-    public function test_migracion_propaga_cambio_de_combo_25_en_delta_sync_pwa(): void
-    {
-        config()->set('pos.sembrar_catalogo', true);
-        $this->seed(DatabaseSeeder::class);
-
-        $pasado = CarbonImmutable::now()->subHour();
-        DB::table('catalogo.productos')
-            ->where('id', 25)
-            ->update(['actualizado_en' => $pasado->format('Y-m-d H:i:sP')]);
-
-        $gruposBebida = DB::table('catalogo.combo_grupos')
-            ->where('combo_producto_id', 25)
-            ->where('nombre', 'ilike', '%bebida%')
-            ->pluck('id');
-        DB::table('catalogo.combo_grupo_opciones')
-            ->whereIn('combo_grupo_id', $gruposBebida->all())
-            ->where('producto_id', 21)
-            ->update(['precio_extra_mxn' => '0.00']);
-
-        $since = CarbonImmutable::now()->subSeconds(5)->toIso8601String();
-
-        /** @var Migration $migracion */
-        $migracion = require database_path('migrations/2026_12_28_000004_sync_upsell_y_combo25_rentabilidad.php');
-        $migracion->up();
-
-        $cajero = Usuario::factory()->create(['activo' => true]);
-        $cajero->assignRole('cajero');
-
-        $resp = $this->actingAs($cajero, 'sanctum')
-            ->getJson('/api/v1/catalogo/sync?since='.urlencode($since))
-            ->assertOk();
-
-        /** @var list<array{id: int, combo_grupos: list<array{id: int, opciones: list<array{producto_id: int, precio_extra_mxn: string}>}>}> $productos */
-        $productos = $resp->json('data.productos');
-        $combo25 = collect($productos)->firstWhere('id', 25);
-        $this->assertNotNull($combo25, 'Combo #25 debe incluirse en delta sync tras la migración.');
-
-        $opcionRefresco = collect($combo25['combo_grupos'])
-            ->flatMap(static fn (array $g): array => $g['opciones'])
-            ->firstWhere('producto_id', 21);
-        $this->assertNotNull($opcionRefresco);
-        $this->assertSame('8.00', $opcionRefresco['precio_extra_mxn']);
     }
 
     public function test_orden_api_con_combo_25_cobra_88_con_refresco_y_80_con_agua_media(): void

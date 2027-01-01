@@ -1,9 +1,8 @@
 # CHECKPOINT — `pos-birria`
 
 - **Fecha:** 2027-01-01
-- **En producción:** `v1.24.0` (`TKT-062` y `TKT-063`, solo `frontend/`), publicado el 2026-12-31 desde `main` (`1de87b0`). CI y despliegue en verde; POS y landing respondieron `200`.
-- **Manuales:** los 4 PDF `v1.24.0` se enviaron por correo.
-- **Listo para publicar (requiere autorización del usuario):** `v1.25.0` (`TKT-064` y `TKT-065`), QA aprobado, solo `frontend/`. Sus 4 PDF están generados y **sin enviar**.
+- **En producción:** `v1.25.1` (`TKT-064`, `TKT-065` y `TKT-066`), publicado el 2027-01-01 desde `main` (`00f56fd`). CI y despliegue en verde; POS y landing respondieron `200`. La etiqueta `v1.25.0` no se desplegó (su CI falló).
+- **Manuales:** los 4 PDF `v1.25.0` se enviaron por correo; `v1.25.1` no cambia ningún flujo.
 - **Repositorio:** `git@github.com:orvigas/pos-birria.git`
 - El detalle de cada versión está en [CHANGELOG.md](./CHANGELOG.md) e [historia-proyecto.md](./historia-proyecto.md).
 
@@ -18,7 +17,8 @@
 - **Credenciales:** `CREDENCIALES-PRODUCCION.txt` consolidado con las 53 variables activas del VPS y `rclone.conf` (local, `chmod 600`, ignorado por Git; nunca imprimir su contenido).
 
 ## Antes de publicar un release
-- **`v1.25.0`:** avisar a los cajeros del nuevo cobro; publicar fuera del horario de venta; `Sync offline` en todos los dispositivos antes; cerrar y abrir la app y hacer un cobro de prueba en tablet y celular después.
+- **`v1.26.0` preparado, sin publicar (`TKT-067`):** respaldo `pg_dump` verificado, producción en `v1.25.1` y ningún equipo con ventas por sincronizar (una venta offline con el precio anterior se rechazaría). Después, confirmar el precio en `Catálogo` de cada equipo y enviar los 4 PDF. Pendiente del propietario: la Quesabirria figura como «queso Oaxaca» en producción y como «asadero» en este checkpoint.
+- **Seguimiento de `v1.25.1`:** antes del próximo día de venta, cerrar y abrir la app en cada dispositivo, revisar que no quede nada por sincronizar, hacer un cobro de prueba en tablet y celular y avisar a los cajeros del nuevo cobro.
 - Si cambió `deploy/compose.prod.yaml` o `deploy/deploy.sh`, copiarlo primero a `/opt/pos-birria/deploy/` (si no, el CD falla con código 4).
 - `deploy/backup.sh` se copia a mano.
 
