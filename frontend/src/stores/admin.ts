@@ -23,8 +23,24 @@ export interface AdminProducto {
   eliminado_en?: string | null
   categorias: Array<{ id: number; nombre: string }>
   menu_ids?: number[]
+  combo_grupo_ids?: number[]
   imagen_principal?: { id: number; url: string; texto_alternativo: string | null } | null
   imagenes?: AdminProductoImagen[]
+}
+
+export interface AdminComboGrupo {
+  id: number
+  nombre: string
+  cantidad_requerida: number
+  precio_incluido_mxn: string | null
+  producto_ids: number[]
+}
+
+export interface AdminCombo {
+  id: number
+  nombre: string
+  precio_base_mxn: string
+  grupos: AdminComboGrupo[]
 }
 
 export interface AdminUsuario {
@@ -128,6 +144,7 @@ export const useAdminStore = defineStore('admin', () => {
 
   const productos = ref<AdminProducto[]>([])
   const productosEliminados = ref<AdminProducto[]>([])
+  const combos = ref<AdminCombo[]>([])
   const usuarios = ref<AdminUsuario[]>([])
   const horarios = ref<AdminHorario[]>([])
   const horarioExcepciones = ref<AdminHorarioExcepcion[]>([])
@@ -160,6 +177,7 @@ export const useAdminStore = defineStore('admin', () => {
     precio_base_mxn: string
     categoria_ids?: number[]
     menu_ids?: number[]
+    combo_grupo_ids?: number[]
   }): Promise<AdminProducto | null> {
     if (!auth.token) return null
     loading.value = true
@@ -182,6 +200,40 @@ export const useAdminStore = defineStore('admin', () => {
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Error guardando producto.'
       throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function cargarCombos(): Promise<void> {
+    if (!auth.token) return
+    try {
+      const res = await apiFetch<{ data: AdminCombo[] }>('/catalogo/combos', {
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+      })
+      combos.value = res.data
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error cargando combos.'
+    }
+  }
+
+  async function guardarPrecioIncluido(grupoId: number, precio: string | null): Promise<boolean> {
+    if (!auth.token) return false
+    loading.value = true
+    error.value = null
+    try {
+      await apiFetch(`/catalogo/combo-grupos/${grupoId}`, {
+        method: 'PATCH',
+        token: auth.token,
+        terminalId: auth.terminal?.id ?? null,
+        body: { precio_incluido_mxn: precio },
+      })
+      await Promise.all([cargarCombos(), catalogo.sincronizarCatalogo()])
+      return true
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Error guardando el precio incluido.'
+      return false
     } finally {
       loading.value = false
     }
@@ -583,6 +635,9 @@ export const useAdminStore = defineStore('admin', () => {
   }
 
   return {
+    combos,
+    cargarCombos,
+    guardarPrecioIncluido,
     reglasUpsell,
     conversionUpsell,
     cargarReglasUpsell,

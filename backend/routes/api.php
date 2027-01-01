@@ -6,6 +6,7 @@ use App\Http\Controllers\HealthController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoAdminControlController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoPublicoController;
 use App\Modules\Catalogo\Http\Controllers\CatalogoSyncController;
+use App\Modules\Catalogo\Http\Controllers\ComboController;
 use App\Modules\Catalogo\Http\Controllers\HorarioController;
 use App\Modules\Catalogo\Http\Controllers\HorarioExcepcionController;
 use App\Modules\Catalogo\Http\Controllers\ImagenController;
@@ -87,6 +88,8 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/horarios/excepciones/{excepcion}', [HorarioExcepcionController::class, 'update'])->name('horarios.excepciones.update');
             Route::delete('/horarios/excepciones/{excepcion}', [HorarioExcepcionController::class, 'destroy'])->name('horarios.excepciones.destroy');
             Route::get('/sync', CatalogoSyncController::class)->name('sync');
+            Route::get('/combos', [ComboController::class, 'index'])->name('combos.index');
+            Route::patch('/combo-grupos/{grupo}', [ComboController::class, 'update'])->whereNumber('grupo')->name('combo-grupos.update');
             Route::get('/productos', [ProductoController::class, 'index'])->name('productos.index');
             Route::post('/productos', [ProductoController::class, 'store'])->name('productos.store');
             Route::get('/productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');

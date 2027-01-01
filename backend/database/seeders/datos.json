@@ -1845,7 +1845,7 @@
       "agotado_hoy": false,
       "codigo_barras": null,
       "creado_en": "2026-12-17T02:55:05-06:00",
-      "descripcion": "Tortilla bañada en adobo de la casa, dorada al comal con queso asadero fundido y abundante birria de res.",
+      "descripcion": "Tortilla bañada en adobo de la casa, dorada al comal con queso Oaxaca fundido y abundante birria de res.",
       "eliminado_en": null,
       "id": 3,
       "nombre": "Quesabirria",
@@ -2294,7 +2294,7 @@
       "actualizado_en": "2026-12-17T02:55:05-06:00",
       "creado_en": "2026-12-17T02:55:05-06:00",
       "menu_id": 2,
-      "orden_display": 8,
+      "orden_display": 100,
       "precio_menu_mxn": null,
       "producto_id": 17
     },
@@ -2734,6 +2734,18 @@
     {
       "modificador_id": 1,
       "producto_id": 34
+    },
+    {
+      "modificador_id": 1,
+      "producto_id": 5
+    },
+    {
+      "modificador_id": 1,
+      "producto_id": 6
+    },
+    {
+      "modificador_id": 1,
+      "producto_id": 7
     }
   ],
   "catalogo.combo_items": [
@@ -2774,7 +2786,8 @@
       "creado_en": "2026-12-17T02:55:05-06:00",
       "id": 1,
       "nombre": "Elige 2 Molotes",
-      "orden_display": 1
+      "orden_display": 1,
+      "precio_incluido_mxn": 30
     },
     {
       "actualizado_en": "2026-12-17T02:55:05-06:00",
@@ -2783,7 +2796,8 @@
       "creado_en": "2026-12-17T02:55:05-06:00",
       "id": 2,
       "nombre": "Elige 1 Bebida (Agua fresca 1/2 litro)",
-      "orden_display": 2
+      "orden_display": 2,
+      "precio_incluido_mxn": null
     },
     {
       "actualizado_en": "2026-12-17T02:55:05-06:00",
@@ -2792,7 +2806,8 @@
       "creado_en": "2026-12-17T02:55:05-06:00",
       "id": 3,
       "nombre": "Elige 3 Molotes",
-      "orden_display": 1
+      "orden_display": 1,
+      "precio_incluido_mxn": 30
     }
   ],
   "catalogo.combo_grupo_opciones": [
@@ -3635,7 +3650,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 1,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 2
     },
     {
@@ -3659,7 +3674,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 2,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 3
     },
     {
@@ -3683,7 +3698,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 8,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 4
     },
     {
@@ -3691,7 +3706,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 3,
-      "orden_display": 3,
+      "orden_display": 2,
       "producto_id": 4
     },
     {
@@ -3803,7 +3818,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 10
     },
     {
@@ -3827,7 +3842,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 11
     },
     {
@@ -3851,7 +3866,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 12
     },
     {
@@ -3875,7 +3890,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 13
     },
     {
@@ -3899,7 +3914,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 6,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 16
     },
     {
@@ -3923,7 +3938,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 1,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 17
     },
     {
@@ -3947,7 +3962,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 12,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 18
     },
     {
@@ -3971,7 +3986,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 11,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 19
     },
     {
@@ -3995,7 +4010,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 11,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 20
     },
     {
@@ -4051,7 +4066,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 2,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 23
     },
     {
@@ -4059,7 +4074,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 1,
-      "orden_display": 3,
+      "orden_display": 2,
       "producto_id": 23
     },
     {
@@ -4083,7 +4098,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 3,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 24
     },
     {
@@ -4091,7 +4106,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 7,
-      "orden_display": 3,
+      "orden_display": 2,
       "producto_id": 24
     },
     {
@@ -4115,7 +4130,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 5,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 25
     },
     {
@@ -4139,7 +4154,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 12,
-      "orden_display": 2,
+      "orden_display": 1,
       "producto_id": 26
     },
     {
@@ -4147,7 +4162,7 @@
       "creado_en": "2026-12-17T03:39:26-06:00",
       "es_principal": false,
       "imagen_id": 13,
-      "orden_display": 3,
+      "orden_display": 2,
       "producto_id": 26
     },
     {

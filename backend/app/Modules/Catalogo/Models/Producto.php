@@ -127,6 +127,14 @@ class Producto extends Model
             ->withTimestamps('creado_en', 'actualizado_en');
     }
 
+    /** @return BelongsToMany<ComboGrupo, $this> */
+    public function opcionEnGrupos(): BelongsToMany
+    {
+        return $this->belongsToMany(ComboGrupo::class, 'catalogo.combo_grupo_opciones', 'producto_id', 'combo_grupo_id')
+            ->withTimestamps('creado_en', 'actualizado_en')
+            ->orderBy('catalogo.combo_grupos.id');
+    }
+
     /** @return HasMany<ComboGrupo, $this> */
     public function gruposCombo(): HasMany
     {

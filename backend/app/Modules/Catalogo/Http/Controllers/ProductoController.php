@@ -10,6 +10,7 @@ use App\Modules\Auditoria\Support\AuditContextResolver;
 use App\Modules\Catalogo\Enums\TipoProducto;
 use App\Modules\Catalogo\Http\Resources\ProductoResource;
 use App\Modules\Catalogo\Models\Categoria;
+use App\Modules\Catalogo\Models\ComboGrupo;
 use App\Modules\Catalogo\Models\Menu;
 use App\Modules\Catalogo\Models\Modificador;
 use App\Modules\Catalogo\Models\Producto;
@@ -39,11 +40,11 @@ final readonly class ProductoController
 
         $query = $eliminados
             ? Producto::onlyTrashed()
-                ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes'])
+                ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes', 'opcionEnGrupos'])
                 ->orderByDesc('eliminado_en')
             : Producto::query()
                 ->activos()
-                ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes'])
+                ->with(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes', 'opcionEnGrupos'])
                 ->orderBy('nombre');
 
         $categoria = $request->query('categoria');
@@ -91,9 +92,10 @@ final readonly class ProductoController
         $producto->load([
             'categorias:id,nombre',
             'modificadores:id,nombre,precio_extra_mxn',
+            'opcionEnGrupos',
             'componentesCombo' => fn ($q) => $q->select('catalogo.productos.id', 'catalogo.productos.nombre'),
             'gruposCombo' => fn ($q) => $q->orderBy('orden_display')->with([
-                'opciones' => fn ($oq) => $oq->select('catalogo.productos.id', 'catalogo.productos.nombre'),
+                'opciones' => fn ($oq) => $oq->select('catalogo.productos.id', 'catalogo.productos.nombre', 'catalogo.productos.precio_base_mxn'),
             ]),
         ]);
 
@@ -117,7 +119,8 @@ final readonly class ProductoController
          *     activo?: bool,
          *     categoria_ids?: list<int>,
          *     menu_ids?: list<int>,
-         *     modificador_ids?: list<int>
+         *     modificador_ids?: list<int>,
+         *     combo_grupo_ids?: list<int>|null
          * } $validated
          */
         $validated = $request->validate([
@@ -135,9 +138,13 @@ final readonly class ProductoController
             'menu_ids.*' => ['integer', Rule::exists(Menu::class, 'id')->whereNull('eliminado_en')],
             'modificador_ids' => ['nullable', 'array'],
             'modificador_ids.*' => ['integer', Rule::exists(Modificador::class, 'id')->whereNull('eliminado_en')],
+            'combo_grupo_ids' => ['nullable', 'array'],
+            'combo_grupo_ids.*' => ['integer', Rule::exists(ComboGrupo::class, 'id')],
         ]);
 
-        $producto = DB::transaction(static function () use ($validated): Producto {
+        $usuario = $this->usuario($request);
+
+        $producto = DB::transaction(function () use ($validated, $usuario): Producto {
             $producto = Producto::query()->create([
                 'sku' => $validated['sku'] ?? null,
                 'codigo_barras' => $validated['codigo_barras'] ?? null,
@@ -162,8 +169,11 @@ final readonly class ProductoController
                 }
                 $producto->menus()->sync($syncMenus);
             }
+            if (isset($validated['combo_grupo_ids'])) {
+                $this->sincronizarCombos($producto, $validated['combo_grupo_ids'], $usuario);
+            }
 
-            return $producto->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn']);
+            return $producto->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'opcionEnGrupos']);
         });
 
         CatalogoCacheVersion::bump();
@@ -187,7 +197,8 @@ final readonly class ProductoController
          *     activo?: bool,
          *     categoria_ids?: list<int>,
          *     menu_ids?: list<int>,
-         *     modificador_ids?: list<int>
+         *     modificador_ids?: list<int>,
+         *     combo_grupo_ids?: list<int>|null
          * } $validated
          */
         $validated = $request->validate([
@@ -204,9 +215,13 @@ final readonly class ProductoController
             'menu_ids.*' => ['integer', Rule::exists(Menu::class, 'id')->whereNull('eliminado_en')],
             'modificador_ids' => ['nullable', 'array'],
             'modificador_ids.*' => ['integer', Rule::exists(Modificador::class, 'id')->whereNull('eliminado_en')],
+            'combo_grupo_ids' => ['nullable', 'array'],
+            'combo_grupo_ids.*' => ['integer', Rule::exists(ComboGrupo::class, 'id')],
         ]);
 
-        DB::transaction(static function () use ($producto, $validated): void {
+        $usuario = $this->usuario($request);
+
+        DB::transaction(function () use ($producto, $validated, $usuario): void {
             $updates = [];
             foreach (['sku', 'codigo_barras', 'nombre', 'descripcion', 'activo'] as $field) {
                 if (array_key_exists($field, $validated)) {
@@ -235,10 +250,17 @@ final readonly class ProductoController
                 }
                 $producto->menus()->sync($syncMenus);
             }
+            if (array_key_exists('combo_grupo_ids', $validated) && $validated['combo_grupo_ids'] !== null) {
+                $this->sincronizarCombos($producto, $validated['combo_grupo_ids'], $usuario);
+            }
+            // El extra depende del precio y de si está activo: los combos deben volver a sincronizarse
+            if ($producto->wasChanged(['precio_base_mxn', 'activo'])) {
+                ComboGrupo::tocarCombos($producto->opcionEnGrupos()->pluck('catalogo.combo_grupos.id')->all());
+            }
         });
 
         CatalogoCacheVersion::bump();
-        $producto->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn']);
+        $producto->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'opcionEnGrupos']);
 
         return response()->json(['data' => new ProductoResource($producto)]);
     }
@@ -305,7 +327,7 @@ final readonly class ProductoController
 
         CatalogoCacheVersion::bump();
 
-        $eliminado->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes']);
+        $eliminado->load(['categorias:id,nombre', 'modificadores:id,nombre,precio_extra_mxn', 'menus:id', 'imagenes', 'opcionEnGrupos']);
 
         return response()->json([
             'data' => new ProductoResource($eliminado),
@@ -375,6 +397,55 @@ final readonly class ProductoController
         return response()->json([
             'data' => new ProductoResource($producto),
         ]);
+    }
+
+    /** @param  list<int>  $grupoIds */
+    private function sincronizarCombos(Producto $producto, array $grupoIds, Usuario $usuario): void
+    {
+        if ($grupoIds !== [] && $producto->tipo !== TipoProducto::Simple) {
+            throw new DomainProblemException(422, 'COMBO_OPCION_INVALIDA', 'Solo un producto simple puede ser opción de un combo.');
+        }
+
+        // sync con ids conserva el extra manual de las opciones que ya existían
+        $cambios = $producto->opcionEnGrupos()->sync($grupoIds);
+        $afectados = [...$cambios['attached'], ...$cambios['detached']];
+        if ($afectados === []) {
+            return;
+        }
+
+        ComboGrupo::tocarCombos($afectados);
+        $this->auditar($usuario, 'editar_opciones_combo', 'catalogo.productos', $producto->id, [
+            'combo_grupo_ids' => $grupoIds,
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function auditar(Usuario $usuario, string $accion, string $entidad, int $entidadId, array $payload): void
+    {
+        $ctx = app(AuditContextResolver::class)->resolve();
+        AuditLog::query()->create([
+            'correlation_id' => $ctx['correlation_id'],
+            'usuario_id' => $usuario->id,
+            'rol_snapshot' => $ctx['rol_snapshot'],
+            'terminal_id' => $ctx['terminal_id'],
+            'modulo' => 'catalogo',
+            'accion' => $accion,
+            'paso' => 'guardado',
+            'estado' => EstadoAuditLog::Ok,
+            'entidad' => $entidad,
+            'entidad_id' => (string) $entidadId,
+            'payload' => $payload,
+            'ip_address' => $ctx['ip_address'],
+            'user_agent' => $ctx['user_agent'],
+        ]);
+    }
+
+    private function usuario(Request $request): Usuario
+    {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+
+        return $usuario;
     }
 
     private function ensureCanView(Request $request): void

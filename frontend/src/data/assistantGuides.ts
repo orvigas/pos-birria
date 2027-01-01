@@ -22,6 +22,20 @@ export interface AssistantGuide {
 
 export const ASSISTANT_GUIDES: AssistantGuide[] = [
   {
+    id: 'extra-en-combos',
+    title: 'Precio incluido y opciones de combo',
+    summary: 'El extra de cada molote es su precio menos el precio incluido del combo.',
+    tab: 'admin',
+    roles: ['gerente', 'administrador'],
+    keywords: ['combo', 'extra', 'molote', 'birria', 'precio', 'incluido', 'diferencia', 'opcion'],
+    steps: [
+      'Ve a Admin y abre Combos para ver el precio incluido de cada grupo.',
+      'El cliente paga la diferencia entre el precio del producto elegido y ese precio; nunca hay descuento.',
+      'Si subes el precio de los molotes normales, sube también el precio incluido.',
+      'Para agregar un producto nuevo a un combo, márcalo en "Opción en combos" al crearlo o editarlo.',
+    ],
+  },
+  {
     id: 'abrir-turno',
     title: 'Abrir turno de caja',
     summary: 'Inicia operaciones seleccionando horario vigente y fondo inicial.',
@@ -82,6 +96,7 @@ export const ASSISTANT_GUIDES: AssistantGuide[] = [
       'Cambia a "Todos los menús" o a otro menú cuando lo necesites; bebidas compartidas aparecen en cada menú al que pertenecen.',
       'Combina con Alimentos, Bebidas, Promociones o Extras y usa el buscador.',
       'Agrega productos, elige modificadores o componentes de combo y cobra con pago simple o mixto.',
+      'En un combo, las opciones más caras suman la diferencia (ej. Molote de Birria +$5). Si aparece "Cambió el precio", confirma el total antes de cobrar.',
       'En celular, el total y "Cobrar" están siempre abajo; toca el total para ver la comanda.',
       'En efectivo toca "Exacto", "$100", "$200" o "$500" y confirma: el cambio se muestra en grande. En pago mixto el segundo monto se calcula solo.',
       'Tarjeta y transferencia piden referencia, y los canales con mesa piden elegir mesa antes de cobrar.',

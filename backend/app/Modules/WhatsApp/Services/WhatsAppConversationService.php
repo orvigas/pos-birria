@@ -777,7 +777,7 @@ final readonly class WhatsAppConversationService
                             'grupo_id' => $grupoId,
                             'producto_id' => $opcionModel->id,
                             'nombre' => $opcionModel->nombre,
-                            'precio_extra_mxn' => (string) $opPivot->precio_extra_mxn,
+                            'precio_extra_mxn' => $grupoModel->extraDe($opcionModel),
                         ];
 
                         $countInGroup = count(array_filter(
@@ -1722,8 +1722,9 @@ final readonly class WhatsAppConversationService
             if (! $pivot->activo) {
                 continue;
             }
-            $extra = bccomp((string) $pivot->precio_extra_mxn, '0.00', 2) > 0
-                ? "+\${$pivot->precio_extra_mxn} MXN"
+            $precioExtra = $grupo->extraDe($op);
+            $extra = bccomp($precioExtra, '0.00', 2) > 0
+                ? "+\${$precioExtra} MXN"
                 : 'Incluido';
 
             $rows[] = [

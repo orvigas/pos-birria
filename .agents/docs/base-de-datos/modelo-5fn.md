@@ -176,6 +176,8 @@ CREATE TABLE catalogo.combo_grupos (
   nombre TEXT NOT NULL,
   cantidad_requerida INTEGER NOT NULL CHECK (cantidad_requerida > 0),
   orden_display INTEGER NOT NULL DEFAULT 0,
+  -- TKT-067: con valor, extra de la opción = max(precio_base - precio_incluido, 0); sin él, precio_extra_mxn
+  precio_incluido_mxn NUMERIC(10,2) CHECK (precio_incluido_mxn >= 0),
   UNIQUE (combo_producto_id, nombre)
 );
 
@@ -605,7 +607,7 @@ El DDL de las secciones 3 a 5 es el diseño original. **La definición vigente e
 
 ## Índices transaccionales (`v1.23.0`, `TKT-061`)
 
-Migración aditiva `2026_12_30_000002_agregar_indices_transaccionales` (`CREATE INDEX CONCURRENTLY`, fuera de transacción; retira antes un índice `INVALID`). Sin cambios de tablas ni columnas.
+Índices sin cambios de tablas ni columnas; desde `TKT-067` forman parte de la migración consolidada.
 
 | Índice | Definición |
 |---|---|
@@ -617,6 +619,6 @@ Migración aditiva `2026_12_30_000002_agregar_indices_transaccionales` (`CREATE 
 
 ## Migraciones y datos iniciales (desde `v1.12.0`)
 
-- El esquema completo vive en `backend/database/migrations/0001_01_01_000000_esquema_inicial.php`. Todo cambio posterior va en una migración nueva.
+- El esquema completo vive en `backend/database/migrations/2027_01_01_000000_esquema_consolidado.php` (`TKT-067`). En una base existente solo aplica los cambios posteriores a `v1.25.1`; una anterior debe pasar primero por `v1.25.1`. Todo cambio posterior va en una migración nueva.
 - Tras cambiar el esquema, regenerar `backend/database/schema/columnas-phpstan.sql` (una prueba falla si se desactualiza).
 - `DatabaseSeeder` solo llena tablas vacías. Un dato nuevo para una instalación existente se agrega con una migración.

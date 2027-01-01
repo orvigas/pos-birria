@@ -97,7 +97,7 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => env('DB_SEARCH_PATH', 'public,seguridad,catalogo,pos,auditoria,configuracion,inventario,recetas,finanzas'),
+            'search_path' => env('DB_SEARCH_PATH', 'public,seguridad,catalogo,pos,auditoria,configuracion,inventario,recetas,finanzas,marketing,meta'),
             'timezone' => env('DB_TIMEZONE', 'America/Mexico_City'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],

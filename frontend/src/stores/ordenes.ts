@@ -5,6 +5,7 @@ import { ApiTimeoutError, TIMEOUT_COBRO_MS, ApiError, apiFetch, apiFetchConditio
 import { validarCuponPos, type CuponValidado } from '../services/marketing'
 import type { TicketOrden } from '../services/printer'
 import { useAuthStore } from './auth'
+import { useCatalogoStore } from './catalogo'
 import { useCajaStore } from './caja'
 
 export interface CanalVenta {
@@ -392,6 +393,47 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     }
   }
 
+  const avisoPrecios = ref<string | null>(null)
+
+  /**
+   * La comanda guarda el precio del momento en que se agregó. Si el catálogo cambia, el
+   * servidor rechazaría el cobro: se recalcula y se avisa antes de cobrar.
+   */
+  function actualizarPrecios(): void {
+    const snapshot = useCatalogoStore().snapshot
+    if (!snapshot || loading.value) return
+    const cambiados: string[] = []
+    for (const item of carrito.value) {
+      if (item.precio_unitario_custom_mxn !== undefined) continue
+      const producto = snapshot.productos.find((p) => p.id === item.producto_id)
+      if (!producto) continue
+      const enMenu = snapshot.menus.find((m) => m.id === item.menu_id)?.productos.find((p) => p.producto_id === item.producto_id)
+      const mods = item.modificador_ids.map((id) => snapshot.modificadores.find((m) => m.id === id))
+      const opciones = item.opciones_combo.map((sel) =>
+        producto.combo_grupos.find((g) => g.id === sel.grupo_id)?.opciones.find((o) => o.producto_id === sel.producto_id),
+      )
+      // Si algo ya no existe no se adivina: el servidor dirá qué falla
+      if (mods.some((m) => !m) || opciones.some((o) => !o)) continue
+
+      const centavos = [
+        enMenu?.precio_menu_mxn ?? producto.precio_base_mxn,
+        ...mods.map((m) => m!.precio_extra_mxn),
+        ...opciones.map((o) => o!.precio_extra_mxn),
+      ].reduce((suma, precio) => suma + pesosACentavos(precio), 0)
+      if (centavos === pesosACentavos(item.precio_unitario_mxn)) continue
+
+      item.precio_unitario_mxn = centavosAPesos(centavos)
+      item.opciones_combo.forEach((sel, i) => (sel.precio_extra_mxn = opciones[i]!.precio_extra_mxn))
+      cambiados.push(item.nombre)
+    }
+    if (cambiados.length > 0) {
+      avisoPrecios.value = `Cambió el precio de ${[...new Set(cambiados)].join(', ')}. Revisa el total antes de cobrar.`
+    }
+  }
+
+  // También al agregar o recuperar líneas: una comanda guardada puede traer el precio anterior
+  watch([() => useCatalogoStore().snapshot, () => carrito.value.length], actualizarPrecios)
+
   function agregarAlCarrito(item: Omit<CartItem, 'uid'>): void {
     const uid = `${item.producto_id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     carrito.value.push({ ...item, uid })
@@ -434,6 +476,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
     cuponAplicado.value = null
     cuponError.value = null
     notas.value = ''
+    avisoPrecios.value = null
     olvidarIntento()
   }
 
@@ -555,6 +598,10 @@ export const useOrdenesStore = defineStore('ordenes', () => {
       if (enviado && esResultadoIncierto(err)) {
         intentoIncierto = contenido
         await persistirBorrador()
+      }
+      // El servidor calculó otro total: los precios locales están atrasados
+      if (err instanceof ApiError && (err.errorCode === 'PAGO_INSUFICIENTE' || err.errorCode === 'MONTO_PAGOS_DESCUADRADO')) {
+        void useCatalogoStore().sincronizarCatalogo()
       }
       // Una venta que necesita supervisor no se encola: el PIN no puede guardarse.
       if (sinRed && conAutorizacion) {
@@ -937,6 +984,7 @@ export const useOrdenesStore = defineStore('ordenes', () => {
   }
 
   return {
+    avisoPrecios,
     catalogos,
     carrito,
     canalVentaId,
